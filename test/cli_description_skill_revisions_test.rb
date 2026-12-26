@@ -27,7 +27,7 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   def test_a_matching_revision_is_named_under_the_table
     published, result = describe(record('revision' => @first))
 
-    assert_includes published, "installed where this was published: council from example/skills (`#{@first}`)."
+    assert_includes published, "<code>council</code> from <code>example&#47;skills</code> (<code>#{@first}</code>)."
     refute result.key?('skill_revisions')
   end
 
@@ -47,14 +47,22 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   def test_a_match_names_its_source_when_two_rows_share_a_revision
     published, result = describe(record('revision' => @first), record('revision' => @first, 'source' => 'other/skills'))
 
-    assert_equal 1, published.scan(/council from \S+ \(/).size
+    assert_equal 1, published.scan(%r{council</code> from \S+ \(}).size
     assert_equal(['other/skills'], result['skill_revisions'].map { |note| note['source'] })
   end
 
   def test_a_source_the_table_escapes_publishes_with_a_match_too
     published, = describe(record('revision' => @first, 'source' => 'example/skills/<folder>'))
 
-    assert_includes published, "council from example/skills/&lt;folder&gt; (`#{@first}`)."
+    assert_includes published, "<code>example&#47;skills&#47;&#60;folder&#62;</code> (<code>#{@first}</code>)."
+  end
+
+  def test_punctuation_in_one_source_cannot_change_how_the_next_match_renders
+    first = record('source' => 'example/skills/a`', 'contribution' => 'one`', 'revision' => @first)
+    second = record('source' => 'example/skills/`\n`', 'revision' => @first)
+    published, = describe(first, second)
+
+    assert_includes published, '<code>example&#47;skills&#47;&#96;&#92;n&#96;</code>'
   end
 
   # UNKNOWN may be keeping a private commit off the pull request.
