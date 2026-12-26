@@ -34,7 +34,8 @@ class WindowsWorkflowTest < Minitest::Test
   end
 
   def test_a_failing_step_fails_the_check
-    assert_equal(%w[quick-ruby], all_steps.select { |step| step.key?('continue-on-error') }.map { |step| step['id'] })
+    allowed = all_steps.select { |step| step.key?('continue-on-error') }
+    assert_equal(%w[quick-ruby quick-ruby], allowed.map { |step| step['id'] })
   end
 
   def test_later_steps_still_run_after_an_earlier_failure_once_ruby_is_set_up

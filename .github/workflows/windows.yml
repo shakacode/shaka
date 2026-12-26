@@ -142,10 +142,21 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - id: quick-ruby
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        continue-on-error: true
         with:
           ruby-version: .ruby-version
           bundler-cache: true
+          windows-toolchain: none
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        if: steps.quick-ruby.outcome == 'failure'
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - run: bundle check
 
       # Each test file runs on its own, and one still running after 90s is stopped and counts as failed.
       # Files that often fail on Windows are in .github/windows/known-failures.txt (issue 799), so this step
