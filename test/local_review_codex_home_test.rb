@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
-require_relative 'local_review_test'
+require_relative 'local_review_fixture'
+require 'shaka/local_review/codex_home'
+require 'shaka/local_review/process'
 
 # Codex reads AGENTS.md from CODEX_HOME even with --ignore-rules --ignore-user-config (#1198).
 class LocalReviewCodexHomeTest < Minitest::Test
   include LocalReviewFixture
 
-  COMMAND = LocalReviewCodexTest::COMMAND
+  COMMAND = SHAKA_COMMAND
   SUGGESTION = '`$review-agent` fits this task. Choose it, or ask me to proceed.'
   SIGNED_IN = %({"tokens":"first"}\n)
   THREAD = '01a0d246-e758-7052-92bc-95afb12a6f60'
