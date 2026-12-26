@@ -71,7 +71,7 @@ model or effort recommendation and rerun it. This is an agent input to complete 
 bringing a decision to the user.
 
 Work solo unless delegation is authorized and useful. Obtain a fresh-context
-review before pushing meaningful implementation, using [reviewer selection](review.md#choose-a-local-reviewer).
+review of meaningful implementation when Verify says to, using [reviewer selection](review.md#choose-a-local-reviewer).
 A different provider is preferred; the implementation model in a fresh session
 also qualifies. Missing local review capability is reported explicitly.
 

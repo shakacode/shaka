@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 228" role="img" aria-labelledby="t d">
 <title id="t">Three review checks on a Shaka change</title>
-<desc id="d">Before push, a local review runs in a fresh session, ideally with a different provider. After push, configured CI review jobs report on the pull request. Before the agent merges, the merge check requires posted review evidence that covers the commit being merged. These confirm that a review covers the commit, not that it was careful.</desc>
+<desc id="d">Local review usually runs before push in a fresh session, ideally with a different provider. After push, configured CI review jobs report on the pull request. Before the agent merges, the merge check requires posted review evidence that covers the commit being merged. These confirm that a review covers the commit, not that it was careful.</desc>
 <style>
 .bg{fill:#fff;stroke:#d9e0e7}
 text{font-family:ui-sans-serif,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#0f1724}
@@ -34,7 +34,7 @@ text{fill:#e6edf5}
 </style>
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
 <rect class="bg" x="0.5" y="0.5" width="719" height="227" rx="10"/>
-<text class="s m c" x="135" y="58">Before push</text>
+<text class="s m c" x="135" y="58">Usually before push</text>
 <text class="s m c" x="360" y="58">After push</text>
 <text class="s m c" x="585" y="58">Before the agent merges</text>
 <g class="shaka"><rect x="40" y="70" width="190" height="80" rx="6"/><text class="h c" x="135" y="97">Local review</text><text class="s c" x="135" y="115">Fresh session, ideally</text><text class="s c" x="135" y="133">a different provider</text></g>

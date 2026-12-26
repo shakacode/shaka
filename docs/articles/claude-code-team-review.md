@@ -92,7 +92,7 @@ Three earlier pieces cover nearby ground:
   only concern style or cleanup, and the team A/B tested those filters on its own PRs. Since
   the research preview, the share of internal PRs with substantive comments rose from 16% to
   54%.
-- **Shaka has:** a local review of every change except trivial prose, before the push. The
+- **Shaka has:** a local review of every change except trivial prose, usually before the push. The
   default is one reviewer. Shaka's own repository runs Codex and Claude on each commit, in
   parallel, plus the hosted Claude review Shaka ships, after each push. Each local reviewer
   labels every finding a defect, a risk, or a nit. The hosted prompt drops style, lint, and

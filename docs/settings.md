@@ -373,8 +373,9 @@ This controls when configured CI review reports are required. Options:
   no review ran, the Validation and review line says so too. A review that ran anyway
   must still match the current commit. Omit `ci_review_jobs` with this setting.
 
-Every value, `none` included, keeps a local review before push. Only trivial prose
-and no-op changes may skip it, and not under `always`:
+Every value, `none` included, keeps a local review before push, apart from
+[a conflict fix to an existing draft](reference/pr-record.md). Only trivial prose
+and no-op changes may skip the review, and not under `always`:
 
 - Use a separate session without the implementation conversation.
 - Prefer a different provider and model. If other reviewers are unavailable, the
@@ -385,7 +386,7 @@ and no-op changes may skip it, and not under `always`:
   [`review.local_review_count`](#reviewlocal_review_count), or name the providers with
   [`review.provider_coverage`](#reviewprovider_coverage).
 
-![A local review runs before push, configured CI review jobs report after push, and the merge check requires a posted review covering the merged commit before the agent merges.](img/review-layers.svg)
+![Local review usually runs before push, configured CI review jobs report after push, and the merge check requires a posted review covering the merged commit before the agent merges.](img/review-layers.svg)
 
 `shaka review run` verifies the reviewer process completed and returned a report
 for the expected commit. `shaka review check` validates a supplied report but does
@@ -651,8 +652,8 @@ It includes a prompt to reassess contradictory requirements, excessive scope,
 or impossible constraints. Ruby bounds review rounds; the agent handles your push decision.
 
 If the cap prevents review of a last-round fix, the agent also stops before pushing
-and tells you. Publication still refuses that unreviewed fix; reassess the task
-before continuing.
+and tells you, unless the fix only [clears a conflict on a draft](reference/pr-record.md#performance-and-blocked-work).
+Review publication still refuses that unreviewed fix; reassess the task before continuing.
 
 You can authorize a bounded continuation for one task while preserving its review history:
 
