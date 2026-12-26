@@ -8,8 +8,8 @@ module Shaka
   # record of which version ran. Advisory: it never changes a record or stops publication. It tells only the
   # agent about a commit it found, because UNKNOWN may be keeping a private one off the pull request.
   class SkillRevisions
-    # The content key listing the [name, source, revision] rows that matched. Only this class sets it.
-    MATCHED = 'skill_revisions_matched'
+    # JSON keys are strings, so even a preview under an older CLI cannot supply this evidence.
+    MATCHED = :skill_revisions_matched
     UNKNOWN = 'UNKNOWN'
     SOURCE = 'the installed skill comes from a different repository than source names'
     DIFFERS = 'the installed files do not match that revision, for example because line endings were ' \

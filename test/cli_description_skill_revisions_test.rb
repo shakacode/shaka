@@ -15,6 +15,15 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Skill revisions are checked against the installed skills.'
 
+  # A preview can load this renderer under an older CLI that never calls SkillRevisions.resolve.
+  def test_the_renderer_does_not_accept_matches_from_json
+    input = description_content.merge('skills_used' => [record],
+                                      'skill_revisions_matched' => [%w[council
+                                                                       forged abcdef0]])
+
+    refute_includes Shaka::Publication.description(input), 'Shaka matched'
+  end
+
   def test_a_matching_revision_is_named_under_the_table
     published, result = describe(record('revision' => @first))
 

@@ -40,7 +40,7 @@ module Shaka
 
     # Helper-escaped, structured, or locator-only keys that are not rendered as raw Markdown prose.
     SKIP_TOP = %w[
-      human_comments human_comment_summaries companion_results skills_used skill_revisions_matched usage
+      human_comments human_comment_summaries companion_results skills_used usage
       code_links checkpoint publisher_note wip_disclosure
     ].freeze
     SKIP_NESTED = {
@@ -259,7 +259,7 @@ module Shaka
     def refuse!(content)
       return unless content.is_a?(Hash)
 
-      walk(content.except(*SKIP_TOP), 'content', nil, table_cell: false)
+      walk(content.except(*SKIP_TOP, :skill_revisions_matched), 'content', nil, table_cell: false)
     end
 
     def refuse_text!(text, path, block: true)
