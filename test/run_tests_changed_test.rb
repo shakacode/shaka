@@ -124,7 +124,7 @@ class RunTestsChangedTest < Minitest::Test
   end
 
   def commit_base(root)
-    %w[bin/run-tests test/support/changed_tests.rb test/support/worker_plan.rb].each do |path|
+    ['bin/run-tests', *%w[changed_tests text_readers worker_plan].map { "test/support/#{it}.rb" }].each do |path|
       FileUtils.mkdir_p(File.join(root, File.dirname(path)))
       FileUtils.cp(File.expand_path("../#{path}", __dir__), File.join(root, path))
     end

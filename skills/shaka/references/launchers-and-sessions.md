@@ -73,22 +73,15 @@ updates its own titles without another confirmation. Antigravity's script does n
 For title confirmation and WIP refresh after a rename, follow the
 [WIP Details procedure](delivery.md#recover-an-unfinished-pr).
 
-## Claude Code tower messages
+## Claude Code tower tools
 
 Desktop towers use `get_session`, `list_sessions`, `list_events`,
-`set_session_title`, `set_pinned`, and `send_message`. The terminal CLI lacks
-these tools. Use title suffixes for discovery and each tower's own recorded
-setup for ownership. Sidebar groups are unused because `move_sessions`
-unpins a pinned session.
+`set_session_title`, and `set_pinned`. The terminal CLI lacks these tools. Use
+title suffixes for discovery and each tower's own recorded setup for ownership.
+Sidebar groups are unused because `move_sessions` unpins a pinned session.
 
-`delivered` means the target session's turn started on the message and `queued`
-means it waits behind current work; neither is the other session's answer.
-`undelivered` means the target had not started within the host's wait; the message
-can still land later without the target taking a turn on it.
-
-Record the setup in the tower's own transcript before sending; the master reads it
-with `list_events` on its next turn. There is no bounded wait for another session:
-report the result and end the turn. Do not poll, re-send, or start a monitor.
+The master reads a tower's recorded setup when the user runs `/mct-claude` there. Towers
+and masters send each other no messages, polls, or monitors.
 
 ## Read the session listing completely
 

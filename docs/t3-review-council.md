@@ -8,6 +8,8 @@ you can use one in two ways:
 - **`/council`** gives you quick advice on a plan or an unfinished diff. It is a separate skill
   you install, and Shaka never counts its scores as review evidence.
 
+<a id="how-the-two-reviews-complement-each-other"></a>
+
 ## Compare the two
 
 | | `with council` in a Shaka task | The separate `/council` skill |
@@ -54,18 +56,22 @@ launches itself:
 - Shaka can't confirm which model wrote a report. The PR comment says Shaka didn't launch the reviewer.
 - Delegates are told not to edit, commit, or push, but nothing stops them. T3 Code has no
   read-only mode, so a delegate can also read other files on your machine.
-- No Shaka command caps council rounds or their cost. Your agent is told to follow your limits and
-  [`review.local_max_rounds`](settings.md#reviewlocal_max_rounds). Token use may show as `UNKNOWN`.
+- No Shaka command caps a council's cost or counts failed reviewers. Your agent is told to follow your
+  limits. [`review.local_max_rounds`](settings.md#reviewlocal_max_rounds) still caps the commits
+  reviewed. Token use may show as `UNKNOWN`.
 
 Because Shaka can't confirm a council's Claude review, the
 [hosted Claude review](settings.md#hosted-claude-review) still runs in full.
 
 Ask for the council when you start the task. If Shaka's own reviewers already checked the work, your
-agent keeps using them, because switching could hide a finding that is still open.
+agent keeps using them, because switching could hide a finding that is still open. To continue in a
+new chat, use the prompt under WIP Details on the PR; it repeats `with council`.
 
 Your agent won't start a council for a PR from a fork, or when your settings list
 [`review.local_excluded_paths`](settings.md#reviewlocal_excluded_paths). It offers your
 configured reviewers instead.
+
+<a id="check-provider-privacy-before-running-council"></a>
 
 ## Check provider privacy
 
@@ -79,9 +85,13 @@ For the separate `/council` skill, Shaka doesn't check consent. Before you run i
 providers T3 Code will call, whether they can write files, and what files, uncommitted edits, and
 thread context they can see. Use it only on material you may share with every one of them.
 
+<a id="choose-a-workflow"></a>
+
 ## Use `/council` for advice
 
 <a id="1-build-and-review-with-council-then-hand-off-to-shaka-finish"></a>
+
+<a id="1-build-and-review-with-council-then-ask-for-a-shaka-polish"></a>
 
 ### Build and review with `/council`, then ask for a Shaka polish
 
@@ -122,6 +132,8 @@ Check both on the current commit
 
 Shaka summarizes the evidence and any open questions in the PR description.
 You can use the feedback without running another council round.
+
+<a id="2-use-council-on-a-plan-or-as-a-tie-breaker"></a>
 
 ### Use `/council` on a plan or as a tie-breaker
 

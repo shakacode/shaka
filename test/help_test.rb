@@ -260,20 +260,14 @@ class HelpCatalogTest < Minitest::Test
     assert_includes Shaka::Help::Formatter.overview(Shaka::Help::Catalog.load), Shaka::Help::Formatter::HOST_LINE
   end
 
-  TOWER_HELP_LINES = [
-    'Codex: $mct in a master chat, then $rct in each repository chat',
-    'Claude Code: /mct-claude in a master chat, then /rct-claude in each repository chat',
-    'Antigravity: /mct-antigravity in a master chat, then /rct-antigravity in each repository chat',
-    'T3 Code: /mct-t3 ($mct-t3 in Codex) in a master thread, ' \
-    'then /rct-t3 ($rct-t3 in Codex) in each repository thread'
-  ].freeze
-
   def test_towers_topic_prints_each_hosts_command
     output, error, status = Open3.capture3(*SHAKA_COMMAND, 'help', 'towers')
 
     assert_predicate status, :success?, error
     assert_empty error
-    TOWER_HELP_LINES.each { |line| assert_includes output, line }
+    ['Codex: $rct (optional master $mct)', 'Claude Code: /rct-claude (optional master /mct-claude)',
+     'Antigravity: /rct-antigravity (optional master /mct-antigravity)', 'T3 Code: /rct-t3 (optional master /mct-t3)',
+     'in Codex $rct-t3 (optional master $mct-t3)'].each { |command| assert_includes output, command }
     refute_includes output.lines, "  /rct\n"
   end
 

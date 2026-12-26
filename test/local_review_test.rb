@@ -262,10 +262,10 @@ class LocalReviewOtherCliTest < Minitest::Test
   def assert_claude_artifacts(result, trace, head)
     assert_includes File.read(result.fetch('report')), "REVIEWED #{head} BY anthropic/claude"
     refute JSON.parse(File.read(result.fetch('usage')))['is_error']
-    invocation = JSON.parse(File.read(trace))
-    assert_includes invocation.fetch('args'), '--safe-mode'
-    assert_includes invocation.fetch('prompt'), '+after'
-    assert_includes invocation.fetch('prompt'), 'Restricted Claude cannot run Git or other commands'
+    args, prompt = JSON.parse(File.read(trace)).values_at('args', 'prompt')
+    assert_empty %w[--safe-mode --no-session-persistence] - args
+    assert_includes prompt, '+after'
+    assert_includes prompt, 'Restricted Claude cannot run Git or other commands'
   end
 
   def assert_claude_model(result, trace, model)
