@@ -178,10 +178,11 @@ Shaka checks the shape of these entries, not that record or whether the agent
 followed the skill, and the list may be incomplete. Shaka itself is not listed;
 **Execution details** names the Shaka version that ran.
 
-If a skill in your personal skills folder comes from a full GitHub clone, Shaka
-compares its files with the revision the agent reported. A line under the table names the revisions that matched.
-Any other revision is the agent's account. Shaka reads the skill when it publishes the
-description, so a match doesn't prove which version the agent loaded earlier.
+When you publish a PR description, Shaka gives all skill revision checks a shared
+two-second budget. The line under the table lists revisions whose files matched
+at least one installed copy from the named GitHub repository. It doesn't verify
+a folder in the reported source or which copy the agent loaded earlier.
+Unchecked rows stay in the table, including those skipped when time runs out.
 
 Some skills come from a skill pack, a set of skills published together, such as
 [pstack](../pstack.md). When the agent knows a skill's pack, the table adds a **Pack**

@@ -54,7 +54,8 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   def test_a_source_the_table_escapes_publishes_with_a_match_too
     published, = describe(record('revision' => @first, 'source' => 'example/skills/<folder>'))
 
-    assert_includes published, "<code>example&#47;skills&#47;&#60;folder&#62;</code> (<code>#{@first}</code>)."
+    assert_includes published, "<code>example&#47;skills</code> (<code>#{@first}</code>)."
+    refute_includes published, 'skills&#47;&#60;folder'
   end
 
   def test_punctuation_in_one_source_cannot_change_how_the_next_match_renders
@@ -62,7 +63,19 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     second = record('source' => 'example/skills/`\n`', 'revision' => @first)
     published, = describe(first, second)
 
-    assert_includes published, '<code>example&#47;skills&#47;&#96;&#92;n&#96;</code>'
+    assert_equal 1, published.scan('<code>example&#47;skills</code>').size
+  end
+
+  def test_stalled_git_calls_share_one_budget_and_leave_the_reported_rows
+    skip 'The Git stand-in uses a POSIX shell' if Gem.win_platform?
+
+    stall_git
+    rows = [@first, @first[0, 12], 'UNKNOWN'].map { |revision| record('revision' => revision) }
+    published, result = describe(*rows)
+
+    assert_equal "stalled\n", File.read(File.join(@home, 'stalls'))
+    rows.each { |row| assert_includes published, "| council | example/skills | #{row['revision']} |" }
+    refute result.key?('skill_revisions')
   end
 
   # UNKNOWN may be keeping a private commit off the pull request.
@@ -84,6 +97,16 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   end
 
   private
+
+  def stall_git
+    FakeCommand.write(@home, 'git', <<~SH, interpreter: '/bin/sh')
+      if [ "$3" = config ]; then
+        echo stalled >> "$HOME/stalls"
+        exec sleep 10
+      fi
+      PATH="${PATH#*:}" exec git "$@"
+    SH
+  end
 
   def fake_gh
     super.sub("'body' => ''", "'body' => 'x' * #{@existing.to_s.size}")

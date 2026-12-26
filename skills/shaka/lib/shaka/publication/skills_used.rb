@@ -56,7 +56,7 @@ module Shaka
       named = @matched.map do |name, source, revision|
         "#{literal(name)} from #{literal(source)} (#{literal(revision)})"
       end
-      "Shaka matched these revisions to the skill files installed where this was published: #{named.join(', ')}."
+      "Shaka matched each revision below to at least one installed copy at publication: #{named.join(', ')}."
     end
 
     # Rendering a row validates its record, so every reader of a record goes through here.

@@ -10,6 +10,7 @@ module Shaka
   class SkillRevisions
     # JSON keys are strings, so even a preview under an older CLI cannot supply this evidence.
     MATCHED = :skill_revisions_matched
+    TIMEOUT = 2
     UNKNOWN = 'UNKNOWN'
     SOURCE = 'the installed skill comes from a different repository than source names'
     DIFFERS = 'the installed files do not match that revision, for example because line endings were ' \
@@ -36,12 +37,26 @@ module Shaka
     end
 
     def resolve(content)
-      results = @git ? identities(content['skills_used']).filter_map { |record| check(record) } : []
+      results = @git ? checked(content['skills_used']) : []
       matched, notes = results.partition { |result| result.is_a?(Array) }
       [content.merge(MATCHED => matched.uniq), notes.empty? ? {} : { 'skill_revisions' => notes }]
     end
 
     private
+
+    # A stalled checkout spends the remaining budget once. Keep only completed results.
+    def checked(records)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + TIMEOUT
+      results = []
+      catch(:skill_timeout) do
+        identities(records).each do |record|
+          result = check(record, deadline)
+          InstalledSkill.remaining(deadline)
+          results << result if result
+        end
+      end
+      results
+    end
 
     # One check covers a skill reported for several phases.
     def identities(records)
@@ -50,14 +65,20 @@ module Shaka
     end
 
     # A [name, source, revision] match, a note for the agent, or nil when no installed copy can be read.
-    def check(record)
-      copies = InstalledSkill.find(record['name'], git: @git, home: @home)
+    def check(record, deadline)
+      copies = InstalledSkill.find(record['name'], git: @git, home: @home, deadline:)
       return if copies.empty?
 
       copies.select! { |copy| copy.from?(record['source']) }
       return note(record, SOURCE) if copies.empty?
       return found(record, copies) if record['revision'] == UNKNOWN
-      return record.values if copies.any? { |copy| copy.same_at?(record['revision']) }
+
+      supplied(record, copies)
+    end
+
+    def supplied(record, copies)
+      match = copies.find { |copy| copy.same_at?(record['revision']) }
+      return [record['name'], match.repository, record['revision']] if match
 
       note(record, DIFFERS)
     end
