@@ -27,6 +27,7 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
   def test_a_matching_revision_is_named_under_the_table
     published, result = describe(record('revision' => @first))
 
+    assert_includes published, 'local revision'
     assert_includes published, "<code>council</code> from <code>example&#47;skills</code> (<code>#{@first}</code>)."
     refute result.key?('skill_revisions')
   end

@@ -6,6 +6,10 @@ require_relative 'skill_revisions_support'
 class InstalledSkillGitTest < Minitest::Test
   include SkillRevisionsSupport
 
+  def test_an_empty_file_can_match
+    assert_matches write_and_commit('council/empty', '')
+  end
+
   def test_a_commit_replaced_on_this_machine_is_read_as_it_was_committed
     second = write_and_commit('council/SKILL.md', 'two')
     git('replace', @first, second)

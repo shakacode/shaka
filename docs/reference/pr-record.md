@@ -179,9 +179,10 @@ followed the skill, and the list may be incomplete. Shaka itself is not listed;
 **Execution details** names the Shaka version that ran.
 
 When you publish a PR description, Shaka gives all skill revision checks a shared
-two-second budget. The line under the table lists revisions whose files matched
-at least one installed copy from the named GitHub repository. It doesn't verify
-a folder in the reported source or which copy the agent loaded earlier.
+two-second budget. The line under the table lists locally resolved revisions whose
+files matched at least one installed copy. It names the checkout’s configured
+origin. Shaka doesn’t check whether GitHub hosts the commit, verify a reported
+folder path, or establish which copy the agent loaded earlier.
 Unchecked rows stay in the table, including those skipped when time runs out.
 
 Some skills come from a skill pack, a set of skills published together, such as

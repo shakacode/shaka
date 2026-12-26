@@ -26,6 +26,8 @@ module Shaka
     AS_COMMITTED = { 'GIT_NO_REPLACE_OBJECTS' => '1' }.freeze
     # A larger file is not read into memory, so its skill matches nothing.
     LARGEST = 10 * 1024 * 1024
+    # On Windows NONBLOCK aliases WRONLY. On POSIX it keeps a replacement pipe from blocking open.
+    READ_FLAGS = File::RDONLY | File::BINARY | (File::ALT_SEPARATOR ? 0 : File::NONBLOCK)
 
     # Each distinct Git-backed copy the coding agents' personal skill folders hold under this name.
     def self.find(name, git:, home:, deadline:)
@@ -116,13 +118,19 @@ module Shaka
     # Anything but a link or a regular file, such as a pipe that would never finish reading, matches nothing.
     def blob?(file, mode, id)
       self.class.remaining(@deadline)
-      return false if File.symlink?(file) || !File.file?(file) || File.size(file) > LARGEST
+      return false if File.symlink?(file)
 
-      executable_mode?(file, mode) && hash?(File.binread(file), id)
+      File.open(file, READ_FLAGS) do |io|
+        stat = io.stat
+        next false unless stat.file? && stat.size <= LARGEST && executable_mode?(stat, mode)
+
+        content = io.read(stat.size + 1).to_s
+        content.bytesize == stat.size && hash?(content, id)
+      end
     end
 
-    def executable_mode?(file, mode)
-      File::ALT_SEPARATOR || File.stat(file).mode.anybits?(0o100) == (mode == '100755')
+    def executable_mode?(stat, mode)
+      File::ALT_SEPARATOR || stat.mode.anybits?(0o100) == (mode == '100755')
     end
 
     def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id
