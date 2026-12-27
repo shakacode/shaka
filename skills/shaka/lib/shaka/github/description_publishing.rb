@@ -37,18 +37,20 @@ module Shaka
 
     # Optional detail should not force a usage archive or crowd out text outside the managed region.
     # Leave room for the rendering preview marker appended after rendering (less than 100 characters).
-    def description_fits?(pull, body) = merge(pull['body'].to_s, body).length <= UsageArchive::LIMIT - 100
+    def description_fits?(pull, body) = description_preview(pull, body).length <= UsageArchive::LIMIT - 100
+
+    def description_preview(pull, body)
+      base = MergeWarningRegion.answered_by_merge(pull['body'].to_s, @repository, pull)
+      merge(base, body)
+    end
 
     private
+
+    def description_plan(archive, pull, text, writer) = archive.prepare(description_preview(pull, text), writer:)
 
     def measured(prose, supplied)
       content = supplied&.call
       content.is_a?(Hash) ? prose.with_supplied(content) : prose
-    end
-
-    def description_plan(archive, current, rendered, writer)
-      base = MergeWarningRegion.answered_by_merge(current['body'].to_s, @repository, current)
-      archive.prepare(merge(base, rendered), writer:)
     end
 
     # Returns the body to write and whether GitHub's renderer checked it.

@@ -88,11 +88,6 @@ module Shaka
       [carried, stats]
     end
 
-    def checked_render(text)
-      verify!("#{Publishing::OPEN_MARK}\n#{text}#{Publishing::CLOSE_MARK}")
-      text
-    end
-
     # Guard the full description command, leaving archive maintenance free to rewrite usage records alone.
     def publish(timings, github, **)
       result = timings.publish(github, **) do |pull|

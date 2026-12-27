@@ -352,6 +352,14 @@ end
 class CliDescriptionTimingsRefusalTest < Minitest::Test
   include CliTimingsCommentRun
 
+  def test_a_warning_that_would_insert_the_description_inside_code_cannot_write
+    body = "<!-- shaka:merge-warning:begin -->\n~~~\n<!-- shaka:merge-warning:end -->\n~~~"
+    status, files = attempt_with_comment({ 'EXISTING_BODY' => body, 'PR_COMMENTS' => JSON.generate([own(40)]) })
+
+    refute_predicate status, :success?
+    refute_match(%r{repos/.*"(PATCH|POST|DELETE)"}, files['gh-log'])
+  end
+
   def test_a_renderer_missing_verification_cannot_write
     original = Shaka::Publication.method(:description)
     Shaka::Publication.define_singleton_method(:description) { |*, **| "Missing verification.\n" }

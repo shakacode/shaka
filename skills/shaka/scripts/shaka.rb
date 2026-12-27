@@ -320,7 +320,8 @@ def description_renderer(carried, version, pull, settings, github)
   lambda do |line|
     Shaka::SkillRevisions.within_limit(carried, github, pull) do |content|
       text = Shaka::Publication.description(content, version, pull, settings, line, environment: ENV)
-      Shaka::DescriptionState.checked_render(text)
+      Shaka::DescriptionState.verify!(github.description_preview(pull, text))
+      text
     end
   end
 end
