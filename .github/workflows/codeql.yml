@@ -45,5 +45,3 @@ jobs:
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"
-          # GitHub reports alerts on a pull request itself, so only main waits to learn that it accepted the upload.
-          wait-for-processing: ${{ github.event_name == 'push' }}
