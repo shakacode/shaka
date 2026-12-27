@@ -34,8 +34,9 @@ module Shaka
 
       raise OptionParser::InvalidArgument, parser.to_s unless @arguments.empty?
 
+      text = render(WorkflowConfig.load, parts: @parts)
       CallLog.tag(workflow_phases: @parts.uniq.join(',')) if @parts.any?
-      puts render(WorkflowConfig.load, parts: @parts)
+      puts text
       0
     end
 
