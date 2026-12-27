@@ -17,7 +17,8 @@ module Shaka
     CURRENT = /^#{Regexp.escape(VerificationLine::MARKER)}\n#{Regexp.escape(VerificationLine::LABEL)} \S/
     LEGACY_LINE = /\A#{Regexp.escape(VerificationLine::LABEL)} \S/
 
-    ROUTINE = %r{\A<details>\n<summary>Validation passed; local review completed at \h{7}</summary>\n\n}
+    ROUTINE_TITLE = %r{\A<details>\n<summary>Validation passed; local review completed at \h{7}</summary>\n\n}
+    ROUTINE = %r{#{ROUTINE_TITLE}#{Regexp.escape(VerificationLine::LABEL)} \S[^\n]*\n\n</details>$}
 
     module_function
 
@@ -103,11 +104,10 @@ module Shaka
       return false unless opening.include?("\n## Intent\n") && opening.include?("\n## Summary\n")
 
       result, _, settings = verification.partition("<details>\n<summary>Shaka settings used</summary>")
-      return false unless settings.include?("\n</details>")
+      return false unless settings.include?("\n</details>") && closed_disclosures?(result)
       return true if LEGACY_LINE.match?(result)
 
-      fold = result.match(ROUTINE)
-      fold && LEGACY_LINE.match?(fold.post_match)
+      ROUTINE.match?(result)
     end
 
     # A task predating Verification can resume via description. It cannot pass evidence or enter polish.
