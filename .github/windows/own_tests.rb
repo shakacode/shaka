@@ -11,13 +11,14 @@ loaded, own = classes.partition do |test_class|
   source&.end_with?('_test.rb') && !File.identical?(source, file)
 end
 
+# Minitest lists a class's tests only once it has a seed, and listing them reseeds Ruby's random numbers.
+Minitest.seed = 0
 # No run would include a test this file adds to a class it only loads.
-loaded.each do |test_class|
-  added = test_class.public_instance_methods(false).grep(/\Atest_/).any? do |name|
-    File.identical?(test_class.instance_method(name).source_location.first, file)
-  end
-  abort "#{file} adds tests to #{test_class}, which another file defines; give them their own class" if added
+changed = loaded.find do |test_class|
+  test_class.runnable_methods.any? { File.identical?(test_class.instance_method(it).source_location.first, file) }
 end
-abort "#{file} has no tests of its own" if own.all? { it.public_instance_methods.grep(/\Atest_/).empty? }
+abort "#{file} adds tests to #{changed}, which another file defines; give them their own class" if changed
+abort "#{file} has no tests of its own" if own.all? { it.runnable_methods.empty? }
+srand # Minitest picks this run's seed from here.
 
 classes.replace(own)
