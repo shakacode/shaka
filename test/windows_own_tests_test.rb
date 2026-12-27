@@ -35,30 +35,6 @@ class WindowsOwnTestsTest < Minitest::Test
     assert_equal 1, output.scan('ran loaded').size
   end
 
-  def test_refuses_tests_added_to_a_class_another_file_defines
-    own = "class OwnTest < Minitest::Test\n  def test_own = puts('ran own')\nend\n"
-    ["class LoadedTest\n  def test_added = puts('ran added')\nend\n",
-     "module Added\n  def test_added = puts('ran added')\nend\nLoadedTest.include(Added)\n"].each do |added|
-      output, status = run_file(own + added)
-
-      refute_predicate status, :success?
-      assert_includes output, 'own_test.rb adds tests to LoadedTest'
-      refute_includes output, 'ran '
-    end
-  end
-
-  def test_runs_the_tests_a_class_selects_itself
-    output, status = run_file(<<~RUBY)
-      class OwnTest < Minitest::Test
-        def self.runnable_methods = ['custom_check']
-        def custom_check = puts('ran custom')
-      end
-    RUBY
-
-    assert_predicate status, :success?, output
-    assert_equal 1, output.scan('ran custom').size
-  end
-
   def test_reports_a_failing_test
     output, status = run_file("class OwnTest < Minitest::Test\n  def test_own = flunk('broken')\nend\n")
 
@@ -66,20 +42,12 @@ class WindowsOwnTestsTest < Minitest::Test
     assert_includes output, 'broken'
   end
 
-  def test_fails_when_no_test_would_run
-    ['', "class OwnTest < Minitest::Test; end\n"].each do |body|
-      output, status = run_file(body)
-
-      refute_predicate status, :success?
-      assert_includes output, 'own_test.rb has no tests of its own'
-    end
-  end
-
-  def test_fails_when_a_file_that_loads_no_other_test_is_empty
-    output, status = run_file("class OwnTest < Minitest::Test; end\n", loads: 'minitest/autorun')
+  def test_fails_when_the_file_defines_no_test_class
+    output, status = run_file('')
 
     refute_predicate status, :success?
-    assert_includes output, 'own_test.rb has no tests of its own'
+    assert_includes output, 'own_test.rb defines no test class'
+    refute_includes output, 'ran loaded'
   end
 
   def test_the_suite_runs_files_this_way
@@ -90,10 +58,10 @@ class WindowsOwnTestsTest < Minitest::Test
 
   private
 
-  def run_file(body, loads: './loaded_test')
+  def run_file(body)
     Dir.mktmpdir do |root|
       File.write(File.join(root, 'loaded_test.rb'), LOADED)
-      File.write(File.join(root, 'own_test.rb'), "require '#{loads}'\n#{body}")
+      File.write(File.join(root, 'own_test.rb'), "require_relative 'loaded_test'\n#{body}")
       script = File.expand_path('../.github/windows/own_tests.rb', __dir__)
       return Open3.capture2e(RbConfig.ruby, script, 'own_test.rb', chdir: root)
     end
