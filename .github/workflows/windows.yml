@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [checkout, repair, install]
+        part: [checkout, start, repair, install]
     timeout-minutes: 45
     env:
       SHAKA_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
@@ -116,10 +116,15 @@ jobs:
         run: ruby bin/windows-exercise commands setup-tests doctor cursor
 
       # PowerShell, as a native Windows user starts Shaka; the exercise also drops Git's Unix tools from PATH.
-      - name: Product command starts and install repair
+      - name: Product command starts and local reviews
+        if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'start' }}
+        shell: pwsh
+        run: ruby bin/windows-exercise start-tests review-tests
+
+      - name: Install repair
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'repair' }}
         shell: pwsh
-        run: ruby bin/windows-exercise start-tests review-tests repair-tests antigravity-tests
+        run: ruby bin/windows-exercise repair-tests antigravity-tests
 
       - name: Product installs
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}
