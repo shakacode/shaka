@@ -58,6 +58,12 @@ class ValidateWorkflowPlanTest < Minitest::Test
     assert_equal 'key=', chosen('2026-12-01T00:00:00Z')
   end
 
+  # A shard that starts early would not see this record yet.
+  def test_a_record_saved_within_the_second_of_the_event_is_too_new
+    assert_equal 'key=old', chosen('2026-12-27T10:00:30Z')
+    assert_equal 'key=new', chosen('2026-12-27T10:00:31Z')
+  end
+
   def test_a_push_can_give_its_time_in_another_time_zone
     assert_equal 'key=old', chosen('2026-12-27T00:00:00-10:00')
   end
@@ -87,7 +93,7 @@ class ValidateWorkflowPlanTest < Minitest::Test
   def run_step(id, env)
     written = File.join(@directory, 'github_output')
     File.write(written, '')
-    env = { 'GITHUB_OUTPUT' => written, 'RUNNER_TEMP' => @directory }.merge(env)
+    env = { 'BASH_ENV' => nil, 'GITHUB_OUTPUT' => written, 'RUNNER_TEMP' => @directory }.merge(env)
     output, status = Open3.capture2e(env, 'bash', '-eo', 'pipefail', '-c', step(@job, id).fetch('run'))
     assert_predicate status, :success?, output
     File.read(written).strip

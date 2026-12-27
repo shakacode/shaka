@@ -113,7 +113,8 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
 
-      # The newest record saved before this event, so shards that start or rerun at different times agree.
+      # The newest record saved before this event, so shards that start or rerun at different times agree. GitHub
+      # gives fractions of a second, so the comparison drops them: a record from the event's own second is too new.
       - name: Choose the recorded class times
         id: durations
         if: steps.changes.outputs.docs_only != 'true'
@@ -124,7 +125,7 @@ jobs:
           before=$(date -u -d "$EVENT_TIME" +%Y-%m-%dT%H:%M:%SZ)
           records="repos/$GITHUB_REPOSITORY/actions/caches?key=test-durations-v1-$RUNNER_OS-&ref=refs/heads/main&sort=created_at&direction=desc&per_page=100"
           for attempt in 1 2 3; do
-            if key=$(gh api "$records" --jq "[.actions_caches[] | select(.created_at < \"$before\") | .key][0] // \"\""); then
+            if key=$(gh api "$records" --jq "[.actions_caches[] | select(.created_at[0:19] + \"Z\" < \"$before\") | .key][0] // \"\""); then
               echo "key=$key" >> "$GITHUB_OUTPUT"
               exit 0
             fi
