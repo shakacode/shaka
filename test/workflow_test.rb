@@ -82,14 +82,14 @@ end
 class WorkflowCallLogTest < Minitest::Test
   COMMAND = SHAKA_COMMAND
 
-  def test_call_log_names_the_phases_a_call_asked_for
+  def test_call_log_names_the_phase_a_call_printed
     Dir.mktmpdir do |directory|
       log = File.join(directory, 'calls.jsonl')
-      [[], %w[--phase explain --phase finish]].each do |arguments|
+      [[], %w[--phase explain]].each do |arguments|
         Open3.capture2e({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', *arguments)
       end
 
-      assert_equal([nil, 'explain,finish'], File.readlines(log).map { |line| JSON.parse(line)['workflow_phases'] })
+      assert_equal([nil, 'explain'], File.readlines(log).map { |line| JSON.parse(line)['workflow_phase'] })
     end
   end
 
@@ -100,7 +100,7 @@ class WorkflowCallLogTest < Minitest::Test
       reader.close
       system({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', '--phase', 'explain', out: writer, err: File::NULL)
 
-      refute_includes JSON.parse(File.read(log)), 'workflow_phases'
+      refute_includes JSON.parse(File.read(log)), 'workflow_phase'
     ensure
       writer&.close
     end
@@ -156,10 +156,11 @@ class WorkflowCommandTest < Minitest::Test
     end
   end
 
-  def test_repeated_phases_print_once_each_in_workflow_order
-    output = workflow('--phase', 'finish', '--phase', 'always', '--phase', 'review', '--phase', 'finish')
+  def test_a_second_phase_is_refused_instead_of_dropped
+    output, status = Open3.capture2e(*COMMAND, 'workflow', '--phase', 'review', '--phase', 'finish')
 
-    assert_equal ['## 6. Review', '## 7. Finish', '## Always', '## Code quality'], output.scan(/^## .+$/)
+    refute_predicate status, :success?
+    assert_includes output, 'one phase per call'
   end
 
   def test_unknown_phase_fails_with_the_accepted_names
@@ -173,7 +174,7 @@ class WorkflowCommandTest < Minitest::Test
     config = Shaka::WorkflowConfig.load
     config.fetch('phases').last['body'] = '{{config_missing}}'
 
-    assert_raises(Shaka::Error) { Shaka::Workflow.new([]).render(config, parts: ['intake']) }
+    assert_raises(Shaka::Error) { Shaka::Workflow.new([]).render(config, part: 'intake') }
   end
 
   def test_rendered_guide_links_resolve_to_existing_headings

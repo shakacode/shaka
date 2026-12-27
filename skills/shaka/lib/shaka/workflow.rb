@@ -24,7 +24,6 @@ module Shaka
 
     def initialize(arguments)
       @arguments = arguments.dup
-      @parts = []
     end
 
     def run
@@ -34,19 +33,19 @@ module Shaka
 
       raise OptionParser::InvalidArgument, parser.to_s unless @arguments.empty?
 
-      puts render(WorkflowConfig.load, parts: @parts)
-      $stdout.flush # A reader that closed early fails here, before the log says the phases printed.
-      CallLog.tag(workflow_phases: @parts.uniq.join(',')) if @parts.any?
+      puts render(WorkflowConfig.load, part: @part)
+      $stdout.flush # A reader that closed early fails here, before the log says the phase printed.
+      CallLog.tag(workflow_phase: @part)
       0
     end
 
-    # Development reports use the same renderer as the agent's workflow command. Naming parts prints only
-    # those, but every part is still expanded, so a broken template fails whichever part is loaded.
-    def render(config, parts: [])
+    # Development reports use the same renderer as the agent's workflow command. Naming a part prints only
+    # that one, but every part is still expanded, so a broken template fails whichever part is loaded.
+    def render(config, part: nil)
       header = ["# #{config.fetch('title')}", expand(config.fetch('purpose')),
                 "Workflow source: `#{WorkflowConfig::PATH}`"]
       sections = sections(config)
-      (parts.empty? ? [*header, *sections.values] : sections.slice(*(PARTS & parts)).values).join("\n\n")
+      part ? sections.fetch(part) : [*header, *sections.values].join("\n\n")
     end
 
     private
@@ -61,16 +60,17 @@ module Shaka
 
     def option_parser
       OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka workflow [--phase ID]...'
-        flags.on('--phase ID', 'Print only this phase; repeat for several', "(#{PARTS.join(', ')})") { add_part(it) }
+        flags.banner = 'Usage: shaka workflow [--phase ID]'
+        flags.on('--phase ID', 'Print only this phase', "(#{PARTS.join(', ')})") { choose(it) }
         flags.on('-h', '--help', 'Show usage') { @help = true }
       end
     end
 
-    def add_part(id)
+    def choose(id)
       raise OptionParser::InvalidArgument, "#{id}; use #{PARTS.join(', ')}" unless PARTS.include?(id)
+      raise OptionParser::InvalidArgument, "#{id}; load one phase per call" if @part
 
-      @parts << id
+      @part = id
     end
 
     def help(parser)

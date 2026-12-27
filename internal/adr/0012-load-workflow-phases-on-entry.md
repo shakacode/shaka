@@ -407,7 +407,7 @@ automatic limit. Each reread `always` and then `explain` in full before taking a
 step. Codex first reread `SKILL.md`, which its summary had dropped. That is one session
 per host, and a full delivery is untested.
 
-**Evidence for the next attempt.** The local call log records the phases each
-successful `workflow --phase` call printed as `workflow_phases`. Reloads after a summary show whether
+**Evidence for the next attempt.** The local call log records the phase each
+successful `workflow --phase` call printed as `workflow_phase`. Reloads after a summary show whether
 agents load a phase when told to, which deferral depends on. As step 5 of
 [If this reopens](#if-this-reopens) says, that count is a lower bound on missed loads.
