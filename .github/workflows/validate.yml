@@ -114,7 +114,9 @@ jobs:
           bundler-cache: true
 
       # The newest record saved before this event, so shards that start or rerun at different times agree. GitHub
-      # gives fractions of a second, so the comparison drops them: a record from the event's own second is too new.
+      # gives fractions of a second, so the comparison drops them: a record from the event's own second is too
+      # new. For a push this is its newest commit's time, which for a pull request merged on GitHub is the time
+      # of the merge.
       - name: Choose the recorded class times
         id: durations
         if: steps.changes.outputs.docs_only != 'true'
@@ -221,7 +223,8 @@ jobs:
           key: rubocop-v1-${{ runner.os }}-${{ hashFiles('.ruby-version', 'Gemfile.lock', '.rubocop.yml') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   cache-durations:
-    needs: [changes, test]
+    # After validate, which rejects shards that split the tests differently: their times could miss a class.
+    needs: [changes, validate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.docs_only != 'true'
     # Pull requests can reuse only gem caches saved on main, where the shards run on x86-64. So this job runs
     # on ARM and saves the gems the pull request shards need.

@@ -66,7 +66,7 @@ class ValidateWorkflowShardingTest < Minitest::Test
     job = @jobs.fetch('cache-durations')
     merge_step = job.fetch('steps').find { |step| step['name'] == 'Merge shard durations' }
 
-    assert_equal %w[changes test], job['needs']
+    assert_equal %w[changes validate], job['needs']
     assert_includes job['if'], MAIN_PUSH_GATE
     refute_includes @jobs.dig('validate', 'needs'), 'cache-durations'
     assert_merge_step_behavior(merge_step.fetch('run'))
