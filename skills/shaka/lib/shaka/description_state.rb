@@ -2,7 +2,7 @@
 
 require_relative 'published_results'
 require_relative 'github/usage_archive'
-require_relative 'publication/comment_code_lines'
+require_relative 'publication/raw_html'
 require_relative 'usage/usage_records'
 require_relative 'handoff/wip_note'
 
@@ -30,22 +30,27 @@ module Shaka
     def visible_region(text)
       return unless UsageArchive.new(nil).checked_region(text)
 
-      Publishing.managed_region(visible_text(text))&.sub(/\A#{UsageArchiveReferences::INVENTORY}/o, '')
+      Publishing.managed_region(VisibleText.call(text))&.sub(/\A#{UsageArchiveReferences::INVENTORY}/o, '')
     rescue Error, JSON::ParserError
       nil
     end
 
-    # Fences in a multiline HTML comment are inert, as are comment openers in code.
-    def visible_text(text)
-      code = CommentExcerpt::CodeLines.new
-      comment = false
-      text.lines.map do |line|
-        next "    [code]\n" if !comment && code.code?(line)
-        next line unless comment || (line.match?(/\A {0,3}<!--/) && !line.include?('-->'))
+    # Use the same list and quote rules as publication. An unclosed fence hides
+    # its buffered lines here, while raw HTML validation inspects them for tags.
+    class VisibleText < RawHtml::FenceStripper
+      def call(text)
+        text.each_line { step(it) }
+        @out.join
+      end
 
-        comment = !line.include?('-->')
-        "\n"
-      end.join
+      private
+
+      def open_or_keep(line, quotes, rest)
+        return super unless @comment || (line.match?(/\A {0,3}<!--/) && !line.include?('-->'))
+
+        @comment = !line.include?('-->')
+        @out << "\n"
+      end
     end
 
     def verification(region)

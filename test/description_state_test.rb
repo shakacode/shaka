@@ -24,7 +24,9 @@ class DescriptionStateTest < Minitest::Test
   def polish(body) = Shaka::Finish.new(FinishTest::PULL.merge('body' => body)).plan
 
   def test_current_legacy_and_archived_descriptions
-    [REGION, REGION.sub(VERIFICATION, LEGACY), COMMENT + REGION].each do |body|
+    example = "- ~~~\n  Example command\n  ~~~\n\n"
+    [REGION, REGION.sub(VERIFICATION, LEGACY), COMMENT + REGION,
+     REGION.sub(VERIFICATION, example + VERIFICATION)].each do |body|
       assert_accepted(body)
     end
   end

@@ -352,6 +352,15 @@ end
 class CliDescriptionTimingsRefusalTest < Minitest::Test
   include CliTimingsCommentRun
 
+  def test_a_fenced_list_example_preserves_the_verification_and_author_text
+    @summary = "Try this command.\n\n- ~~~\n  Example command\n  ~~~"
+    body = publish_timings('EXISTING_BODY' => 'Author text', 'PR_COMMENTS' => JSON.generate([own(40)]))
+
+    assert_includes body, 'Example command'
+    assert_includes body, 'Author text'
+    assert_equal :recognized, Shaka::DescriptionState.read(body)
+  end
+
   def test_a_warning_that_would_insert_the_description_inside_code_cannot_write
     body = "<!-- shaka:merge-warning:begin -->\n~~~\n<!-- shaka:merge-warning:end -->\n~~~"
     status, files = attempt_with_comment({ 'EXISTING_BODY' => body, 'PR_COMMENTS' => JSON.generate([own(40)]) })
