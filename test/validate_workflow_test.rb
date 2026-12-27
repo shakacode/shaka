@@ -46,9 +46,10 @@ class ValidateWorkflowTest < Minitest::Test
 
   # Pull requests read gem caches only from main, whose shards save none for ARM.
   def test_main_saves_the_gem_cache_the_arm_shards_need
-    job = @workflow.dig('jobs', 'cache-durations')
+    job = @workflow.dig('jobs', 'arm-gems')
     shard_setup = step_using('ruby/setup-ruby@', @workflow.dig('jobs', 'test', 'steps'))
 
+    assert_equal "github.event_name == 'push' && github.ref == 'refs/heads/main'", job['if']
     assert_equal 'ubuntu-24.04-arm', job['runs-on']
     assert_equal shard_setup.except('if'), step_using('ruby/setup-ruby@', job['steps'])
   end
@@ -79,7 +80,6 @@ class ValidateWorkflowTest < Minitest::Test
 
   def test_full_validation_is_skipped_for_docs
     assert_equal "needs.changes.outputs.docs_only != 'true'", @workflow.dig('jobs', 'rubocop', 'if')
-    assert_includes @workflow.dig('jobs', 'cache-durations', 'if'), "needs.changes.outputs.docs_only != 'true'"
   end
 
   def test_local_validation_checks_untracked_document_whitespace

@@ -1,29 +1,21 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require 'json'
+require_relative 'support/worker_plan'
 require 'open3'
 require 'yaml'
 
 class ValidateWorkflowShardingTest < Minitest::Test
   MAIN_PUSH_GATE = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
   PINNED_USE = %r{\A[\w.-]+/[\w./-]+@[0-9a-f]{40}\z}
-  AGGREGATOR_KEYS = %w[CHANGES_RESULT DOCS_ONLY TEST_RESULT RUBOCOP_RESULT TEST_PLANS].freeze
-  MERGED_DURATIONS = (1..8).to_h { ["Test#{it}", it.to_f] }.freeze
-  SPLIT, NAMES, DOCS = %w[4f2a class-names documentation].map { |plan| (1..8).to_h { ["shard_#{it}", plan] } }
+  AGGREGATOR_KEYS = %w[CHANGES_RESULT DOCS_ONLY TEST_RESULT RUBOCOP_RESULT].freeze
   AGGREGATOR_CASES = [
-    [%w[success false success success], SPLIT, true], [%w[success false success success], NAMES, true],
-    [%w[success true success skipped], DOCS, true], [%w[failure false success skipped], SPLIT, false],
-    [%w[cancelled false success skipped], SPLIT, false], [%w[success false failure success], SPLIT, false],
-    [%w[success false success failure], SPLIT, false], [%w[success false skipped success], {}, false],
-    [%w[success false cancelled success], SPLIT, false], [['success', '', 'skipped', 'skipped'], {}, false],
-    [%w[success true failure skipped], DOCS, false], [%w[success true success success], DOCS, false],
-    # Shards that split the tests differently, or a shard that never said, could leave a test in no shard.
-    [%w[success false success success], SPLIT.merge('shard_5' => 'class-names'), false],
-    [%w[success false success success], SPLIT.except('shard_8'), false],
-    [%w[success false success success], {}, false],
-    # A shard that skipped its tests as documentation must agree with the changes job.
-    [%w[success false success success], DOCS, false], [%w[success true success skipped], SPLIT, false]
+    [%w[success false success success], true], [%w[success true success skipped], true],
+    [%w[failure false skipped skipped], false], [%w[cancelled false skipped skipped], false],
+    [%w[success false failure success], false], [%w[success false success failure], false],
+    [%w[success false skipped success], false], [%w[success false cancelled success], false],
+    [['success', '', 'skipped', 'skipped'], false], [%w[success true failure skipped], false],
+    [%w[success true skipped skipped], false], [%w[success true success success], false]
   ].freeze
 
   def setup
@@ -37,6 +29,28 @@ class ValidateWorkflowShardingTest < Minitest::Test
 
     refute_empty uses
     uses.each { |ref| assert_match(PINNED_USE, ref) && assert_includes(source, "#{ref} # v") }
+  end
+
+  def test_shards_start_without_waiting_for_another_job
+    assert_empty @jobs.fetch('test').slice('needs', 'if')
+  end
+
+  def test_shards_check_for_documentation_like_the_changes_job_and_then_do_nothing_more
+    detectors = @jobs.values_at('changes', 'test').map { |job| step_running(job, 'trusted_classifier')['run'] }
+    later = @jobs.dig('test', 'steps').drop_while { it['id'] != 'changes' }.drop(1)
+
+    assert_equal 1, detectors.uniq.size
+    assert(later.all? { it['if'].include?("steps.changes.outputs.docs_only != 'true'") })
+  end
+
+  # A split read from anywhere but the checked-out commit could differ between shards and leave a test in none.
+  def test_every_shard_splits_the_tests_by_the_committed_class_times
+    path = step_running(@jobs.fetch('test'), 'bin/run-tests').dig('env', 'SHAKA_TEST_DURATIONS')
+    times = WorkerPlan.read(File.expand_path("../#{path}", __dir__))
+
+    assert_equal 'test/support/class_times.json', path
+    refute_empty times
+    assert(times.values.all?(&:positive?))
   end
 
   def test_runs_eight_test_shards_with_non_blocking_main_only_duration_uploads
@@ -62,24 +76,14 @@ class ValidateWorkflowShardingTest < Minitest::Test
     assert step_running(job, 'bin/report-instruction-growth') && step_running(job, 'bin/check-docs-navigation')
   end
 
-  def test_cache_durations_job_merges_eight_shards_only_on_main_without_blocking_validate
-    job = @jobs.fetch('cache-durations')
-    merge_step = job.fetch('steps').find { |step| step['name'] == 'Merge shard durations' }
-
-    assert_equal %w[changes validate], job['needs']
-    assert_includes job['if'], MAIN_PUSH_GATE
-    refute_includes @jobs.dig('validate', 'needs'), 'cache-durations'
-    assert_merge_step_behavior(merge_step.fetch('run'))
-  end
-
   def test_validate_aggregator_enforces_required_job_outcomes
     job = @jobs.fetch('validate')
     script = job.fetch('steps').first.fetch('run')
 
     assert_equal [%w[changes test rubocop], 'always()'], [job['needs'], job['if']]
-    AGGREGATOR_CASES.each do |values, plans, expected|
-      out, st = run_step(AGGREGATOR_KEYS.zip([*values, JSON.generate(plans)]).to_h, script)
-      assert_equal expected, st.success?, "#{values.inspect} #{plans}: #{out}"
+    AGGREGATOR_CASES.each do |values, expected|
+      out, st = run_step(AGGREGATOR_KEYS.zip(values).to_h, script)
+      assert_equal expected, st.success?, "#{values.inspect}: #{out}"
     end
   end
 
@@ -90,21 +94,4 @@ class ValidateWorkflowShardingTest < Minitest::Test
   def step_running(job, text) = job.fetch('steps').find { |step| step['run'].to_s.include?(text) }
 
   def run_step(env, command) = Open3.capture2e(env, 'bash', '-c', command)
-
-  def write_shard_durations(dir, range)
-    range.each { |n| File.write(File.join(dir, "shard-#{n}-durations.json"), %({"Test#{n}":#{n}.0})) }
-  end
-
-  def assert_merge_step_behavior(command)
-    Dir.mktmpdir('merge-step') do |runner_temp|
-      shards = File.join(runner_temp, 'shard-durations').tap { FileUtils.mkdir_p(it) }
-      write_shard_durations(shards, 1..7)
-      refute_predicate run_step({ 'RUNNER_TEMP' => runner_temp }, command).last, :success?
-
-      write_shard_durations(shards, 8..8)
-      output, status = run_step({ 'RUNNER_TEMP' => runner_temp }, command)
-      assert_predicate status, :success?, output
-      assert_equal MERGED_DURATIONS, JSON.parse(File.read(File.join(runner_temp, 'shaka-test-durations.json')))
-    end
-  end
 end
