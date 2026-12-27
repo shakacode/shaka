@@ -79,6 +79,34 @@ class WorkflowConfigTest < Minitest::Test
   end
 end
 
+class WorkflowCallLogTest < Minitest::Test
+  COMMAND = SHAKA_COMMAND
+
+  def test_call_log_names_the_phases_a_call_asked_for
+    Dir.mktmpdir do |directory|
+      log = File.join(directory, 'calls.jsonl')
+      [[], %w[--phase explain --phase finish]].each do |arguments|
+        Open3.capture2e({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', *arguments)
+      end
+
+      assert_equal([nil, 'explain,finish'], File.readlines(log).map { |line| JSON.parse(line)['workflow_phases'] })
+    end
+  end
+
+  def test_call_log_names_no_phase_when_the_output_was_never_delivered
+    Dir.mktmpdir do |directory|
+      log = File.join(directory, 'calls.jsonl')
+      reader, writer = IO.pipe
+      reader.close
+      system({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', '--phase', 'explain', out: writer, err: File::NULL)
+
+      refute_includes JSON.parse(File.read(log)), 'workflow_phases'
+    ensure
+      writer&.close
+    end
+  end
+end
+
 class WorkflowCommandTest < Minitest::Test
   COMMAND = SHAKA_COMMAND
   GUIDE_LINK = /\]\(<([^>]+\.md)(?:#([\w-]+))?>\)/
@@ -132,17 +160,6 @@ class WorkflowCommandTest < Minitest::Test
     output = workflow('--phase', 'finish', '--phase', 'always', '--phase', 'review', '--phase', 'finish')
 
     assert_equal ['## 6. Review', '## 7. Finish', '## Always', '## Code quality'], output.scan(/^## .+$/)
-  end
-
-  def test_call_log_names_the_phases_a_call_asked_for
-    Dir.mktmpdir do |directory|
-      log = File.join(directory, 'calls.jsonl')
-      [[], %w[--phase explain --phase finish]].each do |arguments|
-        Open3.capture2e({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', *arguments)
-      end
-
-      assert_equal([nil, 'explain,finish'], File.readlines(log).map { |line| JSON.parse(line)['workflow_phases'] })
-    end
   end
 
   def test_unknown_phase_fails_with_the_accepted_names

@@ -373,8 +373,9 @@ machine that ran `shaka workflow` from 2026-11-08 to 2026-12-26.
 - Claude Code replaces command output over about 30,000 characters with a 2 KB preview
   and a file path. The workflow is 99,000. In 66 sessions the first load returned the
   preview. Most agents then read the file, but 7 of the 66 never saw every phase heading.
-- Codex cuts the middle out of output over about 40,000 characters, even when the agent
-  asks for more. The sample had too few Codex deliveries for a miss rate.
+- Codex cuts the middle out of output over about 40,000 characters. Asking the shell
+  command for more did not help; only a separate limit on the outer call did. The sample
+  had too few Codex deliveries for a miss rate.
 - 32 sessions were summarized after loading the workflow. A summary was followed by an
   Explain or Finish command 47 times. In 37 of those, neither phase's opening text had
   returned to context. The summary may still have carried some rules.
@@ -400,9 +401,11 @@ A fresh Codex session ran all eight commands, printed only headings and matching
 into its context, and reported the workflow loaded. The wording now says to print each
 part unfiltered and read it in full. With it, one fresh Claude Code session and one fresh
 Codex session each got a shortened first load and then printed every line of all eight
-parts. The Claude Code session was then summarized with `/compact` and told only to
-continue after Verify. It reread `always` and then `explain` in full before any other
-command. That is one session: a summary in Codex and a full delivery are untested.
+parts. Two more sessions, one per host, loaded the workflow, were summarized, and were
+told only to continue after Verify. Claude Code used `/compact`; Codex was given a low
+automatic limit. Each reread `always` and then `explain` in full before taking an Explain
+step. Codex first reread `SKILL.md`, which its summary had dropped. That is one session
+per host, and a full delivery is untested.
 
 **Evidence for the next attempt.** The local call log records the phases each
 successful `workflow --phase` call printed as `workflow_phases`. Reloads after a summary show whether

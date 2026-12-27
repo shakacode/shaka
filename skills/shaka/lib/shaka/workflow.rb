@@ -34,9 +34,9 @@ module Shaka
 
       raise OptionParser::InvalidArgument, parser.to_s unless @arguments.empty?
 
-      text = render(WorkflowConfig.load, parts: @parts)
+      puts render(WorkflowConfig.load, parts: @parts)
+      $stdout.flush # A reader that closed early fails here, before the log says the phases printed.
       CallLog.tag(workflow_phases: @parts.uniq.join(',')) if @parts.any?
-      puts text
       0
     end
 
