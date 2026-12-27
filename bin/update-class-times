@@ -17,6 +17,9 @@ TARGET = File.expand_path('../test/support/class_times.json', __dir__)
 
 def gh(*) = Open3.capture3('gh', *, chdir: File.expand_path('..', __dir__))
 
+# A fork's pull request can upload files under any name from a branch it calls main.
+def from_main?(run) = run['head_branch'] == 'main' && run.fetch('head_repository_id') == run.fetch('repository_id')
+
 # Found through the files the first shard uploaded, newest first. GitHub's list of workflow runs sometimes
 # leaves out the newest weeks.
 def recent_runs
@@ -24,7 +27,7 @@ def recent_runs
   abort "Could not list the measured class times: #{error}" unless status.success?
 
   JSON.parse(output).fetch('artifacts').reject { it['expired'] }.map { it.fetch('workflow_run') }
-      .select { it['head_branch'] == 'main' }.map { it.fetch('id').to_s }.uniq
+      .select { from_main?(it) }.map { it.fetch('id').to_s }.uniq
 end
 
 # The files of one run, in a folder of their own, so a download that stopped partway never mixes with

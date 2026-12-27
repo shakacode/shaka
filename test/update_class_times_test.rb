@@ -39,6 +39,15 @@ class UpdateClassTimesTest < Minitest::Test
     assert_equal (1..8).to_h { |shard| ["Shard#{shard}Test", 3.1] }, times
   end
 
+  def test_it_ignores_a_fork_whose_branch_is_called_main
+    measured('2', 1..8, 9.0)
+    measured('1', 1..8, 2.0)
+    output, status = update([%w[2 main fork], %w[1 main]])
+
+    assert_predicate status, :success?, output
+    assert_equal [2.0], times.values.uniq
+  end
+
   # Run 3 leaves one file behind and run 2 lacks that one, so a shared folder would hold a mixed set of eight.
   def test_files_from_different_runs_never_mix
     measured('3', 1..1, 9.0)
@@ -72,7 +81,10 @@ class UpdateClassTimesTest < Minitest::Test
   end
 
   def update(runs, failing: '')
-    artifacts = runs.map { |id, branch| { expired: false, workflow_run: { id: Integer(id), head_branch: branch } } }
+    artifacts = runs.map do |id, branch, fork|
+      { expired: false, workflow_run: { id: Integer(id), head_branch: branch, repository_id: 1,
+                                        head_repository_id: fork ? 2 : 1 } }
+    end
     env = { 'PATH' => "#{File.join(@root, 'fake')}:#{ENV.fetch('PATH')}", 'FAILING' => failing,
             'ARTIFACTS' => JSON.generate(artifacts:), 'FILES' => File.join(@root, 'files') }
     Open3.capture2e(env, RbConfig.ruby, File.join(@root, 'bin/update-class-times'))
