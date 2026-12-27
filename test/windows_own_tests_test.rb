@@ -35,11 +35,12 @@ class WindowsOwnTestsTest < Minitest::Test
     assert_equal 1, output.scan('ran loaded').size
   end
 
-  def test_keeps_a_loaded_class_the_file_adds_a_test_to
+  def test_refuses_tests_added_to_a_class_another_file_defines
     output, status = run_file("class LoadedTest\n  def test_added = puts('ran added')\nend\n")
 
-    assert_predicate status, :success?, output
-    assert_includes output, 'ran added'
+    refute_predicate status, :success?
+    assert_includes output, 'own_test.rb adds tests to LoadedTest'
+    refute_includes output, 'ran '
   end
 
   def test_reports_a_failing_test
@@ -50,7 +51,16 @@ class WindowsOwnTestsTest < Minitest::Test
   end
 
   def test_fails_when_no_test_would_run
-    output, status = run_file('')
+    ['', "class OwnTest < Minitest::Test; end\n"].each do |body|
+      output, status = run_file(body)
+
+      refute_predicate status, :success?
+      assert_includes output, 'own_test.rb has no tests of its own'
+    end
+  end
+
+  def test_fails_when_a_file_that_loads_no_other_test_is_empty
+    output, status = run_file("class OwnTest < Minitest::Test; end\n", loads: 'minitest/autorun')
 
     refute_predicate status, :success?
     assert_includes output, 'own_test.rb has no tests of its own'
@@ -64,10 +74,10 @@ class WindowsOwnTestsTest < Minitest::Test
 
   private
 
-  def run_file(body)
+  def run_file(body, loads: './loaded_test')
     Dir.mktmpdir do |root|
       File.write(File.join(root, 'loaded_test.rb'), LOADED)
-      File.write(File.join(root, 'own_test.rb'), "require_relative 'loaded_test'\n#{body}")
+      File.write(File.join(root, 'own_test.rb'), "require '#{loads}'\n#{body}")
       script = File.expand_path('../.github/windows/own_tests.rb', __dir__)
       return Open3.capture2e(RbConfig.ruby, script, 'own_test.rb', chdir: root)
     end
