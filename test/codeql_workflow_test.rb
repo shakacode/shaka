@@ -27,6 +27,13 @@ class CodeqlWorkflowTest < Minitest::Test
     assert_equal({ 'paths-ignore' => ['test'] }, YAML.safe_load(init.dig('with', 'config')))
   end
 
+  def test_only_main_waits_for_github_to_process_the_results
+    steps = @workflow.dig('jobs', 'analyze', 'steps')
+    analyze = steps.find { it['uses'].to_s.start_with?('github/codeql-action/analyze@') }
+
+    assert_equal "${{ github.event_name == 'push' }}", analyze.dig('with', 'wait-for-processing')
+  end
+
   def test_pins_actions_with_full_shas_like_validate
     source = File.read(@path)
 
