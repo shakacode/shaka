@@ -400,9 +400,11 @@ A fresh Codex session ran all eight commands, printed only headings and matching
 into its context, and reported the workflow loaded. The wording now says to print each
 part unfiltered and read it in full. With it, one fresh Claude Code session and one fresh
 Codex session each got a shortened first load and then printed every line of all eight
-parts. Neither ran a real delivery or a real summary, so rereading after a summary is untested.
+parts. The Claude Code session was then summarized with `/compact` and told only to
+continue after Verify. It reread `always` and then `explain` in full before any other
+command. That is one session: a summary in Codex and a full delivery are untested.
 
 **Evidence for the next attempt.** The local call log records the phases each
-`workflow` call asked for as `workflow_phases`. Reloads after a summary show whether
+successful `workflow --phase` call printed as `workflow_phases`. Reloads after a summary show whether
 agents load a phase when told to, which deferral depends on. As step 5 of
 [If this reopens](#if-this-reopens) says, that count is a lower bound on missed loads.
