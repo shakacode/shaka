@@ -35,16 +35,25 @@ class WindowsWorkflowSuiteTest < Minitest::Test
   end
 
   def test_suite_prepares_the_runner_as_the_quick_steps_do
-    quick = @steps.reject { |step| step['id'] == 'changes' }
-
     suite = @suite.fetch('steps')
-    assert_equal prepared(quick), suite.first(5)
+
+    assert_equal @steps.first(2), suite.first(2)
+    assert_equal 0, suite.dig(2, 'with', 'fetch-depth')
+    assert_equal quick_ruby(@steps), quick_ruby(suite)
     assert_equal({ 'run' => 'bundle check' }, suite.fetch(5))
+  end
+
+  # The quick steps use the Ruby already on the runner, so only this suite covers the pinned one on Windows.
+  def test_suite_uses_the_pinned_ruby
+    versions = @suite.fetch('steps').filter_map { |step| step.dig('with', 'ruby-version') }
+
+    assert_equal %w[.ruby-version .ruby-version], versions
   end
 
   private
 
-  def prepared(steps)
-    steps.first(5).map { |step| step['id'] == 'quick-ruby' ? step.except('if') : step }
+  def quick_ruby(steps)
+    step = steps.find { |candidate| candidate['id'] == 'quick-ruby' }.except('if')
+    step.merge('with' => step['with'].except('ruby-version'))
   end
 end

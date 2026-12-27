@@ -26,9 +26,12 @@ class WindowsWorkflowRubySetupTest < Minitest::Test
     refute @full.key?('continue-on-error')
   end
 
+  # The minor version alone selects the Ruby already on the runner instead of downloading the pinned one.
   def test_both_setups_use_the_same_action_ruby_and_gem_cache
+    minor = File.read(File.expand_path('../.ruby-version', __dir__))[/\A\d+\.\d+/]
+
     assert_equal @quick['uses'], @full['uses']
-    assert_equal({ 'ruby-version' => '.ruby-version', 'bundler-cache' => true }, @full['with'])
+    assert_equal({ 'ruby-version' => minor, 'bundler-cache' => true }, @full['with'])
     assert_equal @full['with'], @quick['with'].except('windows-toolchain')
   end
 
