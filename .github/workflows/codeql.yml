@@ -18,8 +18,7 @@ permissions:
 jobs:
   analyze:
     name: Analyze (ruby)
-    # ubuntu-latest took 5 to 13 seconds to start in trials where this label always took 2.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
