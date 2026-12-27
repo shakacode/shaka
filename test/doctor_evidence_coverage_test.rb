@@ -48,7 +48,17 @@ class DoctorEvidenceCoverageTest < Minitest::Test
     assert_equal 'degraded', coverage(rules: [rule])[:status]
     rule[:parameters][:required_status_checks].first[:integration_id] = 42
     assert_equal 'healthy', coverage(rules: [rule])[:status]
+    assert_queue_warning(rule)
+  end
+
+  def test_missing_source_is_unknown
     assert_includes coverage(rules: [RULE])[:summary], 'source unknown'
+  end
+
+  def assert_queue_warning(rule)
+    queued = coverage(rules: [rule, { type: 'merge_queue' }])
+    assert_equal 'degraded', queued[:status]
+    assert_includes queued[:guidance], 'optional on merge queues'
   end
 
   def test_a_plan_without_rulesets_leaves_only_classic_protection

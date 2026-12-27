@@ -18,8 +18,9 @@ module EarlierVerificationLayouts
   private
 
   def assert_refused_examples(old)
+    later = "<details>\n<summary>Notes</summary>\n\nExtra\n\n</details>"
     [old.sub('Validation passed; local review completed at ccccccc', 'Example'),
-     old.sub('</details>', '')].each do |bad|
+     old.sub('</details>', later), old.delete_suffix('</details>') + later].each do |bad|
       refute attempt("<!-- shaka:begin -->\n#{bad}\n<!-- shaka:end -->").first
     end
   end

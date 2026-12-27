@@ -79,8 +79,17 @@ module Shaka
 
     # Before the marker, successful runs could summarize the full result under Verification.
     # Earlier writers put the line directly under Verification or inside its first details block.
+    def closed_disclosures?(region)
+      depth = 0
+      region.scan(%r{^</?details>$}).each do |tag|
+        depth += tag == '<details>' ? 1 : -1
+        return false if depth.negative?
+      end
+      depth.zero?
+    end
+
     def legacy?(region)
-      return false unless region.start_with?("\n🤖 ")
+      return false unless region.start_with?("\n🤖 ") && closed_disclosures?(region)
 
       return before_metrics?(region) unless region.include?("\n## Shaka metrics\n")
 
@@ -98,7 +107,7 @@ module Shaka
       return true if LEGACY_LINE.match?(result)
 
       fold = result.match(ROUTINE)
-      fold && LEGACY_LINE.match?(fold.post_match) && fold.post_match.include?("\n</details>")
+      fold && LEGACY_LINE.match?(fold.post_match)
     end
 
     # A task predating Verification can resume via description. It cannot pass evidence or enter polish.

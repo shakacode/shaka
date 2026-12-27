@@ -34,12 +34,14 @@ module Shaka
       def advice(workflow, status)
         return ['degraded', "Check Actions and branch rule read access, then rerun doctor. #{GUIDE}"] if
           [workflow, status].include?('unknown')
-        return ['healthy', nil] if workflow == 'active' && status == 'required from GitHub Actions'
-        return ['degraded', "Check the required status source and workflow in Actions. #{GUIDE}"] if
+
+        queue = "Keep #{CONTEXT} optional on merge queues. #{GUIDE}"
+        return ['healthy', queue] if workflow == 'active' && status == 'required from GitHub Actions'
+        return ['degraded', "Check the required status source and workflow in Actions. #{queue}"] if
           status.start_with?('required')
 
         severity = workflow == 'absent' && status == 'optional' ? 'healthy' : 'degraded'
-        [severity, "To opt in, follow the setup guide. Keep #{CONTEXT} optional on merge queues. #{GUIDE}"]
+        [severity, "To opt in, follow the setup guide. #{queue}"]
       end
 
       private
@@ -120,13 +122,19 @@ module Shaka
         return 'unknown' unless classic
         return 'required (source unknown)' if classic.include?(CONTEXT)
 
-        path = "repos/{owner}/{repo}/rules/branches/#{URI.encode_uri_component(branch['name'])}"
+        applied_status(branch['name'])
+      rescue Shaka::Error, TypeError
+        'unknown'
+      end
+
+      def applied_status(name)
+        path = "repos/{owner}/{repo}/rules/branches/#{URI.encode_uri_component(name)}"
         rules = complete_rules(read("#{path}?per_page=#{RULES_PAGE}"))
         return 'optional' unless status_check_contexts(rules).include?(CONTEXT)
 
+        return 'required on a merge queue' if rules.grep(Hash).any? { it['type'] == 'merge_queue' }
+
         source_status(bindings(rules))
-      rescue Shaka::Error, TypeError
-        'unknown'
       end
     end
   end
