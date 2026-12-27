@@ -3,8 +3,33 @@
 require_relative 'cli_description_decisions_run'
 require 'shaka/publication/verification_line'
 
+module EarlierVerificationLayouts
+  def test_previous_verification_layouts_preserve_author_text
+    [self.class::LINE, self.class::FOLD.sub('Evidence and limitations', 'Validation passed')].each do |result|
+      old = "🤖 Codex\n\n## Summary\n\nChange\n\n## Intent\n\nReason\n\n## Verification\n\n#{result}\n\n" \
+            "<details>\n<summary>Shaka settings used</summary>\n\nSettings\n\n</details>"
+      published, = republish("Author text\n<!-- shaka:begin -->\n#{old}\n<!-- shaka:end -->")
+      assert_includes published, 'Author text'
+    end
+  end
+
+  private
+
+  def republish(existing, env: {})
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        out, error, status = run_description(dir, root:, env: env.merge('EXISTING_BODY' => existing), decisions: false)
+        assert_predicate status, :success?, error
+        return [File.read(File.join(dir, 'published.md')), JSON.parse(out)]
+      end
+    end
+  end
+end
+
 # PR #998: a wording-only rewrite after an install update had nowhere to go but UNKNOWN.
 class CliDescriptionKeptResultsTest < Minitest::Test
+  include EarlierVerificationLayouts
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
@@ -116,17 +141,6 @@ class CliDescriptionKeptResultsTest < Minitest::Test
         refute_predicate status, :success?
         published = File.join(dir, 'published.md')
         return [(File.read(published) if File.exist?(published)), error]
-      end
-    end
-  end
-
-  def republish(existing, env: {})
-    with_repository do |root|
-      commit(root)
-      Dir.mktmpdir do |dir|
-        out, error, status = run_description(dir, root:, env: env.merge('EXISTING_BODY' => existing), decisions: false)
-        assert_predicate status, :success?, error
-        return [File.read(File.join(dir, 'published.md')), JSON.parse(out)]
       end
     end
   end

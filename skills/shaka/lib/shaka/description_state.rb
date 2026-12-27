@@ -76,13 +76,24 @@ module Shaka
     end
 
     # Before the marker, successful runs could summarize the full result under Verification.
-    # Require the writer’s metrics outside code examples as well as the verification sections.
+    # Earlier writers put the line directly under Verification or inside its first details block.
     def legacy?(region)
       return false unless region.start_with?("\n🤖 ")
 
+      return before_metrics?(region) unless region.include?("\n## Shaka metrics\n")
+
       fold = region.match(PublishedResults::FOLD)
       fold && region.include?("\n## Verification\n\n") && LEGACY_LINE.match?(fold.post_match) &&
-        fold.post_match.include?("\n</details>") && region.include?("\n## Shaka metrics\n")
+        fold.post_match.include?("\n</details>")
+    end
+
+    def before_metrics?(region)
+      opening, _, verification = region.partition("\n## Verification\n\n")
+      return false unless opening.include?("\n## Intent\n") && opening.include?("\n## Summary\n")
+      return false unless verification.include?('<summary>Shaka settings used</summary>')
+
+      line = verification.sub(%r{\A<details>\n<summary>[^\n]+</summary>\n\n}, '')
+      LEGACY_LINE.match?(line)
     end
 
     # A task predating Verification can resume via description. It cannot pass evidence or enter polish.
