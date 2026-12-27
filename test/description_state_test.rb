@@ -14,6 +14,7 @@ class DescriptionStateTest < Minitest::Test
          "**Validation and review:** `validate` passed; local review by codex at `aaaaaaa`.\n</details>"
   LEGACY = "🤖 Codex\n\n## Verification\n\nValidation passed; local review completed at aaaaaaa.\n\n" \
            "#{FOLD}\n\n## Shaka metrics\n\nUsage".freeze
+  AUTHOR = "Author text\n\n<details>\n<summary>Example</summary>\n~~~\n</details>\n\n"
   COMMENT = "<!-- Example\n~~~\n-->\n"
   WRAPPED = "<!-- shaka:begin -->\nAuthor text\n<!-- shaka:end -->"
 
@@ -40,7 +41,7 @@ class DescriptionStateTest < Minitest::Test
     github = DescriptionUsageArchiveTest::MemoryGitHub.new
     usage = record('codex', 'Old work', responses: Array.new(6000) { |i| "response-#{i}" })
     github.description(body: "#{LEGACY}\n\n#{usage}\n")
-    github.stored['body'] = "Author text\n#{github.stored['body']}".gsub("\n", "\r\n")
+    github.stored['body'] = "#{AUTHOR}#{github.stored['body']}".gsub("\n", "\r\n")
     [github, usage]
   end
 
@@ -52,7 +53,7 @@ class DescriptionStateTest < Minitest::Test
     publish(github) { |pull| refresh(pull) }
     updated = github.stored['body']
     assert_accepted(updated)
-    assert_includes updated, 'Author text'
+    assert_includes updated, AUTHOR.gsub("\n", "\r\n")
     assert_includes Shaka::UsageArchive.new(github).expand(updated), usage
   end
 

@@ -579,7 +579,8 @@ Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
 3. Edit each open PR’s description to recheck its latest commit. Repeat this
    after updating `SHAKA_REVISION`. Changing the pin leaves existing statuses
    in place until the workflow runs again.
-4. In the default branch's ruleset, require `shaka/evidence` with
+4. In the ruleset for each target branch you want to protect, require
+   `shaka/evidence` with
    **GitHub Actions** as its source. Skip this on a branch with a merge queue,
    because the workflow does not report on queued commits.
 
