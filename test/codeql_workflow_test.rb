@@ -21,6 +21,12 @@ class CodeqlWorkflowTest < Minitest::Test
     assert_equal 'none', matrix.fetch('build-mode')
   end
 
+  def test_skips_only_the_test_folder
+    init = @workflow.dig('jobs', 'analyze', 'steps').find { it['uses'].to_s.start_with?('github/codeql-action/init@') }
+
+    assert_equal({ 'paths-ignore' => ['test'] }, YAML.safe_load(init.dig('with', 'config')))
+  end
+
   def test_pins_actions_with_full_shas_like_validate
     source = File.read(@path)
 

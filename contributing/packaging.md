@@ -70,10 +70,11 @@ boundaries.
 ## Code scanning
 
 This repository's CodeQL workflow scans Ruby on pull requests and pushes to
-`main`. Public GitHub.com repositories can run it without a paid Advanced Security
-license. A private fork needs GitHub Advanced Security or equivalent code scanning
-enabled before the workflow can upload alerts; GitHub Actions and code scanning
-must also be allowed in the repository settings.
+`main`. It skips the `test/` folder, which does not ship. Public GitHub.com
+repositories can run it without a paid Advanced Security license. A private fork
+needs GitHub Advanced Security or equivalent code scanning enabled before the
+workflow can upload alerts; GitHub Actions and code scanning must also be allowed
+in the repository settings.
 
 ## Upgrade, rollback, and removal
 
