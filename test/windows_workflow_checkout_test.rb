@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require 'yaml'
+require_relative '../.github/windows/session'
 
 # The Windows check fetches its own checkout, so these tests run that step against a local repository.
 class WindowsWorkflowCheckoutTest < Minitest::Test
@@ -33,6 +34,16 @@ class WindowsWorkflowCheckoutTest < Minitest::Test
     assert_equal 2, output.lines.grep(/\Awaited/).size
   end
 
+  def test_a_try_that_fails_is_followed_by_one_that_works
+    merge = commit_main_and_a_pull_request.last
+    server = File.join(@directory, 'server')
+    File.rename(server, "#{server}-down")
+    output, status = run_checkout(merge, on_wait: "mv '#{server}-down' '#{server}'")
+
+    assert_predicate status, :success?, output
+    assert_equal [1, merge], [output.lines.grep(/\Awaited/).size, output.lines.last.strip]
+  end
+
   private
 
   def git(directory, *)
@@ -57,10 +68,16 @@ class WindowsWorkflowCheckoutTest < Minitest::Test
   end
 
   # Replaces `sleep`, so the test does not wait between tries.
-  def run_checkout(sha)
+  def run_checkout(sha, on_wait: ':')
     env = { 'GITHUB_SERVER_URL' => File.join(@directory, 'server'), 'GITHUB_REPOSITORY' => 'owner/repo',
             'GITHUB_SHA' => sha }
-    Open3.capture2e(env, 'bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c',
-                    "sleep() { echo \"waited $1\"; }\n#{@script}", chdir: @work)
+    Open3.capture2e(env, bash, '--noprofile', '--norc', '-eo', 'pipefail', '-c',
+                    "sleep() { echo \"waited $1\"; #{on_wait}; }\n#{@script}", chdir: @work)
+  end
+
+  # On Windows a bare `bash` can start the WSL launcher.
+  def bash
+    found = WindowsSession.new(@directory).git_bash_candidates.find { |path| File.file?(path) } if WINDOWS
+    found || 'bash'
   end
 end

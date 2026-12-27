@@ -38,8 +38,8 @@ class WindowsWorkflowSuiteTest < Minitest::Test
     suite = @suite.fetch('steps')
 
     assert_equal @steps.first(2), suite.first(2)
-    assert_equal 0, suite.dig(2, 'with', 'fetch-depth')
-    assert_equal quick_ruby(@steps), quick_ruby(suite)
+    assert_equal({ 'fetch-depth' => 0, 'persist-credentials' => false }, suite.dig(2, 'with'))
+    assert_equal ruby_setups(@steps), ruby_setups(suite)
     assert_equal({ 'run' => 'bundle check' }, suite.fetch(5))
   end
 
@@ -52,8 +52,12 @@ class WindowsWorkflowSuiteTest < Minitest::Test
 
   private
 
-  def quick_ruby(steps)
-    step = steps.find { |candidate| candidate['id'] == 'quick-ruby' }.except('if')
-    step.merge('with' => step['with'].except('ruby-version'))
+  # Both setups without the documentation gate, which only the quick steps need, and the Ruby they name.
+  def ruby_setups(steps)
+    setups = steps.select { |step| step['uses'].to_s.start_with?('ruby/setup-ruby@') }
+    setups.map do |step|
+      step = step.except('if') if step['id'] == 'quick-ruby'
+      step.merge('with' => step['with'].except('ruby-version'))
+    end
   end
 end
