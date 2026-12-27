@@ -27,7 +27,7 @@ Walkthrough input:
     (nonempty Markdown string).
   Omit optional structures or use empty sections/details arrays. In prose, use real
   line breaks rather than literal backslash escape sequences. For code_links and notes,
-  run shaka workflow and read the Explain phase's field descriptions.
+  run shaka workflow --phase explain and read its field descriptions.
 
   This example is valid renderer input, not sufficient publication evidence. Before
   publishing, replace its summary with an account of the change and the evidence below.

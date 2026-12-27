@@ -118,7 +118,7 @@ List pushed commits in a details item. Captures from the old head stay labeled w
 While `hosted_checks.pending` lists checks, wait a few minutes and reread, for up to 30 minutes.
 Then name each check still pending in `verification.not_verified`.
 
-Build the content with the keys the Explain phase of `shaka workflow` lists:
+Build the content with the keys that `shaka workflow --phase explain` lists:
 
 - Supply `checkpoint.head` as the full head on every write, and omit `wip`, since the polish does
   not own the PR.

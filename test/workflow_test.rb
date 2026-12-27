@@ -93,12 +93,13 @@ class WorkflowCallLogTest < Minitest::Test
     end
   end
 
+  # Implement fits in Ruby's output buffer, so only the flush can find the closed pipe.
   def test_call_log_names_no_phase_when_the_output_was_never_delivered
     Dir.mktmpdir do |directory|
       log = File.join(directory, 'calls.jsonl')
       reader, writer = IO.pipe
       reader.close
-      system({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', '--phase', 'explain', out: writer, err: File::NULL)
+      refute system({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', '--phase', 'implement', out: writer, err: File::NULL)
 
       refute_includes JSON.parse(File.read(log)), 'workflow_phase'
     ensure
@@ -148,7 +149,7 @@ class WorkflowCommandTest < Minitest::Test
 
   # Claude Code shows a preview of longer command output instead of the text, so a longer phase never
   # arrives whole. The path stands in for an installed package, so the checkout's location cannot matter.
-  def test_each_phase_fits_the_shortest_known_host_output_limit
+  def test_each_phase_fits_claude_codes_output_limit
     Shaka::Workflow::PARTS.each do |id|
       text = workflow('--phase', id).gsub(Shaka::Workflow::PACKAGE_ROOT, '/Users/username/.local/share/shaka/source')
 

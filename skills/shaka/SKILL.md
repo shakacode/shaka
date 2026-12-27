@@ -54,5 +54,8 @@ reconstructing the workflow from memory.
 When the host shortens that output, such as to a preview or with its middle cut out, read
 every part in full before continuing: print `workflow --phase ID` in a separate call, unfiltered,
 for each of `intake`, `plan`, `implement`, `verify`, `explain`, `review`, `finish`, and `always`.
+If the host shortens one of those too, read the file it saved or print that part in pieces.
 After the host summarizes this chat, reread `always` and the current phase that way before
-the next step, and each other phase before you take its steps or run its commands.
+the next step, and each other phase before you take its steps or run its commands. Some rules
+sit outside the phase that uses them, so also reread `implement` and `verify` before a push,
+`verify` and `review` before a local review, and `explain` before you read or post GitHub comments.

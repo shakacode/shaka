@@ -382,7 +382,8 @@ machine that ran `shaka workflow` from 2026-11-08 to 2026-12-26.
 - No defect in a PR was traced to any of this.
 
 **Why deferral stays on hold.** 77 of the 82 sessions reached a push, publication, or
-handoff command, so most tasks would load the later phases anyway. Deferring Explain and
+handoff command, so most tasks would load the later phases anyway. None of them counts for
+`handoff` alone. The 53% above comes from an older sample and leaves out pushes. Deferring Explain and
 Finish would save about 14,900 Claude tokens until then, or $0.16 a session in cache
 reads at Opus 5.5 rates. Of the 42 audited rules in those two phases, only the agent
 enforces 36. Pointers remain weak: 7 of 16 sessions read `guidance pr_evidence` before
@@ -391,10 +392,15 @@ their first `description` on this repository.
 **What changed instead.** `shaka workflow --phase ID` prints one phase whole, and
 `always` prints the standing rules. Bare `shaka workflow` still prints everything.
 `SKILL.md` tells the agent to load every part separately when the host shortens the
-output, and to reload after a summary. The rule sits in `SKILL.md` because Claude Code
+output, and to reload after a summary. Rules for a push, a local review, and GitHub comments
+sit in more than one phase, so it names those phases. The rule sits in `SKILL.md` because Claude Code
 restored that file after at least 19 of 26 summaries, while a rule in Always would be
 lost with the workflow. A test keeps every phase under 30,000 characters. Explain has
-about 2,900 to spare.
+about 2,900 to spare. Antigravity cuts output near 9,800 characters, which six of the eight
+parts exceed, so there the agent falls back to the saved file.
+
+On a host that keeps part of a cut output, that part is paid for twice. For Codex that is up to
+about 10,000 tokens a task, estimated from its limit rather than measured.
 
 **Trials.** The first wording told the agent to run `workflow --phase ID` for every part.
 A fresh Codex session ran all eight commands, printed only headings and matching lines
@@ -404,10 +410,17 @@ Codex session each got a shortened first load and then printed every line of all
 parts. Two more sessions, one per host, loaded the workflow, were summarized, and were
 told only to continue after Verify. Claude Code used `/compact`; Codex was given a low
 automatic limit. Each reread `always` and then `explain` in full before taking an Explain
-step. Codex first reread `SKILL.md`, which its summary had dropped. That is one session
-per host, and a full delivery is untested.
+step. Codex first reread `SKILL.md`, which its summary had dropped.
+
+Review then found that rules for a push, a local review, and GitHub comments sit in other
+phases, so `SKILL.md` now names them. Two more Claude Code sessions tested that after
+`/compact`. One, told a repair was committed, reread `review`, `implement`, and `verify`, and
+listed the credential check and settings flags that only Verify gives for the next review.
+The other, about to push, reread `implement` and `verify` and put `evidence guard` first.
+Those are single sessions, Codex has not run the second pair, and a full delivery is untested.
 
 **Evidence for the next attempt.** The local call log records the phase each
-successful `workflow --phase` call printed as `workflow_phase`. Reloads after a summary show whether
-agents load a phase when told to, which deferral depends on. As step 5 of
-[If this reopens](#if-this-reopens) says, that count is a lower bound on missed loads.
+successful `workflow --phase` call printed as `workflow_phase`. A later-phase command with no
+earlier load of its phase is a miss, and step 5 of [If this reopens](#if-this-reopens) says why
+that count is a lower bound. The log does not record summaries, so checking reloads after one
+also needs the session transcript.
