@@ -7,8 +7,8 @@ https://github.com/OWNER/REPO/pull/N`, or uses the earlier name, `finish`. A pol
 description region and a checkpoint for the PR's final head on the original PR, then hands the PR
 back. A polish opens no PR, never rewrites the author's commits, and never merges, even under Auto;
 at most it adds fix commits on the PR's own branch. Call it a polish when you write to people; the
-helper command is still `finish`. This procedure replaces the workflow; read `shaka workflow` only
-for the parts named below.
+helper command is still `finish`. This procedure replaces the workflow; read
+`shaka workflow --phase ID` only for the phases named below.
 
 <a id="plan-the-finish"></a>
 

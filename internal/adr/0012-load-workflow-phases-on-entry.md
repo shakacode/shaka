@@ -392,15 +392,15 @@ their first `description` on this repository.
 **What changed instead.** `shaka workflow --phase ID` prints one phase whole, and
 `always` prints the standing rules. Bare `shaka workflow` still prints everything.
 `SKILL.md` tells the agent to load every part separately when the host shortens the
-output, and to reload after a summary. Rules for a push, a local review, and GitHub comments
-sit in more than one phase, so it names those phases. The rule sits in `SKILL.md` because Claude Code
+output, and again after each summary. The rule sits in `SKILL.md` because Claude Code
 restored that file after at least 19 of 26 summaries, while a rule in Always would be
 lost with the workflow. A test keeps every phase under 30,000 characters. Explain has
 about 2,900 to spare. Antigravity cuts output near 9,800 characters, which six of the eight
 parts exceed, so there the agent falls back to the saved file.
 
-On a host that keeps part of a cut output, that part is paid for twice. For Codex that is up to
-about 10,000 tokens a task, estimated from its limit rather than measured.
+A host that keeps part of a cut output pays for that part twice. For Codex that is up to
+about 10,000 tokens a task, estimated from its limit rather than measured. Antigravity also
+pays again for the kept part of each phase it cuts.
 
 **Trials.** The first wording told the agent to run `workflow --phase ID` for every part.
 A fresh Codex session ran all eight commands, printed only headings and matching lines
@@ -412,15 +412,22 @@ told only to continue after Verify. Claude Code used `/compact`; Codex was given
 automatic limit. Each reread `always` and then `explain` in full before taking an Explain
 step. Codex first reread `SKILL.md`, which its summary had dropped.
 
-Review then found that rules for a push, a local review, and GitHub comments sit in other
-phases, so `SKILL.md` now names them. Two more Claude Code sessions tested that after
-`/compact`. One, told a repair was committed, reread `review`, `implement`, and `verify`, and
-listed the credential check and settings flags that only Verify gives for the next review.
-The other, about to push, reread `implement` and `verify` and put `evidence guard` first.
-Those are single sessions, Codex has not run the second pair, and a full delivery is untested.
+**Why a summary reloads everything.** Those trials used a narrower rule: reread `always` and
+the current phase, then each other phase before using it. Review found steps whose rules sit
+in another phase: a push, a local review, and GitHub comments. Naming those in `SKILL.md`
+worked in two more Claude Code trials, but the next review found three more: staging a
+repair, merging, and publishing during Finish. These are the same cross-phase rules that keep
+deferral on hold. Reloading all eight parts leaves none to list and makes `SKILL.md` shorter.
+It costs about 33,000 Claude tokens a summary; the narrower rule already reread four or five
+parts in those two trials.
+
+With the final rule, three more sessions reread every part after a summary. One Claude Code
+and one Codex session, each holding an unstaged repair, put `evidence guard` before staging.
+A Claude Code session about to merge compared the PR base with the planned one, which only
+Plan spells out. Each case is one session, and a full delivery is untested.
 
 **Evidence for the next attempt.** The local call log records the phase each
-successful `workflow --phase` call printed as `workflow_phase`. A later-phase command with no
-earlier load of its phase is a miss, and step 5 of [If this reopens](#if-this-reopens) says why
+successful `workflow --phase` call printed as `workflow_phase`. Once a phase is deferred,
+a command from it with no earlier load is a miss, and step 5 of [If this reopens](#if-this-reopens) says why
 that count is a lower bound. The log does not record summaries, so checking reloads after one
 also needs the session transcript.
