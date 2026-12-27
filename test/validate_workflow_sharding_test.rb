@@ -8,14 +8,22 @@ require 'yaml'
 class ValidateWorkflowShardingTest < Minitest::Test
   MAIN_PUSH_GATE = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
   PINNED_USE = %r{\A[\w.-]+/[\w./-]+@[0-9a-f]{40}\z}
-  AGGREGATOR_KEYS = %w[CHANGES_RESULT DOCS_ONLY TEST_RESULT RUBOCOP_RESULT].freeze
+  AGGREGATOR_KEYS = %w[CHANGES_RESULT DOCS_ONLY TEST_RESULT RUBOCOP_RESULT TEST_PLANS].freeze
   MERGED_DURATIONS = (1..8).to_h { ["Test#{it}", it.to_f] }.freeze
+  SPLIT, NAMES, DOCS = %w[4f2a class-names documentation].map { |plan| (1..8).to_h { ["shard_#{it}", plan] } }
   AGGREGATOR_CASES = [
-    [%w[success false success success], true], [%w[success true skipped skipped], true],
-    [%w[failure false skipped skipped], false], [%w[cancelled false skipped skipped], false],
-    [%w[success false failure success], false], [%w[success false success failure], false],
-    [%w[success false skipped success], false], [%w[success false cancelled success], false],
-    [['success', '', 'skipped', 'skipped'], false], [%w[success true failure skipped], false]
+    [%w[success false success success], SPLIT, true], [%w[success false success success], NAMES, true],
+    [%w[success true success skipped], DOCS, true], [%w[failure false success skipped], SPLIT, false],
+    [%w[cancelled false success skipped], SPLIT, false], [%w[success false failure success], SPLIT, false],
+    [%w[success false success failure], SPLIT, false], [%w[success false skipped success], {}, false],
+    [%w[success false cancelled success], SPLIT, false], [['success', '', 'skipped', 'skipped'], {}, false],
+    [%w[success true failure skipped], DOCS, false], [%w[success true success success], DOCS, false],
+    # Shards that split the tests differently, or a shard that never said, could leave a test in no shard.
+    [%w[success false success success], SPLIT.merge('shard_5' => 'class-names'), false],
+    [%w[success false success success], SPLIT.except('shard_8'), false],
+    [%w[success false success success], {}, false],
+    # A shard that skipped its tests as documentation must agree with the changes job.
+    [%w[success false success success], DOCS, false], [%w[success true success skipped], SPLIT, false]
   ].freeze
 
   def setup
@@ -31,16 +39,6 @@ class ValidateWorkflowShardingTest < Minitest::Test
     uses.each { |ref| assert_match(PINNED_USE, ref) && assert_includes(source, "#{ref} # v") }
   end
 
-  def test_distributes_one_durations_snapshot_from_changes_without_cache_calls_in_test
-    restore = step_using(@jobs.fetch('changes'), 'actions/cache/restore@')
-
-    assert restore['continue-on-error']
-    refute step_using(@jobs.fetch('test'), 'actions/cache/restore@')
-    assert_equal '${{ steps.durations-snapshot.outputs.durations_gz }}',
-                 @jobs.dig('changes', 'outputs', 'durations_gz')
-    assert_snapshot_round_trip
-  end
-
   def test_runs_eight_test_shards_with_non_blocking_main_only_duration_uploads
     job = @jobs.fetch('test')
     upload = step_using(job, 'actions/upload-artifact@')
@@ -49,7 +47,7 @@ class ValidateWorkflowShardingTest < Minitest::Test
     assert_equal [(1..8).to_a, false], [job.dig('strategy', 'matrix', 'shard'), job.dig('strategy', 'fail-fast')]
     refute run_env.key?('SHAKA_TEST_SHARD')
     assert_includes run_env.fetch('SHAKA_TEST_DURATIONS_OUT'), MAIN_PUSH_GATE
-    assert_equal [MAIN_PUSH_GATE, true, true],
+    assert_equal ["#{MAIN_PUSH_GATE} && steps.changes.outputs.docs_only != 'true'", true, true],
                  [upload['if'], upload['continue-on-error'], upload.dig('with', 'overwrite')]
   end
 
@@ -79,9 +77,9 @@ class ValidateWorkflowShardingTest < Minitest::Test
     script = job.fetch('steps').first.fetch('run')
 
     assert_equal [%w[changes test rubocop], 'always()'], [job['needs'], job['if']]
-    AGGREGATOR_CASES.each do |values, expected|
-      out, st = run_step(AGGREGATOR_KEYS.zip(values).to_h, script)
-      assert_equal expected, st.success?, "#{values.inspect}: #{out}"
+    AGGREGATOR_CASES.each do |values, plans, expected|
+      out, st = run_step(AGGREGATOR_KEYS.zip([*values, JSON.generate(plans)]).to_h, script)
+      assert_equal expected, st.success?, "#{values.inspect} #{plans}: #{out}"
     end
   end
 
@@ -95,25 +93,6 @@ class ValidateWorkflowShardingTest < Minitest::Test
 
   def write_shard_durations(dir, range)
     range.each { |n| File.write(File.join(dir, "shard-#{n}-durations.json"), %({"Test#{n}":#{n}.0})) }
-  end
-
-  def package_snapshot(dir)
-    pack = @jobs.dig('changes', 'steps').find { it['id'] == 'durations-snapshot' }.fetch('run')
-    out = File.join(dir, 'github_output').tap { File.write(it, '') }
-    assert_predicate run_step({ 'RUNNER_TEMP' => dir, 'GITHUB_OUTPUT' => out }, pack).last, :success?
-    File.read(out).delete_prefix('durations_gz=').strip
-  end
-
-  def assert_snapshot_round_trip
-    unpack = step_running(@jobs.fetch('test'), 'base64 --decode').fetch('run')
-    Dir.mktmpdir('durations-snapshot') do |dir|
-      assert_empty package_snapshot(dir)
-      file = File.join(dir, 'shaka-test-durations.json').tap { File.write(it, '{"AlphaTest":12.345}') }
-      encoded = package_snapshot(dir)
-      FileUtils.rm(file)
-      assert_predicate run_step({ 'RUNNER_TEMP' => dir, 'DURATIONS_GZ' => encoded }, unpack).last, :success?
-      assert_equal '{"AlphaTest":12.345}', File.read(file)
-    end
   end
 
   def assert_merge_step_behavior(command)

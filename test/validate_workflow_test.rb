@@ -50,7 +50,7 @@ class ValidateWorkflowTest < Minitest::Test
     shard_setup = step_using('ruby/setup-ruby@', @workflow.dig('jobs', 'test', 'steps'))
 
     assert_equal 'ubuntu-24.04-arm', job['runs-on']
-    assert_equal shard_setup, step_using('ruby/setup-ruby@', job['steps'])
+    assert_equal shard_setup.except('if'), step_using('ruby/setup-ruby@', job['steps'])
   end
 
   def test_detector_and_validation_select_the_base_for_each_event_type
@@ -78,9 +78,7 @@ class ValidateWorkflowTest < Minitest::Test
   end
 
   def test_full_validation_is_skipped_for_docs
-    %w[test rubocop].each do |job|
-      assert_equal "needs.changes.outputs.docs_only != 'true'", @workflow.dig('jobs', job, 'if')
-    end
+    assert_equal "needs.changes.outputs.docs_only != 'true'", @workflow.dig('jobs', 'rubocop', 'if')
     assert_includes @workflow.dig('jobs', 'cache-durations', 'if'), "needs.changes.outputs.docs_only != 'true'"
   end
 

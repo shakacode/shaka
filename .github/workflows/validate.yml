@@ -21,7 +21,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
-      durations_gz: ${{ steps.durations-snapshot.outputs.durations_gz }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,32 +45,6 @@ jobs:
           fi
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
 
-      - name: Restore test class durations
-        if: steps.changes.outputs.docs_only != 'true'
-        continue-on-error: true
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/shaka-test-durations.json
-          key: test-durations-v1-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            test-durations-v1-${{ runner.os }}-
-
-      - name: Package test durations snapshot
-        id: durations-snapshot
-        if: steps.changes.outputs.docs_only != 'true'
-        run: |
-          set -euo pipefail
-          file="$RUNNER_TEMP/shaka-test-durations.json"
-          if [ -s "$file" ]; then
-            encoded=$(gzip -9 -c "$file" | base64 | tr -d '\n')
-            if [ "${#encoded}" -le 65536 ]; then
-              echo "durations_gz=$encoded" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "Duration snapshot exceeded 64 KiB encoded (${#encoded} bytes); falling back to class-name split." >&2
-          fi
-          echo "durations_gz=" >> "$GITHUB_OUTPUT"
-
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: steps.changes.outputs.docs_only == 'true'
         with:
@@ -87,9 +60,22 @@ jobs:
           bundle exec ruby bin/run-tests --changed "$SHAKA_BASE_REF"
           echo "Documentation-only change; RuboCop skipped."
 
+  # Waiting for the changes job would hold every shard back about 15 seconds, so each one finds out for itself
+  # whether only documentation changed, and picks the class times that split the tests. The validate job fails
+  # unless all eight report the same plan, because different splits could leave a test in no shard.
   test:
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      shard_1: ${{ steps.plan.outputs.shard_1 }}
+      shard_2: ${{ steps.plan.outputs.shard_2 }}
+      shard_3: ${{ steps.plan.outputs.shard_3 }}
+      shard_4: ${{ steps.plan.outputs.shard_4 }}
+      shard_5: ${{ steps.plan.outputs.shard_5 }}
+      shard_6: ${{ steps.plan.outputs.shard_6 }}
+      shard_7: ${{ steps.plan.outputs.shard_7 }}
+      shard_8: ${{ steps.plan.outputs.shard_8 }}
     # GitHub gives standard runners CPUs of very different speeds, and a pull request waits for its slowest
     # shard. ARM runners finish sooner. Pushes to main use x86-64, so every merged commit is tested there too.
     runs-on: ${{ github.event_name == 'push' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
@@ -103,21 +89,76 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Detect documentation-only changes
+        id: changes
+        run: |
+          if ! comparison=$(git merge-base "$SHAKA_BASE_REF" HEAD 2>/dev/null); then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          trusted_classifier="$RUNNER_TEMP/docs-only-change"
+          if git show "${SHAKA_BASE_REF}:bin/docs-only-change" > "$trusted_classifier"; then
+            chmod +x "$trusted_classifier"
+            if "$trusted_classifier" "$SHAKA_BASE_REF"; then
+              git diff --check "$comparison" --
+              echo "docs_only=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "docs_only=false" >> "$GITHUB_OUTPUT"
+
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           ruby-version: .ruby-version
           bundler-cache: true
 
-      - name: Unpack test durations snapshot
-        if: needs.changes.outputs.durations_gz != ''
+      # The newest record saved before this event, so shards that start or rerun at different times agree.
+      - name: Choose the recorded class times
+        id: durations
+        if: steps.changes.outputs.docs_only != 'true'
         env:
-          DURATIONS_GZ: ${{ needs.changes.outputs.durations_gz }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TIME: ${{ github.event.pull_request.updated_at || github.event.merge_group.head_commit.timestamp || github.event.head_commit.timestamp }}
         run: |
-          set -euo pipefail
-          printf '%s' "$DURATIONS_GZ" | base64 --decode | gzip -dc > "$RUNNER_TEMP/shaka-test-durations.json"
+          before=$(date -u -d "$EVENT_TIME" +%Y-%m-%dT%H:%M:%SZ)
+          records="repos/$GITHUB_REPOSITORY/actions/caches?key=test-durations-v1-$RUNNER_OS-&ref=refs/heads/main&sort=created_at&direction=desc&per_page=100"
+          for attempt in 1 2 3; do
+            if key=$(gh api "$records" --jq "[.actions_caches[] | select(.created_at < \"$before\") | .key][0] // \"\""); then
+              echo "key=$key" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep "$attempt"
+          done
+          echo "Could not list the recorded class times; splitting the tests by class name." >&2
+
+      - name: Restore the recorded class times
+        if: steps.durations.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/shaka-test-durations.json
+          key: ${{ steps.durations.outputs.key }}
+
+      - name: Report the plan this shard follows
+        id: plan
+        env:
+          DOCS_ONLY: ${{ steps.changes.outputs.docs_only }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          file="$RUNNER_TEMP/shaka-test-durations.json"
+          if [ "$DOCS_ONLY" = "true" ]; then
+            plan=documentation
+          elif [ -s "$file" ]; then
+            plan=$(sha256sum "$file" | cut -d ' ' -f 1)
+          else
+            plan=class-names
+          fi
+          echo "shard_$SHARD=$plan" | tee -a "$GITHUB_OUTPUT"
 
       # Tests mostly wait for the programs they start, so six workers beat one for each of the four processors.
       - name: Run test shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        if: steps.changes.outputs.docs_only != 'true'
         env:
           SHAKA_TEST_WORKERS: "6"
           SHAKA_TEST_DURATIONS: ${{ runner.temp }}/shaka-test-durations.json
@@ -125,7 +166,7 @@ jobs:
         run: bundle exec ruby bin/run-tests --shard "${{ matrix.shard }}/${{ strategy.job-total }}"
 
       - name: Upload shard durations
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.changes.outputs.docs_only != 'true'
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -224,6 +265,7 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           TEST_RESULT: ${{ needs.test.result }}
+          TEST_PLANS: ${{ toJSON(needs.test.outputs) }}
           RUBOCOP_RESULT: ${{ needs.rubocop.result }}
         run: |
           set -euo pipefail
@@ -231,16 +273,26 @@ jobs:
             echo "changes job did not succeed: $CHANGES_RESULT" >&2
             exit 1
           fi
+          if [ "$TEST_RESULT" != "success" ]; then
+            echo "Validation failed: test=$TEST_RESULT rubocop=$RUBOCOP_RESULT" >&2
+            exit 1
+          fi
+          plan=$(jq -r 'if length == 8 and ([.[]] | unique | length) == 1 then .shard_1 else "" end' <<< "$TEST_PLANS")
+          if [ -z "$plan" ]; then
+            echo "The test shards did not all follow the same plan, so some tests may not have run. Rerun all jobs." >&2
+            echo "$TEST_PLANS" >&2
+            exit 1
+          fi
           if [ "$DOCS_ONLY" = "true" ]; then
-            if [ "$TEST_RESULT" != "skipped" ] || [ "$RUBOCOP_RESULT" != "skipped" ]; then
-              echo "Unexpected job state on docs-only change: test=$TEST_RESULT rubocop=$RUBOCOP_RESULT" >&2
+            if [ "$plan" != "documentation" ] || [ "$RUBOCOP_RESULT" != "skipped" ]; then
+              echo "Unexpected job state on docs-only change: plan=$plan rubocop=$RUBOCOP_RESULT" >&2
               exit 1
             fi
             echo "Documentation-only validation succeeded."
             exit 0
           fi
-          if [ "$TEST_RESULT" != "success" ] || [ "$RUBOCOP_RESULT" != "success" ]; then
-            echo "Validation failed: test=$TEST_RESULT rubocop=$RUBOCOP_RESULT" >&2
+          if [ "$plan" = "documentation" ] || [ "$RUBOCOP_RESULT" != "success" ]; then
+            echo "Validation failed: plan=$plan rubocop=$RUBOCOP_RESULT" >&2
             exit 1
           fi
           echo "Full validation succeeded."
