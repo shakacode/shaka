@@ -1,7 +1,9 @@
 # 0012: Load workflow phases as a task reaches them
 
 Status: deferred on 2026-11-25; not approved and not implemented. Read
-[Why this is deferred](#why-this-is-deferred) before reopening it.
+[Why this is deferred](#why-this-is-deferred) before reopening it. On 2026-12-26 the
+maintainer approved only the `--phase` command, with
+[no phase deferred](#reopened-on-2026-12-26-print-one-phase-defer-none).
 Date: 2026-11-25. Tracks [issue #1249](https://github.com/shakacode/shaka/issues/1249).
 
 ## Context
@@ -346,3 +348,61 @@ publication, and the branch was never pushed.
 
 A future attempt needs `description` itself to check or return the judgment guidance;
 a pointer alone is not enough.
+
+### Reopened on 2026-12-26: print one phase, defer none
+
+The maintainer reopened the issue to measure again. Startup had grown, but the stronger
+finding was that the full text often does not reach the agent, or does not stay.
+
+**Startup size** at `e96722d1`, on the report's normalized paths. The last two rows only
+drop phases; they leave out the index and the rules that would move to Always.
+
+| Startup text | Words | Claude (`claude-opus-5-5`) | Codex (`gpt-6.1-sol`) |
+| --- | ---: | ---: | ---: |
+| `c6bf518b` | 12,753 | 30,416 | 20,670 |
+| `e96722d1` | 14,338 | 34,378 | 23,292 |
+| Without Explain and Finish | 8,240 | 19,490 | 13,593 |
+| Intake, Plan, Always, and Code quality | 5,070 | 11,984 | 8,676 |
+
+`claude auth status` reported a claude.ai Max subscription and `codex login status` a
+ChatGPT login. Both API-key variables were unset.
+
+**Delivery and retention.** The sample is 82 Claude Code sessions on one maintainer
+machine that ran `shaka workflow` from 2026-11-08 to 2026-12-26.
+
+- Claude Code replaces command output over about 30,000 characters with a 2 KB preview
+  and a file path. The workflow is 99,000. In 66 sessions the first load returned the
+  preview. Most agents then read the file, but 7 of the 66 never saw every phase heading.
+- Codex cuts the middle out of output over about 40,000 characters, even when the agent
+  asks for more. The sample had too few Codex deliveries for a miss rate.
+- 32 sessions were summarized after loading the workflow. A summary was followed by an
+  Explain or Finish command 47 times. In 37 of those, neither phase's opening text had
+  returned to context. The summary may still have carried some rules.
+- No defect in a PR was traced to any of this.
+
+**Why deferral stays on hold.** 77 of the 82 sessions reached a push, publication, or
+handoff command, so most tasks would load the later phases anyway. Deferring Explain and
+Finish would save about 14,900 Claude tokens until then, or $0.16 a session in cache
+reads at Opus 5.5 rates. Of the 42 audited rules in those two phases, only the agent
+enforces 36. Pointers remain weak: 7 of 16 sessions read `guidance pr_evidence` before
+their first `description` on this repository.
+
+**What changed instead.** `shaka workflow --phase ID` prints one phase whole, and
+`always` prints the standing rules. Bare `shaka workflow` still prints everything.
+`SKILL.md` tells the agent to load every part separately when the host shortens the
+output, and to reload after a summary. The rule sits in `SKILL.md` because Claude Code
+restored that file after at least 19 of 26 summaries, while a rule in Always would be
+lost with the workflow. A test keeps every phase under 30,000 characters. Explain has
+about 2,900 to spare.
+
+**Trials.** The first wording told the agent to run `workflow --phase ID` for every part.
+A fresh Codex session ran all eight commands, printed only headings and matching lines
+into its context, and reported the workflow loaded. The wording now says to print each
+part unfiltered and read it in full. With it, one fresh Claude Code session and one fresh
+Codex session each got a shortened first load and then printed every line of all eight
+parts. Neither ran a real delivery or a real summary, so rereading after a summary is untested.
+
+**Evidence for the next attempt.** The local call log records the phases each
+`workflow` call asked for as `workflow_phases`. Reloads after a summary show whether
+agents load a phase when told to, which deferral depends on. As step 5 of
+[If this reopens](#if-this-reopens) says, that count is a lower bound on missed loads.

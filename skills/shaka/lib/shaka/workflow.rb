@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'optparse'
+require_relative 'call_log'
 require_relative 'error'
 require_relative 'workflow_config'
 
@@ -11,6 +12,8 @@ module Shaka
     TOKENS = {
       'package_root' => PACKAGE_ROOT
     }.freeze
+    # What `--phase` accepts: each phase, then the standing rules that apply in all of them.
+    PARTS = [*WorkflowConfig::PHASE_IDS, 'always'].freeze
 
     def self.run(arguments)
       new(arguments).run
@@ -21,6 +24,7 @@ module Shaka
 
     def initialize(arguments)
       @arguments = arguments.dup
+      @parts = []
     end
 
     def run
@@ -30,26 +34,42 @@ module Shaka
 
       raise OptionParser::InvalidArgument, parser.to_s unless @arguments.empty?
 
-      puts render(WorkflowConfig.load)
+      CallLog.tag(workflow_phases: @parts.uniq.join(',')) if @parts.any?
+      puts render(WorkflowConfig.load, parts: @parts)
       0
     end
 
-    # Development reports use the same renderer as the agent's workflow command.
-    def render(config)
-      sections = config.fetch('phases').each_with_index.map { |phase, index| render_phase(phase, index + 1) }
-      ["# #{config.fetch('title')}", expand(config.fetch('purpose')),
-       "Workflow source: `#{WorkflowConfig::PATH}`", *sections,
-       "## Always\n\n#{expand(config.fetch('always')).strip}",
-       "## Code quality\n\n#{expand(config.fetch('code_quality')).strip}"].join("\n\n")
+    # Development reports use the same renderer as the agent's workflow command. Naming parts prints only
+    # those, but every part is still expanded, so a broken template fails whichever part is loaded.
+    def render(config, parts: [])
+      header = ["# #{config.fetch('title')}", expand(config.fetch('purpose')),
+                "Workflow source: `#{WorkflowConfig::PATH}`"]
+      sections = sections(config)
+      (parts.empty? ? [*header, *sections.values] : sections.slice(*(PARTS & parts)).values).join("\n\n")
     end
 
     private
 
+    def sections(config)
+      phases = config.fetch('phases').each_with_index.to_h do |phase, index|
+        [phase.fetch('id'), render_phase(phase, index + 1)]
+      end
+      phases.merge('always' => "## Always\n\n#{expand(config.fetch('always')).strip}\n\n" \
+                               "## Code quality\n\n#{expand(config.fetch('code_quality')).strip}")
+    end
+
     def option_parser
       OptionParser.new do |flags|
-        flags.banner = 'Usage: shaka workflow'
+        flags.banner = 'Usage: shaka workflow [--phase ID]...'
+        flags.on('--phase ID', 'Print only this phase; repeat for several', "(#{PARTS.join(', ')})") { add_part(it) }
         flags.on('-h', '--help', 'Show usage') { @help = true }
       end
+    end
+
+    def add_part(id)
+      raise OptionParser::InvalidArgument, "#{id}; use #{PARTS.join(', ')}" unless PARTS.include?(id)
+
+      @parts << id
     end
 
     def help(parser)
