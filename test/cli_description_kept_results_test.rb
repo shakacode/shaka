@@ -5,15 +5,24 @@ require 'shaka/publication/verification_line'
 
 module EarlierVerificationLayouts
   def test_previous_verification_layouts_preserve_author_text
-    [self.class::LINE, self.class::FOLD.sub('Evidence and limitations', 'Validation passed')].each do |result|
+    folded = self.class::FOLD.sub('Evidence and limitations', 'Validation passed; local review completed at ccccccc')
+    [self.class::LINE, folded].each do |result|
       old = "🤖 Codex\n\n## Summary\n\nChange\n\n## Intent\n\nReason\n\n## Verification\n\n#{result}\n\n" \
             "<details>\n<summary>Shaka settings used</summary>\n\nSettings\n\n</details>"
       published, = republish("Author text\n<!-- shaka:begin -->\n#{old}\n<!-- shaka:end -->")
       assert_includes published, 'Author text'
+      assert_refused_examples(old) if result == folded
     end
   end
 
   private
+
+  def assert_refused_examples(old)
+    [old.sub('Validation passed; local review completed at ccccccc', 'Example'),
+     old.sub('</details>', '')].each do |bad|
+      refute attempt("<!-- shaka:begin -->\n#{bad}\n<!-- shaka:end -->").first
+    end
+  end
 
   def republish(existing, env: {})
     with_repository do |root|

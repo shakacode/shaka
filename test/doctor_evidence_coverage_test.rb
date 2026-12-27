@@ -11,7 +11,7 @@ class DoctorEvidenceCoverageTest < Minitest::Test
   def coverage(workflows: ACTIVE, classic: nil, rules: [])
     target = { name: 'release/v1', refUpdateRule: classic }
     list = { workflows:, total_count: workflows.size } if workflows
-    responses = [list, { data: { repository: { target: } } }, rules]
+    responses = [list, { data: { repository: { target: } } }, rules, { id: 42 }]
     @calls = []
     Shaka::Doctor::EvidenceCoverage.new(runner(responses), base: 'release/v1').call
   end
@@ -38,6 +38,17 @@ class DoctorEvidenceCoverageTest < Minitest::Test
   def test_classic_or_ruleset_protection_can_require_the_status
     assert_includes coverage(rules: [RULE])[:summary], 'shaka/evidence required'
     assert_includes coverage(classic: { requiredStatusCheckContexts: ['shaka/evidence'] })[:summary], 'required'
+  end
+
+  def test_the_required_status_must_come_from_the_workflow
+    rule = { type: 'required_status_checks', parameters: { required_status_checks: [
+      { context: 'shaka/evidence', integration_id: 123 }
+    ] } }
+    assert_includes coverage(rules: [rule])[:summary], 'another app'
+    assert_equal 'degraded', coverage(rules: [rule])[:status]
+    rule[:parameters][:required_status_checks].first[:integration_id] = 42
+    assert_equal 'healthy', coverage(rules: [rule])[:status]
+    assert_includes coverage(rules: [RULE])[:summary], 'source unknown'
   end
 
   def test_a_plan_without_rulesets_leaves_only_classic_protection

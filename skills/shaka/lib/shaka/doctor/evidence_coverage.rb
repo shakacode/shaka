@@ -34,7 +34,9 @@ module Shaka
       def advice(workflow, status)
         return ['degraded', "Check Actions and branch rule read access, then rerun doctor. #{GUIDE}"] if
           [workflow, status].include?('unknown')
-        return ['healthy', nil] if workflow == 'active' && status == 'required'
+        return ['healthy', nil] if workflow == 'active' && status == 'required from GitHub Actions'
+        return ['degraded', "Check the required status source and workflow in Actions. #{GUIDE}"] if
+          status.start_with?('required')
 
         severity = workflow == 'absent' && status == 'optional' ? 'healthy' : 'degraded'
         [severity, "To opt in, follow the setup guide. Keep #{CONTEXT} optional on merge queues. #{GUIDE}"]
@@ -97,16 +99,32 @@ module Shaka
         checks if checks.is_a?(Array) && checks.all? { readable_context?(it) }
       end
 
+      def bindings(rules)
+        rules.grep(Hash).select { it['type'] == 'required_status_checks' }
+             .flat_map { it.dig('parameters', 'required_status_checks') }
+             .filter_map { it['integration_id'] if it['context'] == CONTEXT }
+      end
+
+      def source_status(sources)
+        actions = read('apps/github-actions') if sources.any?
+        return 'required (source unknown)' unless actions.is_a?(Hash) && actions['id'].is_a?(Integer)
+        return 'required from another app' unless sources.uniq == [actions['id']]
+
+        'required from GitHub Actions'
+      end
+
       def required_status(branch)
         return 'unknown' unless branch.is_a?(Hash) && branch['name'].is_a?(String)
 
         classic = classic_checks(branch)
         return 'unknown' unless classic
-        return 'required' if classic.include?(CONTEXT)
+        return 'required (source unknown)' if classic.include?(CONTEXT)
 
         path = "repos/{owner}/{repo}/rules/branches/#{URI.encode_uri_component(branch['name'])}"
-        contexts = status_check_contexts(complete_rules(read("#{path}?per_page=#{RULES_PAGE}")))
-        contexts.include?(CONTEXT) ? 'required' : 'optional'
+        rules = complete_rules(read("#{path}?per_page=#{RULES_PAGE}"))
+        return 'optional' unless status_check_contexts(rules).include?(CONTEXT)
+
+        source_status(bindings(rules))
       rescue Shaka::Error, TypeError
         'unknown'
       end
