@@ -31,11 +31,17 @@ module Shaka
     end
 
     def visible_region(text)
-      return unless UsageArchive.new(nil).checked_region(text)
+      region = UsageArchive.new(nil).checked_region(text)
+      return unless region && intact_usage?(region)
 
       Publishing.managed_region(VisibleText.call(text))&.sub(/\A#{UsageArchiveReferences::INVENTORY}/o, '')
     rescue Error, JSON::ParserError
       nil
+    end
+
+    def intact_usage?(region)
+      count = region.scan(UsageRecords::BEGIN_PREFIX).size
+      count == region.scan(UsageRecords::END_MARK).size && count == UsageRecords.text_records(region).size
     end
 
     # Use the same list and quote rules as publication. An unclosed fence hides
@@ -125,8 +131,8 @@ module Shaka
 
     def carry(content, pull)
       carried, stats = UsageRecords.carry_from(content, pull)
-      if early_wip?(pull) && (stats['dropped'].positive? || (stats['retained'] + stats['replaced']).zero?)
-        raise Error, 'Restore incomplete usage records before refreshing this older WIP.'
+      if stats['dropped'].positive? || (early_wip?(pull) && (stats['retained'] + stats['replaced']).zero?)
+        raise Error, 'Restore incomplete usage records before refreshing this description.'
       end
 
       [carried, stats]

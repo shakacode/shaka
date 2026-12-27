@@ -132,3 +132,44 @@ class DescriptionSettingsRecoveryTest < Minitest::Test
     assert_raises(Shaka::Error) { Shaka::Finish.new(repaired, settings_change: true).plan }
   end
 end
+
+class DescriptionAccountingRecoveryTest < Minitest::Test
+  include UsageRecordsFixture
+  include FinishCheckFixture
+
+  def test_damaged_inline_usage_blocks_a_legacy_rewrite_until_restored
+    github = DescriptionUsageArchiveTest::MemoryGitHub.new
+    records = write_records(github)
+    original = github.stored['body']
+    github.stored['body'] = original.sub(Shaka::UsageRecords::END_MARK, '')
+    assert_refused(github)
+    github.stored['body'] = original
+    publish(github) { |pull| refresh(pull) }
+    assert_records(github, records)
+  end
+
+  def publish(github, &) = Shaka::DescriptionState.publish(Shaka::TimingsComment::Run.new, github, &)
+
+  def refresh(pull)
+    carried, = Shaka::DescriptionState.carry({ 'usage' => { 'records' => [] } }, pull)
+    "#{VERIFICATION}\n#{carried.dig('usage', 'carried')}\n"
+  end
+
+  def plan(body) = Shaka::Finish.new(FinishTest::PULL.merge('body' => body)).plan
+
+  def assert_records(github, records) = records.each { assert_includes github.stored['body'], it }
+
+  def write_records(github)
+    records = %w[first second].map { |id| record('codex', id, responses: [id]) }
+    github.description(body: "#{DescriptionStateTest::LEGACY}\n\n#{records.join("\n\n")}\n")
+    records
+  end
+
+  def assert_refused(github)
+    body = github.stored['body']
+    assert_equal 'failure', check(body:, comments: [checkpoint]).first['state']
+    assert_raises(Shaka::Error) { plan(body) }
+    assert_raises(Shaka::Error) { publish(github) { flunk } }
+    assert_equal body, github.stored['body']
+  end
+end
