@@ -18,9 +18,7 @@ class DescriptionStateTest < Minitest::Test
   COMMENT = "<!-- Example\n~~~\n-->\n"
   WRAPPED = "<!-- shaka:begin -->\nAuthor text\n<!-- shaka:end -->"
 
-  def publish(github, &)
-    Shaka::DescriptionState.publish(Shaka::TimingsComment::Run.new, github, &)
-  end
+  def publish(github, &) = Shaka::DescriptionState.publish(Shaka::TimingsComment::Run.new, github, &)
 
   def polish(body) = Shaka::Finish.new(FinishTest::PULL.merge('body' => body)).plan
 
@@ -85,6 +83,8 @@ class DescriptionStateTest < Minitest::Test
   MALFORMED = [COMMENT + "~~~\n#{REGION}~~~", "~~~\n#{REGION}", WRAPPED, REGION * 2,
                REGION.sub(VERIFICATION, Shaka::VerificationLine::MARKER),
                REGION.sub(VERIFICATION, "~~~\n#{VERIFICATION}\n~~~"), "~~~\n#{REGION}~~~",
+               REGION.sub(VERIFICATION, "🤖 Author\n\n<pre>\n#{LEGACY}\n</pre>"),
+               REGION.sub(VERIFICATION, "<pre>\n#{VERIFICATION}\n</pre>"),
                REGION.sub(VERIFICATION, "Excerpt\n#{LEGACY}"), REGION.sub(VERIFICATION, FOLD),
                REGION.sub(VERIFICATION, "🤖 Author\n\n~~~\n#{LEGACY}\n~~~\nMore prose"),
                REGION.sub(VERIFICATION, LEGACY.sub('</details>', ''))].freeze
@@ -119,5 +119,16 @@ class DescriptionStateTest < Minitest::Test
                     pull_response(updated))
     publish(github) { "#{VERIFICATION}\nShaka description\n" }
     assert_equal updated, sent_body
+  end
+end
+
+class DescriptionSettingsRecoveryTest < Minitest::Test
+  include FinishCheckFixture
+
+  def test_recovering_a_settings_pr_requires_the_full_workflow
+    result, = check(body: DescriptionStateTest::WRAPPED, comments: [checkpoint])
+    assert_includes result['detail'], "/shaka #{URL} if WIP Details are present or the PR changes Shaka settings"
+    repaired = FinishTest::PULL.merge('body' => 'Author text')
+    assert_raises(Shaka::Error) { Shaka::Finish.new(repaired, settings_change: true).plan }
   end
 end

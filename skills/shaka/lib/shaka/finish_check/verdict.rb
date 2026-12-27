@@ -133,8 +133,9 @@ module Shaka
       def recovery(items, note, pull)
         action = " Run /shaka #{pull.url}" if Handoff::WipNote.extract(pull.body)
         action = ' See recovery in the job summary.' unless action && items.length + action.length <= DESCRIPTION_LIMIT
-        detail = "#{items}#{note} #{DescriptionState::RECOVERY} After recovery, resume the owner with /shaka " \
-                 "#{pull.url} if WIP Details are present. Otherwise run /shaka polish #{pull.url}"
+        detail = "#{items}#{note} #{DescriptionState::RECOVERY} After recovery, run /shaka " \
+                 "#{pull.url} if WIP Details are present or the PR changes Shaka settings. " \
+                 "Otherwise run /shaka polish #{pull.url} on a ready PR. For forks, ask a trusted teammate."
         status('failure', "#{items}#{action}", 'missing').merge('detail' => detail)
       end
 

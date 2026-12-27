@@ -523,7 +523,8 @@ If the status reports **Malformed description**, save the original body first.
 Remove only delimiters you added by hand, keeping the author’s text. For a
 damaged Shaka description, restore the last intact region from edit history,
 including usage records and archive references. Keep later edits outside it.
-Resume the owning task for WIP Details or retry polish for an unowned PR.
+Use the full workflow for WIP Details and Shaka settings changes. For other
+PRs, follow [the polish instructions](#when-the-status-fails).
 Shaka recognizes the verification line in current and older descriptions.
 For a WIP from before verification lines, ask the owning task to refresh the
 description with its usage records. Formatting cannot prove authorship.

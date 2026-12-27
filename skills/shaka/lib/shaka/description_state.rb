@@ -46,25 +46,24 @@ module Shaka
       private
 
       def open_or_keep(line, quotes, rest)
-        return @out << line if !@comment && html_block?(line)
+        return @out << html_line(line) if !@comment && (@html_end || block_start?(line))
         return super unless @comment || (line.match?(/\A {0,3}<!--/) && !line.include?('-->'))
 
         @comment = !line.include?('-->')
         @out << "\n"
       end
 
-      # In a top-level HTML block, fence characters are literal until the block ends.
-      def html_block?(line)
-        if @html_end
-          @html_end = nil if @html_end.match?(line)
-          return true
-        end
-        return false unless line.match?(/\A {0,3}</) && RawHtml::BLOCK_START.match?(line)
+      def block_start?(line) = line.match?(/\A {0,3}</) && RawHtml::BLOCK_START.match?(line)
 
-        tag = line[/\A {0,3}<(pre|script|style|textarea)(?=[\s>])/i, 1]
-        ending = tag ? %r{</#{tag}>}i : /\A\s*\z/
-        @html_end = ending unless ending.match?(line)
-        true
+      # In a top-level HTML block, fence characters are literal until the block ends.
+      def html_line(line)
+        unless @html_end
+          tag = line[/\A {0,3}<(pre|script|style|textarea)(?=[\s>])/i, 1]
+          @literal = tag
+          @html_end = tag ? %r{</#{tag}>}i : /\A\s*\z/
+        end
+        @html_end = nil if @html_end.match?(line)
+        @literal ? "\n" : line
       end
     end
 
