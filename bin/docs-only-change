@@ -28,16 +28,45 @@ for path in "${paths[@]}"; do
     *) exit 1 ;;
   esac
 
-  unmerged=$(git ls-files -u -- "$path")
-  [[ -z "$unmerged" ]] || exit 1
-  base_mode=$(git ls-tree "$comparison" -- "$path" | awk 'NR == 1 { print $1 }')
-  [[ -z "$base_mode" || "$base_mode" == 100644 ]] || exit 1
-  head_mode=$(git ls-tree HEAD -- "$path" | awk 'NR == 1 { print $1 }')
-  [[ -z "$head_mode" || "$head_mode" == 100644 ]] || exit 1
-  mode=$(git ls-files -s -- "$path" | awk 'NR == 1 { print $1 }')
-  [[ -z "$mode" || "$mode" == 100644 ]] || exit 1
   [[ ! -L "$path" ]] || exit 1
   [[ ! -e "$path" || (-f "$path" && ! -L "$path" && ! -x "$path") ]] || exit 1
 done
+
+# Read all modes literally, including names with glob characters or newlines.
+# A conflicted index has stages 1–3 instead of a single stage 0 entry.
+check_modes() {
+  local path entry directory
+  git --literal-pathspecs ls-tree -t -z "$comparison" -- "$@" > "$inventory"
+  git --literal-pathspecs ls-tree -t -z HEAD -- "$@" >> "$inventory"
+  git --literal-pathspecs ls-files -s -z -- "$@" >> "$inventory"
+  while IFS= read -r -d '' entry; do
+    case "${entry%%$'\t'*}" in
+      "040000 tree "*)
+        # -t keeps the directory entry even when a child is in the same batch.
+        # Ancestors are fine unless the directory itself is a changed path.
+        directory=${entry#*$'\t'}
+        for path in "$@"; do
+          [[ "$directory" != "$path" ]] || exit 1
+        done ;;
+      "100644 blob "* | "100644 "*' 0') ;;
+      *) exit 1 ;;
+    esac
+  done < "$inventory"
+}
+
+# Leave room for quoting under the Windows command-line limit.
+export LC_ALL=C
+batch=()
+bytes=0
+for path in "${paths[@]}"; do
+  if ((bytes > 0 && (bytes + ${#path} + 3 > 12000 || ${#batch[@]} >= 64))); then
+    check_modes "${batch[@]}"
+    batch=()
+    bytes=0
+  fi
+  batch+=("$path")
+  bytes=$((bytes + ${#path} + 3))
+done
+check_modes "${batch[@]}"
 
 printf 'Documentation-only change; RuboCop is not needed, and only the tests that name a changed page run.\n'
