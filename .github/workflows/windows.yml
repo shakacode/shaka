@@ -47,10 +47,21 @@ jobs:
       - name: Remove the folder that crashes Ruby
         run: rm -rf "/c/Program Files (x86)/pipx_bin"
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      # The same files and history as actions/checkout, without the sign-in and submodule steps that take
+      # it several more seconds on Windows. This public repository needs neither.
+      - name: Check out the full history
+        id: checkout
+        run: |
+          git init -q .
+          git config gc.auto 0
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          for attempt in 1 2 3; do
+            if git fetch -q --no-tags origin '+refs/heads/*:refs/remotes/origin/*' "$GITHUB_SHA"; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
+          git checkout -q --force "$GITHUB_SHA"
+          git log -1 --format=%H
 
       - name: Detect documentation-only changes
         id: changes
@@ -70,6 +81,8 @@ jobs:
           fi
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
 
+      # Naming only the minor version picks the Ruby already on the runner, which saves unpacking the exact
+      # one in .ruby-version. The nightly suite below still uses that one.
       # The tests need Ruby and prebuilt gems, not the compiler tools setup-ruby unpacks by default. When
       # the gem cache is empty, as after a Gemfile.lock change, some gems must compile and this step fails;
       # the next step then sets up again with the tools and saves the cache.
@@ -78,14 +91,14 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         continue-on-error: true
         with:
-          ruby-version: .ruby-version
+          ruby-version: '3.4'
           bundler-cache: true
           windows-toolchain: none
 
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: steps.quick-ruby.outcome == 'failure'
         with:
-          ruby-version: .ruby-version
+          ruby-version: '3.4'
           bundler-cache: true
 
       - name: Check Ruby and its gems

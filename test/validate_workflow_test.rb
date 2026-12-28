@@ -38,6 +38,21 @@ class ValidateWorkflowTest < Minitest::Test
     end
   end
 
+  # Pull requests use the faster ARM runners. Merged commits are tested on x86-64 too.
+  def test_shards_run_on_arm_except_for_pushes_to_main
+    assert_equal "${{ github.event_name == 'push' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}",
+                 @workflow.dig('jobs', 'test', 'runs-on')
+  end
+
+  # Pull requests read gem caches only from main, whose shards save none for ARM.
+  def test_main_saves_the_gem_cache_the_arm_shards_need
+    job = @workflow.dig('jobs', 'cache-durations')
+    shard_setup = step_using('ruby/setup-ruby@', @workflow.dig('jobs', 'test', 'steps'))
+
+    assert_equal 'ubuntu-24.04-arm', job['runs-on']
+    assert_equal shard_setup, step_using('ruby/setup-ruby@', job['steps'])
+  end
+
   def test_detector_and_validation_select_the_base_for_each_event_type
     %w[changes test rubocop].each do |job|
       base = effective_environment(job)['SHAKA_BASE_REF']

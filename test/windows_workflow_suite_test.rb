@@ -35,16 +35,29 @@ class WindowsWorkflowSuiteTest < Minitest::Test
   end
 
   def test_suite_prepares_the_runner_as_the_quick_steps_do
-    quick = @steps.reject { |step| step['id'] == 'changes' }
-
     suite = @suite.fetch('steps')
-    assert_equal prepared(quick), suite.first(5)
+
+    assert_equal @steps.first(2), suite.first(2)
+    assert_equal({ 'fetch-depth' => 0, 'persist-credentials' => false }, suite.dig(2, 'with'))
+    assert_equal ruby_setups(@steps), ruby_setups(suite)
     assert_equal({ 'run' => 'bundle check' }, suite.fetch(5))
+  end
+
+  # The quick steps use the Ruby already on the runner, so only this suite covers the pinned one on Windows.
+  def test_suite_uses_the_pinned_ruby
+    versions = @suite.fetch('steps').filter_map { |step| step.dig('with', 'ruby-version') }
+
+    assert_equal %w[.ruby-version .ruby-version], versions
   end
 
   private
 
-  def prepared(steps)
-    steps.first(5).map { |step| step['id'] == 'quick-ruby' ? step.except('if') : step }
+  # Both setups without the documentation gate, which only the quick steps need, and the Ruby they name.
+  def ruby_setups(steps)
+    setups = steps.select { |step| step['uses'].to_s.start_with?('ruby/setup-ruby@') }
+    setups.map do |step|
+      step = step.except('if') if step['id'] == 'quick-ruby'
+      step.merge('with' => step['with'].except('ruby-version'))
+    end
   end
 end

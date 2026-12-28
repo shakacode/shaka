@@ -27,10 +27,12 @@ class WindowsWorkflowTest < Minitest::Test
   end
 
   def test_pins_the_same_checkout_and_ruby_actions_as_validate
-    assert_equal [uses(@steps, 'actions/checkout')], validate_uses('actions/checkout')
+    suite = @workflow.dig('jobs', 'suite', 'steps')
+
+    assert_equal [uses(suite, 'actions/checkout')], validate_uses('actions/checkout')
     assert_equal [uses(@steps, 'ruby/setup-ruby')], validate_uses('ruby/setup-ruby')
-    assert_match PIN, pin('actions/checkout')
-    assert_match PIN, pin('ruby/setup-ruby')
+    assert_match PIN, pin(suite, 'actions/checkout')
+    assert_match PIN, pin(@steps, 'ruby/setup-ruby')
   end
 
   def test_a_failing_step_fails_the_check
@@ -51,7 +53,7 @@ class WindowsWorkflowTest < Minitest::Test
 
   def test_keeps_checkout_bytes_so_shebangs_stay_what_git_stored
     first = @steps.first
-    checkout = @steps.index { |step| step['uses'].to_s.start_with?('actions/checkout@') }
+    checkout = @steps.index { |step| step['id'] == 'checkout' }
 
     assert_includes first.fetch('run'), 'core.autocrlf false'
     assert_operator @steps.index(first), :<, checkout
@@ -70,11 +72,8 @@ class WindowsWorkflowTest < Minitest::Test
     assert_equal detector_run(validate_job.fetch('steps')), detector_run(@steps)
   end
 
-  def test_detects_right_after_a_full_history_checkout
-    checkout = @steps.index { |step| step['uses'].to_s.start_with?('actions/checkout@') }
-
-    assert_equal 0, @steps.fetch(checkout).dig('with', 'fetch-depth')
-    assert_equal checkout + 1, detector_index
+  def test_detects_right_after_the_checkout
+    assert_equal @steps.index { |step| step['id'] == 'checkout' } + 1, detector_index
   end
 
   def test_skips_every_step_after_ruby_setup_for_documentation
@@ -103,5 +102,5 @@ class WindowsWorkflowTest < Minitest::Test
 
   def exercise_steps = @steps.select { |step| step['run'].to_s.start_with?('ruby bin/windows-exercise') }
 
-  def pin(name) = uses(@steps, name).split('@', 2).last.split(' ', 2).first
+  def pin(steps, name) = uses(steps, name).split('@', 2).last.split(' ', 2).first
 end
