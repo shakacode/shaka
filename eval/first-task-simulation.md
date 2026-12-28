@@ -75,3 +75,25 @@ pass does not substitute for participant feedback or authorize a release.
 [acceptance]: https://github.com/shakacode/shaka/issues/277
 [seed]: https://github.com/shaka-eval-repos/shaka-first-task-1131-20261110-r2/tree/0eebcc10cc0d05ae33e0d1a95bc6a052cea4f5fd
 [guide]: https://shaka.shakacode.com/docs/getting-started
+
+## Measure the handoff
+
+For a single standard-rate Codex app-server session, keep the JSONL event
+stream private. Run this outside the trial with the model used throughout the run.
+
+```sh
+eval/bin/first-task-usage gpt-6.3-astra < events.jsonl
+```
+
+The report splits cumulative counters at completion of the successful
+`shaka pr open` command. Verify the boundary against the PR. A compound
+command can finish later than creation. Counters reported later count toward
+handoff. Elapsed time includes approval and CI waits. Separate review sessions
+and setup attempts need their own accounting. Keep the original budget cap.
+The two estimates use the checkout's API rates with and without cached input
+discounts. Neither measures a subscription charge.
+
+Choose disclosure once before drafting. Keep the prepared fields for retries
+on the same head. If a publication response is lost, read the live PR before
+repeating work. Reuse only matching evidence. At handoff read the live head,
+body and checkpoint again, check they agree and leave the PR open for Ask.
