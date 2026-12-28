@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'configuration'
 require_relative 'review_attestation'
 require_relative 'reviewer_settings'
 require_relative 'repository_config/review_schema'
@@ -13,12 +14,40 @@ module Shaka
   module ReviewerLaunchSettings
     module_function
 
+    def task_model_flag(flags, options)
+      flags.on('--task-model CLI/MODEL', 'Task model for a reviewer listed without a model; repeatable') do |value|
+        id = ReviewAttestation.parse(value)
+        raise Error, '--task-model needs CLI/MODEL' unless id.model
+
+        models = options[:task_models] ||= {}
+        raise Error, "Repeated --task-model for #{id.cli}" if models.key?(id.cli)
+
+        models[id.cli] = id.model
+      end
+    end
+
+    def validate_models!(agents, models)
+      models.each_key do |cli|
+        next if ReviewAttestation.entry(agents, ReviewAttestation.parse(cli))
+
+        raise Error, "--task-model requires a repository entry for #{cli} without a model"
+      end
+    end
+
+    # Match by the configured identity before applying the task model and machine defaults.
+    def effective(entry, machine, models)
+      model = models[ReviewAttestation.reviewer(entry).cli] unless entry['model']
+      entry = entry.merge('model' => model) if model
+      entry.merge(machine&.fill(entry) || {})
+    end
+
     # Use the startup probe's effective settings, retaining the original identity for selection.
-    def refusals(entries, machine, root:, source:)
+    def refusals(entries, machine, root:, source:, models:)
+      validate_models!(source.first.review['local_review_agents'], models)
       confined = exclusions?(root, source)
       entries.to_h do |entry|
         id = ReviewAttestation.reviewer(entry)
-        settings = entry.merge(machine&.fill(entry) || {})
+        settings = effective(entry, machine, models)
         [id, selection_refusal(ReviewAttestation.family(id), settings, confined)]
       end.compact
     end

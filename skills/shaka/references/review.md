@@ -108,7 +108,7 @@ for the selected identity and record which CLI or fresh coding-agent session ran
 
 ```text
 shaka reviewer [--root DIR] [--ref REF] --implementer CLI[/MODEL] [--implementer ...]
-               [--prefer CLI[/MODEL] ...] [--unavailable CLI[/MODEL] ...] [--count N]
+               [--task-model CLI/MODEL ...] [--prefer CLI[/MODEL] ...] [--unavailable CLI[/MODEL] ...] [--count N]
 ```
 
 When `considered` includes hints, compare them with the files and risks of this change.
@@ -120,6 +120,9 @@ and repeat those preferences at review time. For a reviewer whose hint led to th
 Its `reviewers` values are `CLI[/MODEL]`, such as `codex/gpt-6.2-sol`; pass them unchanged to
 `doctor --reviewer` and `review run --reviewer`. A value without a model names only an entry without
 one, so `codex` does not get the model, effort, or prompt of `codex/gpt-6.2-sol`.
+When the user names a model for a repository entry without one, pass `--task-model CLI/MODEL`
+at selection. For each such reviewer selected, repeat that flag on the startup probe and
+pass `--model MODEL` on its review run. Keep the bare reviewer identity throughout.
 Pass `--implementer` once per CLI and model that produced part of the change, counting
 a delegated worker. Pass `--ref` with the immutable commit that intake resolved and that `seam check` used.
 When rebasing refreshes trusted review settings, use the refreshed commit for reviewer selection on the rebased head.
@@ -158,8 +161,8 @@ Three outcomes, none of them an error:
 reviewers for the same head, one by default, in `reviewers` in run order; `--count N` overrides that
 for one task. With `review.provider_coverage`, it lists one per covered provider instead, and
 refuses `--count`. `outcome` describes the first reviewer and `note` names them all.
-For a count, Shaka takes one reviewer per provider before repeating any provider.
-Within each group it prefers providers that did not implement the change.
+Machine fallbacks only fill vacancies. For a count, Shaka ranks eligible reviewers by
+distinct provider first, then by whether their provider did not implement the change.
 Fewer come back when fewer are available.
 Run them all on one committed head, wait for each to finish or record its `not_completed` result,
 then triage every report together so a problem two reviewers found is fixed once. Keep all of them

@@ -34,6 +34,7 @@ module Shaka
         @ref = ref
         @reviewers = selection[:reviewers]
         @startup = selection[:startup]
+        @task_models = selection.fetch(:task_models, {})
       end
 
       def for_repository
@@ -72,8 +73,10 @@ module Shaka
       def machine_entries(review)
         machine = Configuration::MachineReviewers.for_checkout(@root)
         agents = Array(review['local_review_agents']).grep(Hash)
-        selected_entries(agents + named_fallbacks(review, machine, agents)).map do |entry|
-          agents.include?(entry) ? entry.merge(machine&.fill(entry) || {}) : entry
+        selected = selected_entries(agents + named_fallbacks(review, machine, agents))
+        ReviewerLaunchSettings.validate_models!(selected & agents, @task_models)
+        selected.map do |entry|
+          agents.include?(entry) ? ReviewerLaunchSettings.effective(entry, machine, @task_models) : entry
         end
       end
 

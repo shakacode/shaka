@@ -876,6 +876,11 @@ reviewer list, Shaka uses a [fallback](#choose-reviewers-for-your-machine) from 
 when one exists, and otherwise a fresh review context with the model that implemented
 the change.
 
+If the task names a model for a repository entry without one, pass it to selection and the startup probe
+with `--task-model CLI/MODEL`. For example, pass `--task-model grok/grok-4.7` to `shaka reviewer`.
+If Grok is selected, use `--reviewer grok --task-model grok/grok-4.7` with `shaka doctor --startup-review`
+and `--reviewer grok --model grok-4.7` with `shaka review run`. The identity stays `grok`.
+
 ### Use these settings from Cursor
 
 The same repository settings apply when you work in
@@ -1032,8 +1037,10 @@ review:
 ```
 
 When Claude writes the change, Codex and Gemini review it. If Gemini is unavailable,
-Codex and a fresh Claude session review it. Shaka chooses one reviewer per available
-provider before repeating a provider. In each group it prefers providers that did
+Codex and a fresh Claude session review it. [Machine fallbacks](#choose-reviewers-for-your-machine)
+only fill vacancies. For multiple reviews by count, Shaka skips incompatible launch settings and
+reviewers that cannot honor excluded paths. Among eligible candidates, Shaka picks one reviewer
+per provider before repeating a provider. In each group it prefers providers that did
 not write the change, then matching [hints](#reviewlocal_review_agents), then list order.
 
 When the agent finds a reviewer's CLI

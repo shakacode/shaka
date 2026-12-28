@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../review_attestation'
+require_relative '../reviewer_launch_settings'
 
 module Shaka
   class Doctor
@@ -41,6 +42,7 @@ module Shaka
       end
 
       def startup_flags(flags, options)
+        ReviewerLaunchSettings.task_model_flag(flags, options)
         flags.on('--startup-review', 'Probe selected reviewers unless review.startup_check is false') do
           options[:startup_review] = true
         end
@@ -69,7 +71,7 @@ module Shaka
       end
 
       def validate_probe_only_flags!(options)
-        return unless options.key?(:probe_timeout) || options[:ref] || options[:reviewers]
+        return unless %i[probe_timeout ref reviewers task_models].any? { options.key?(it) }
         return if options[:probe_reviewers] || options[:startup_review]
 
         raise OptionParser::InvalidArgument,
@@ -77,6 +79,7 @@ module Shaka
       end
 
       def probe_only_flag(options)
+        return '--task-model' if options[:task_models]
         return '--reviewer' if options[:reviewers]
 
         options.key?(:probe_timeout) ? '--probe-timeout-seconds' : '--ref'
@@ -92,8 +95,9 @@ module Shaka
       def probe_options(options)
         return unless options[:probe_reviewers] || options[:startup_review]
 
-        options.slice(:ref, :reviewers).merge(timeout: options.fetch(:probe_timeout, 30),
-                                              startup: options.fetch(:startup_review, false))
+        options.slice(:ref, :reviewers, :task_models).merge(
+          timeout: options.fetch(:probe_timeout, 30), startup: options.fetch(:startup_review, false)
+        )
       end
 
       private :option_parser, :mode_flags, :probe_flags, :validate_probe_options!, :validate_probe_ref!, :probe_options,

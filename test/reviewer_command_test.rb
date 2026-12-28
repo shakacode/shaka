@@ -18,6 +18,25 @@ class ReviewerCommandTest < Minitest::Test
     end
   end
 
+  def test_task_model_keeps_the_bare_reviewer_identity_and_eligible_slot
+    with_repository do |root|
+      rewrite_reviewers(root, config['review']['local_review_agents'].reverse)
+      args = ['--implementer', 'codex', '--count', '2']
+
+      assert_equal %w[claude codex], reviewer(root, *args)['reviewers']
+      result = reviewer(root, *args, '--task-model', 'grok/grok-4.7')
+      assert_equal %w[grok claude], result['reviewers']
+    end
+  end
+
+  def test_task_model_cannot_override_a_pinned_entry
+    with_repository do |root|
+      rewrite_reviewers(root, [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
+      error = assert_raises(RuntimeError) { reviewer(root, '--implementer', 'codex', '--task-model', 'grok/grok-4') }
+      assert_includes error.message, 'without a model'
+    end
+  end
+
   def test_selects_a_reviewer_from_the_seam
     with_repository do |root|
       result = reviewer(root, '--implementer', 'claude')

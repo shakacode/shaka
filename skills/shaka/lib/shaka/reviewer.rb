@@ -52,7 +52,8 @@ module Shaka
       fallbacks = machine&.fallbacks(repository_entries(review),
                                      covered: Configuration::MachineReviewers.covered(review))
       entries = repository_entries(review) + Array(fallbacks)
-      @refusals = ReviewerLaunchSettings.refusals(entries, machine, root:, source: resolved_source)
+      @refusals = ReviewerLaunchSettings.refusals(entries, machine, root:, source: resolved_source,
+                                                                    models: @options.fetch(:task_models, {}))
       result = select(review, inventory, [])
       fallbacks&.any? && short?(review, result) ? with_fallbacks(review, inventory, fallbacks) : result
     end
@@ -119,6 +120,7 @@ module Shaka
         flags.banner = 'Usage: shaka reviewer --implementer CLI[/MODEL] [options]'
         flags.on('--root DIR', 'Repository root (default: current directory)') { |v| @options[:root] = v }
         flags.on('--ref REF', 'Read policy from this trusted Git commit') { |v| @options[:ref] = v }
+        ReviewerLaunchSettings.task_model_flag(flags, @options)
         add_identity_options(flags)
         flags.on('--count N', Integer, 'Reviewers to run on the same head (default: 1)') { |v| @options[:count] = v }
         flags.on('-h', '--help', 'Show usage') { @options[:help] = true }
@@ -137,7 +139,7 @@ module Shaka
       end
     end
 
-    def help(parser) = 0.tap { puts parser }
+    def help(parser) = puts(parser) || 0
 
     def root = File.realpath(@options.fetch(:root, Dir.pwd))
   end
