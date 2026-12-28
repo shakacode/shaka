@@ -7,6 +7,9 @@ require_relative 'official_install_support'
 class InstallRepairWithoutShellTest < Minitest::Test
   include OfficialInstallSupport
 
+  # Only the standalone Windows exercise opts in. Each case has its own checkout and home.
+  parallelize_me! if ENV['SHAKA_PARALLEL_INSTALL_TESTS'] == '1' && $PROGRAM_NAME == __FILE__
+
   def setup
     super
     skip 'Off Windows, repair runs its steps through sh' unless Shaka::ExecutableFile.windows?

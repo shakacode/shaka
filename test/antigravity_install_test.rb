@@ -6,6 +6,9 @@ require_relative 'antigravity_install_support'
 class AntigravityInstallTest < Minitest::Test
   include AntigravityInstallSupport
 
+  # Only the standalone Windows exercise opts in. Each case has its own checkout and home.
+  parallelize_me! if ENV['SHAKA_PARALLEL_INSTALL_TESTS'] == '1' && $PROGRAM_NAME == __FILE__
+
   UNRELATED = {
     'orca-status' => {
       'PreInvocation' => [{ 'type' => 'command', 'command' => 'mine', 'timeout' => 10 }],
