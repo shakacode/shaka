@@ -36,7 +36,8 @@ module WindowsProductInstall
     File.write(File.join(home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
     check_inherited(home, branch)
     output, success, source = yield
-    stored = !File.binread(File.join(home, '.local/share/shaka/source', HELPER)).include?("\r")
+    launcher = File.join(home, '.local/share/shaka/source', HELPER)
+    stored = File.file?(launcher) && !File.binread(launcher).include?("\r")
     puts "  installed #{HELPER} keeps stored line endings: #{stored}"
     [output, success && stored, source]
   end
@@ -46,7 +47,6 @@ module WindowsProductInstall
   def check_inherited(home, branch)
     environment = home_environment(home)
     origin, status = Open3.capture2(environment, *%w[git config --show-origin -z core.autocrlf], chdir: home)
-    puts "  inherited core.autocrlf: #{origin.split("\0").join(' ')}"
     raise 'Git did not read core.autocrlf=true from the fresh home' unless status.success? && from_home?(origin, home)
 
     check_control_checkout(environment, home, branch)
@@ -55,7 +55,7 @@ module WindowsProductInstall
   def check_control_checkout(environment, home, branch)
     control = File.join(home, 'control')
     # Only the launcher is inspected. Leave the actual installer clones complete.
-    system(environment, 'git', 'clone', '-qnb', branch, root, control, chdir: home, exception: true)
+    system(environment, 'git', 'clone', '-q', '-n', '--branch', branch, root, control, chdir: home, exception: true)
     # Populate the index first so checkout honors committed .gitattributes.
     system(environment, 'git', 'read-tree', 'HEAD', chdir: control, exception: true)
     system(environment, 'git', 'checkout-index', '--', HELPER, chdir: control, exception: true)
