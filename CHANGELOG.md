@@ -29,9 +29,12 @@ from working is a major version.
 - In T3 Code, use [`/shaka TASK with council`](https://shaka.shakacode.com/docs/t3-review-council)
   to have reviewers from several AI companies perform Shaka’s local review.
   Shaka checks and records each report against the reviewed commit.
-- PR descriptions list the skills used beside the estimated cost and link to
-  the review. See how many defects and risks were fixed or dismissed and
-  whether any findings still need attention.
+- Beside the estimated cost, PR descriptions list the skills used, show which revisions matched local
+  files at publication, and link to the review. See how many defects and risks
+  were fixed or dismissed and whether any findings still need attention.
+- Agents can load a complete workflow phase with `shaka workflow --phase ID`.
+  After a chat summary, delivery reloads every phase. When a host cuts off a
+  phase during PR polish, the agent can recover just that phase.
 - Give Shaka council or sol-loop findings to check against the current commit.
   Shaka reports unresolved disagreements even if a later review omits them.
 - The new `--filled` option for `shaka prompt show review` includes the diff.
@@ -49,10 +52,17 @@ from working is a major version.
 - Use `/shaka polish PR_URL` to prepare an open PR without merging it.
   Existing `finish` prompts still work.
 - In T3 Code, Shaka tells you when a thread is ready to settle and leaves it active.
-- Shaka commands load network and parser libraries on demand for faster startup.
+- Lightweight commands skip installer code they do not need and load network
+  and parser libraries on demand for faster startup.
+- The review limit follows a task across review ledgers in the same directory.
+  When you change direction, you can ask for a fresh count and a new limit.
+  Shaka keeps the lifetime total and your reason for restarting.
 
 ### Fixed
 
+- Shaka recognizes fenced decision examples indented four spaces under a numbered list item.
+- PR polish and evidence checks agree on which malformed descriptions Shaka
+  can recover. Use `shaka doctor --base BRANCH` to check evidence coverage.
 - If you use another host’s tower command in T3 Code, Shaka names the
   matching T3 command and explains how to install it.
 - When a branch is missing from `origin` but a fork PR uses the same name,
