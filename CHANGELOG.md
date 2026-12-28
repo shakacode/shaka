@@ -53,9 +53,11 @@ from working is a major version.
   Existing `finish` prompts still work.
 - In T3 Code, Shaka tells you when a thread is ready to settle and leaves it active.
 - Lightweight commands skip installer code they do not need and load network
-  and parser libraries on demand for faster startup.
+  and parser libraries on demand.
 - Shaka counts `review run --ledger` starts, including failed launches, across
   ledgers in the same directory for a task. T3 council reviews do not count.
+  After an upgrade, [account separately for missing starts](https://shaka.shakacode.com/docs/settings#reviewlocal_max_rounds),
+  including reviews launched without a ledger.
   When you change direction, you can ask for a fresh count and a new limit.
   Shaka keeps the lifetime total and your reason for restarting.
 
@@ -63,10 +65,10 @@ from working is a major version.
 
 - Shaka now recognizes an isolated decision marker under `1. Example` when you
   [follow the numbered example format](https://shaka.shakacode.com/docs/settings#require-a-shaka-checkpoint-before-merge).
-  If the PR description has another code fence, put the marker example in a
-  closed top-level code fence instead.
-- PR polish and evidence checks agree on which malformed descriptions Shaka
-  can recover. Use `shaka doctor --base BRANCH` to check evidence coverage.
+  If the description has other fences or raw HTML blocks, use a
+  closed top-level code fence for the example instead.
+- PR polish and evidence checks flag malformed descriptions and explain how
+  to repair them. Use `shaka doctor --base BRANCH` to check evidence coverage.
 - If you use another host’s tower command in T3 Code, Shaka names the
   matching T3 command and explains how to install it.
 - When a branch is missing from `origin` but a fork PR uses the same name,
