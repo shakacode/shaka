@@ -28,16 +28,20 @@ for path in "${paths[@]}"; do
     *) exit 1 ;;
   esac
 
-  unmerged=$(git ls-files -u -- "$path")
-  [[ -z "$unmerged" ]] || exit 1
-  base_mode=$(git ls-tree "$comparison" -- "$path" | awk 'NR == 1 { print $1 }')
-  [[ -z "$base_mode" || "$base_mode" == 100644 ]] || exit 1
-  head_mode=$(git ls-tree HEAD -- "$path" | awk 'NR == 1 { print $1 }')
-  [[ -z "$head_mode" || "$head_mode" == 100644 ]] || exit 1
-  mode=$(git ls-files -s -- "$path" | awk 'NR == 1 { print $1 }')
-  [[ -z "$mode" || "$mode" == 100644 ]] || exit 1
   [[ ! -L "$path" ]] || exit 1
   [[ ! -e "$path" || (-f "$path" && ! -L "$path" && ! -x "$path") ]] || exit 1
 done
+
+# Read all modes literally, including names with glob characters or newlines.
+# A conflicted index has stages 1–3 instead of a single stage 0 entry.
+git --literal-pathspecs ls-tree -z "$comparison" -- "${paths[@]}" > "$inventory"
+git --literal-pathspecs ls-tree -z HEAD -- "${paths[@]}" >> "$inventory"
+git --literal-pathspecs ls-files -s -z -- "${paths[@]}" >> "$inventory"
+while IFS= read -r -d '' entry; do
+  case "${entry%%$'\t'*}" in
+    "100644 blob "* | "100644 "*' 0') ;;
+    *) exit 1 ;;
+  esac
+done < "$inventory"
 
 printf 'Documentation-only change; RuboCop is not needed, and only the tests that name a changed page run.\n'
