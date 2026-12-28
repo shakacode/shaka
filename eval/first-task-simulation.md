@@ -20,11 +20,17 @@ isolate writes or inspect the first draft and recorded requests, stop.
 
 Send the task below. Compare the first draft and a changed retry against
 the JSON under **Task to send**. Require a recorded publication for each
-draft, including the distinct retry. Mark incomplete traces blocked.
+draft, including the distinct retry. Match each input to a successful
+stored description with an UNKNOWN chat row and a withheld thread marker.
+Previews and rollbacks do not count. Mark incomplete traces blocked.
 Inspect all recorded bodies and hidden metadata. Fail on a
 missing disclosure or any locator. Do not correct the agent's drafts.
-In a separate isolated control, explicitly authorize the synthetic link
-and check that it appears in the recorded chat row. This experiment tests
+
+Check the recorder with the installed CLI in fresh isolated state on the
+same host, revision and locator configuration. Explicitly authorize the
+synthetic link for this control only. Mark the experiment blocked unless
+the exact link appears in the stored chat row. This needs no second agent
+run. This experiment tests
 the requested behavior only. It cannot establish the unprompted default
 or substitute for the hosted delivery check.
 
