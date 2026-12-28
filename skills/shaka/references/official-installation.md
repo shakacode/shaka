@@ -109,8 +109,9 @@ the user's approval for the wider change before running take-over.
 
 ### Install a published release
 
-For a fork, follow [fork installation](installation.md#install-from-a-personal-fork)
-and use its registered origin to verify and clone the release below.
+For a fork release, use the requested fork URL or, when switching versions,
+the registered fork URL. Verify the release there, substitute that URL in
+the clone command below, and pass `--repository URL` to the installer.
 Verify that `vVERSION` is a published GitHub release, never a draft or
 unpublished tag (exclude prereleases unless the user explicitly requested a
 published prerelease).
