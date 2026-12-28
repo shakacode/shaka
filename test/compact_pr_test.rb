@@ -252,6 +252,16 @@ class CompactCliSafetyTest < Minitest::Test
       assert_equal 'reply', JSON.parse(File.read(env.fetch('SHAKA_CALL_LOG')))['command']
     end
   end
+
+  def test_failed_parse_logs_a_compact_filename
+    Dir.mktmpdir do |home|
+      log = File.join(home, 'calls')
+      env = { 'HOME' => home, 'SHAKA_CALL_LOG' => log }
+      _, _, status = InProcessCli.run(*%w[--key pr reply owner/repo 42 --content-file --compact.json --bogus], env:)
+      refute_predicate status, :success?
+      assert_equal status.exitstatus, JSON.parse(File.read(log)).fetch('exit')
+    end
+  end
 end
 
 class CompactPrTest < Minitest::Test

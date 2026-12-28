@@ -549,11 +549,15 @@ parser = OptionParser.new do |flags|
 end
 
 begin
-  parser.parse!(ARGV)
-  command, repository, number = ARGV
-  if defer_hooks && !(command == 'pr' && options[:compact])
-    Shaka::CallLog.start(invoked)
-    Shaka::StartupNotice.call(invoked)
+  begin
+    parser.parse!(ARGV)
+    command, repository, number = ARGV
+  ensure
+    # A parse error can follow a filename that looked like the compact flag.
+    if defer_hooks && !(options[:compact] && [nil, 'pr'].include?(command))
+      Shaka::CallLog.start(invoked)
+      Shaka::StartupNotice.call(invoked)
+    end
   end
   unless ARGV.length == 3 && COMMANDS.include?(command)
     parser.banner = usage_banner
