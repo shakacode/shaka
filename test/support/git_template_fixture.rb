@@ -28,7 +28,7 @@ module GitTemplateFixture
     FileUtils.mkdir_p(File.dirname(destination))
     return destination if File.directory?(source) && fast_copy_dir(source, destination)
 
-    FileUtils.cp_r(source, destination)
+    FileUtils.cp_r(source, destination, preserve: true)
     destination
   end
 
