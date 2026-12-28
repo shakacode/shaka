@@ -264,7 +264,7 @@ class WindowsControlCheckoutTest < Minitest::Test
 
   def commit(root)
     git(root, 'add', '.')
-    git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture')
+    git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--no-gpg-sign', '-qm', 'fixture')
   end
 
   def check_control(root)
