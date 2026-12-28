@@ -14,51 +14,20 @@ module Shaka
   module ReviewerLaunchSettings
     module_function
 
-    def task_model_flag(flags, options)
-      flags.on('--task-model CLI/MODEL', 'Task model for a reviewer listed without a model; repeatable') do |value|
-        id = ReviewAttestation.parse(value)
-        raise Error, '--task-model needs CLI/MODEL' unless id.model
-
-        models = options[:task_models] ||= {}
-        raise Error, "Repeated --task-model for #{id.cli}" if models.key?(id.cli)
-
-        models[id.cli] = id.model
-      end
-    end
-
-    def validate_models!(agents, models)
-      models.each_key do |cli|
-        next if ReviewAttestation.entry(agents, ReviewAttestation.parse(cli))
-
-        raise Error, "--task-model requires a repository entry for #{cli} without a model"
-      end
-    end
-
-    # Match by the configured identity before applying the task model and machine defaults.
-    def effective(entry, machine, models, agents)
-      return entry.dup unless agents.include?(entry) # A fallback already carries its own launch settings.
-
-      model = models[ReviewAttestation.reviewer(entry).cli] unless entry['model']
-      entry = entry.merge('model' => model) if model
-      entry.merge(machine&.fill(entry) || {})
+    # Screen only settings the startup probe has to use. Without that probe a task
+    # can still supply a model and effort at launch. Fallbacks already passed their checks.
+    def refusals(agents, machine, fallbacks, root:, source:)
+      confined = exclusions?(root, source)
+      probe = startup_check?(source.first.review)
+      (agents + Array(fallbacks)).to_h do |entry|
+        id = ReviewAttestation.reviewer(entry)
+        family = ReviewAttestation.family(id)
+        settings = entry.merge(machine&.fill(entry) || {}) if probe && agents.include?(entry)
+        [id, selection_refusal(family, settings, confined)]
+      end.compact
     end
 
     def startup_check?(review) = review.fetch('startup_check') { Defaults.fetch('review', 'startup_check') }
-
-    # Use the startup probe's effective settings, retaining the original identity for selection.
-    def refusals(entries, machine, root:, source:, models:)
-      review = source.first.review
-      agents = Array(review['local_review_agents'])
-      validate_models!(agents, models)
-      confined = exclusions?(root, source)
-      entries.to_h do |entry|
-        id = ReviewAttestation.reviewer(entry)
-        settings = effective(entry, machine, models, agents)
-        # Without a probe the task can still supply --effort at launch.
-        settings.delete('effort') unless startup_check?(review)
-        [id, selection_refusal(ReviewAttestation.family(id), settings, confined)]
-      end.compact
-    end
 
     # A preview can add exclusions but cannot remove the trusted team's exclusions.
     def exclusions?(root, (config, source, _))
@@ -71,7 +40,7 @@ module Shaka
         return "cannot honor #{LocalReviewExclusions::LABEL}"
       end
 
-      refusal(family, model: settings['model'], effort: settings['effort'])
+      refusal(family, model: settings['model'], effort: settings['effort']) if settings
     end
 
     # Raises naming the first setting the run would refuse.

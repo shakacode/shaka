@@ -34,7 +34,6 @@ module Shaka
         @ref = ref
         @reviewers = selection[:reviewers]
         @startup = selection[:startup]
-        @task_models = selection.fetch(:task_models, {})
       end
 
       def for_repository
@@ -63,7 +62,7 @@ module Shaka
       private
 
       def startup_disabled?(review)
-        @startup && !ReviewerLaunchSettings.startup_check?(review)
+        @startup && !review.fetch('startup_check') { Defaults.fetch('review', 'startup_check') }
       end
 
       # Probe the settings a review would use, by the rule the run applies: a repository entry with
@@ -73,9 +72,9 @@ module Shaka
       def machine_entries(review)
         machine = Configuration::MachineReviewers.for_checkout(@root)
         agents = Array(review['local_review_agents']).grep(Hash)
-        selected = selected_entries(agents + named_fallbacks(review, machine, agents))
-        ReviewerLaunchSettings.validate_models!(selected & agents, @task_models)
-        selected.map { |entry| ReviewerLaunchSettings.effective(entry, machine, @task_models, agents) }
+        selected_entries(agents + named_fallbacks(review, machine, agents)).map do |entry|
+          agents.include?(entry) ? entry.merge(machine&.fill(entry) || {}) : entry
+        end
       end
 
       def named_fallbacks(review, machine, agents)

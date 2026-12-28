@@ -112,22 +112,21 @@ class ReviewerLaunchSettingsTest < Minitest::Test
     end
   end
 
-  def test_task_model_keeps_the_bare_reviewer_identity_and_eligible_slot
+  def test_a_missing_model_explains_an_empty_slot
     with_repository do |root|
-      rewrite_reviewers(root, config['review']['local_review_agents'].reverse)
-      args = ['--implementer', 'codex', '--count', '2']
-
-      assert_equal %w[claude codex], reviewer(root, *args)['reviewers']
-      result = reviewer(root, *args, '--task-model', 'grok/grok-4.7')
-      assert_equal %w[grok claude], result['reviewers']
+      result = reviewer(root, '--implementer', 'claude', '--unavailable', 'codex', '--count', '2')
+      assert_equal ['claude'], result['reviewers']
+      assert_includes result.dig('setup_notices', 0, 'summary'), '--model is required'
     end
   end
 
-  def test_task_model_cannot_override_a_pinned_entry
+  def test_disabled_startup_leaves_the_model_to_the_task
     with_repository do |root|
-      rewrite_reviewers(root, [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
-      error = assert_raises(RuntimeError) { reviewer(root, '--implementer', 'codex', '--task-model', 'grok/grok-4') }
-      assert_includes error.message, 'without a model'
+      path = File.join(root, '.agents/shaka/config.yml')
+      settings = config
+      settings['review']['startup_check'] = false
+      File.write(path, YAML.dump(settings))
+      assert_equal %w[claude grok], reviewer(root, '--implementer', 'codex', '--count', '2')['reviewers']
     end
   end
 
@@ -135,7 +134,7 @@ class ReviewerLaunchSettingsTest < Minitest::Test
     with_repository do |root|
       path = File.join(root, '.agents/shaka/config.yml')
       settings = config
-      settings['review']['local_review_agents'].first['effort'] = 'maximum'
+      settings['review']['local_review_agents'] = [{ 'cli' => 'claude', 'effort' => 'maximum' }, { 'cli' => 'codex' }]
       settings['review']['startup_check'] = false
       File.write(path, YAML.dump(settings))
 

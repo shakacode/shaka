@@ -376,19 +376,6 @@ class DoctorStartupProbeTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include DoctorProbeFixture
 
-  def test_task_model_applies_after_matching_the_bare_entry
-    with_probe do |root, path, trace|
-      write_codex(path, trace, success: true)
-      reviewer = Shaka::ReviewAttestation.parse('codex')
-      probe = Shaka::Doctor::ReviewerProbe.new(root:, path:, timeout: LAUNCH_TIMEOUT, reviewers: [reviewer],
-                                               task_models: { 'codex' => 'gpt-6.3-astra' })
-      item = probe.call('local_review_agents' => [AGENT.except('model')])
-
-      assert_equal 'healthy', item.fetch(:status)
-      assert_includes JSON.parse(File.read(trace)).fetch('args'), 'gpt-6.3-astra'
-    end
-  end
-
   def test_selected_probe_leaves_unused_fallbacks_unlaunched
     with_probe do |root, path, trace|
       write_codex(path, trace, success: true)

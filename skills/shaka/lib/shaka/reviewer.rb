@@ -45,15 +45,17 @@ module Shaka
       machine, inventory = Doctor::CliInventory.new(root:, environment: ENV).with_machine(review)
       result = select_with_fallbacks(review, machine, inventory)
       result.merge('considered' => SelectionHint.attach(result, **SelectionHint.source(resolved_source)),
-                   **ReviewerShortfall.fields(result, count(review), inventory))
+                   **ReviewerShortfall.fields(result, count(review), inventory, @refusals))
     end
 
     def select_with_fallbacks(review, machine, inventory)
       fallbacks = machine&.fallbacks(repository_entries(review),
                                      covered: Configuration::MachineReviewers.covered(review))
-      entries = repository_entries(review) + Array(fallbacks)
-      @refusals = ReviewerLaunchSettings.refusals(entries, machine, root:, source: resolved_source,
-                                                                    models: @options.fetch(:task_models, {}))
+      @refusals = {}
+      if count(review) > 1 && covered(review).empty?
+        @refusals = ReviewerLaunchSettings.refusals(repository_entries(review), machine, fallbacks,
+                                                    root:, source: resolved_source)
+      end
       result = select(review, inventory, [])
       fallbacks&.any? && short?(review, result) ? with_fallbacks(review, inventory, fallbacks) : result
     end
@@ -120,7 +122,6 @@ module Shaka
         flags.banner = 'Usage: shaka reviewer --implementer CLI[/MODEL] [options]'
         flags.on('--root DIR', 'Repository root (default: current directory)') { |v| @options[:root] = v }
         flags.on('--ref REF', 'Read policy from this trusted Git commit') { |v| @options[:ref] = v }
-        ReviewerLaunchSettings.task_model_flag(flags, @options)
         add_identity_options(flags)
         flags.on('--count N', Integer, 'Reviewers to run on the same head (default: 1)') { |v| @options[:count] = v }
         flags.on('-h', '--help', 'Show usage') { @options[:help] = true }
