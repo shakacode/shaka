@@ -165,8 +165,8 @@ selection. An explicit repository or branch overrides the gem default.
 To roll back, [restore the saved installation](installation.md#restore-the-saved-installation).
 Keep both checkouts so active chats can use the previous helper. Release `install --update` checks
 that the remote tag still resolves to the recorded commit; it never advances to `main`
-or another release. A missing or moved tag fails. `update-check` reports the local pin,
-without checking for newer releases.
+or another release. A missing or moved tag fails. `update-check` reports a newer stable
+release from the registered GitHub repository without changing the pin.
 
 ### Run the helper in PowerShell
 

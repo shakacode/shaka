@@ -1,14 +1,16 @@
 # Keep Shaka up to date
 
-When you install from a GitHub branch, Shaka checks for updates about once a day.
-It checks on the first use in a chat and leaves installation to you.
-If you want to update daily, schedule `install --update`, or schedule a daily
-check and update between chats.
+Shaka checks GitHub on first use in a chat and reuses the result for 23 hours.
+You decide when to update.
 
-For a pinned release, the check reports only the pinned version and
-`install --update` keeps it; ask your agent about
-[installing a newer release](manual-installation.md#keep-a-tested-release)
-instead.
+For a pinned release, Shaka tells you when your repository's latest stable
+GitHub release has a higher version number. Ask your agent to
+[switch releases](manual-installation.md#keep-a-tested-release) in a new
+directory so you can keep the old one for active chats and rollback.
+`install --update` only verifies the pin.
+
+For a branch installation, you can schedule a daily `install --update`
+or schedule a check and update between chats.
 
 <a id="get-a-reminder-when-a-claude-code-chat-starts"></a>
 

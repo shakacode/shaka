@@ -2,19 +2,20 @@
 
 require 'json'
 require 'shellwords'
-require 'tmpdir'
 require_relative 'doctor/installation_identity'
 require_relative 'install/release_checkout'
 require_relative 'startup_notice'
 require_relative 'update_check/cache'
+require_relative 'update_check/github'
 require_relative 'update_check/launch'
 require_relative 'update_check/messages'
 require_relative 'update_check/notice'
 require_relative 'update_check/saved'
 
 module Shaka
-  # Advisory comparison with the registered origin branch; never changes an installation.
+  # Advisory comparison with the registered branch or release; never changes an installation.
   class UpdateCheck
+    include GitHub
     include Messages
     include Saved
 
@@ -87,6 +88,8 @@ module Shaka
 
     # The branch and repository name form an API path, so a `..` segment could address another endpoint.
     def supported?(repository)
+      return false if @release && !@release.match?(Install::ReleaseCheckout::VERSION)
+
       repository && !"#{repository}/#{@branch}".include?('..') && @branch.to_s.match?(BRANCH) &&
         recorded.match?(COMMIT)
     end
@@ -96,23 +99,9 @@ module Shaka
 
       @target = "#{repository} #{@branch}"
       head = checkout_head
-      head == recorded || pulled?(head) ? github(repository, head) : not_a_pull(head)
-    end
+      return not_a_pull(head) unless head == recorded || (!@release && pulled?(head))
 
-    def github(repository, head) = saved(head) || ask(repository, head)
-
-    def ask(repository, head)
-      @compared = @target
-      endpoint = "repos/#{repository}/compare/#{head}...#{@branch}"
-      output, error, ok = @runner.call(['gh', 'api', '--hostname', 'github.com', endpoint, '--jq',
-                                        '{status: .status, ahead_by: .ahead_by, ' \
-                                        'oldest: .commits[0].commit.committer.date}'], Dir.tmpdir)
-      return request_failed(error) unless ok
-
-      response = JSON.parse(output)
-      raise TypeError unless response.is_a?(Hash)
-
-      comparison(response, head)
+      saved(head) || ask(repository, head)
     end
 
     def checkout_head
