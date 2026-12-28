@@ -24,8 +24,14 @@ class WindowsProduct < WindowsSession
     self
   end
 
-  def installs
-    INSTALLS.each { |name, scenario| record(name) { install { |home, branch| send(scenario, home, branch) } } }
+  # Expand before dispatch so each installer gets its own process and grouped diagnostics.
+  def self.sections(requested)
+    requested.flat_map { |section| section == 'installs' ? INSTALL_SECTIONS.keys : section }
+  end
+
+  def run_install(section)
+    name = INSTALL_SECTIONS.fetch(section)
+    record(name) { install { |home, branch| send(section, home, branch) } }
     self
   end
 

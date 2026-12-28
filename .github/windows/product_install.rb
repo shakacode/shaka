@@ -9,9 +9,9 @@ require_relative '../../skills/shaka/lib/shaka/install/version'
 # The Windows install scenarios: each installs this checkout's head into a fresh home whose own Git
 # settings convert line endings, and requires the stored bytes and the saved identity of that exact revision.
 module WindowsProductInstall
-  INSTALLS = { 'bin/install installs and verifies the helper' => :install_and_verify,
-               'documented Windows install of a cloned checkout' => :documented_install,
-               'bin/install pins a release from a local tag' => :release_install }.freeze
+  INSTALL_SECTIONS = { 'install_and_verify' => 'bin/install installs and verifies the helper',
+                       'documented_install' => 'documented Windows install of a cloned checkout',
+                       'release_install' => 'bin/install pins a release from a local tag' }.freeze
   HELPER = 'skills/shaka/scripts/shaka'
 
   private

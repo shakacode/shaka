@@ -278,3 +278,23 @@ class WindowsControlCheckoutTest < Minitest::Test
     end
   end
 end
+
+class WindowsInstallSectionsTest < Minitest::Test
+  def test_installers_run_as_separate_sections_alongside_other_checks
+    sections = WindowsProduct.sections(%w[product installs update-tests])
+    assert_equal %w[product install_and_verify documented_install release_install update-tests], sections
+    assert_equal sections, WindowsProduct.sections(sections)
+  end
+
+  def test_install_failure_is_reported_with_its_own_section_name
+    product = WindowsProduct.new(Dir.pwd)
+    product.define_singleton_method(:install) { raise 'branch creation failed' }
+    output, = capture_io { product.run_install('documented_install') }
+    refute_predicate product, :ok?
+    assert_includes output, 'FAIL documented Windows install of a cloned checkout: RuntimeError: branch creation failed'
+  end
+
+  def test_unknown_section_cannot_invoke_an_arbitrary_method
+    assert_raises(KeyError) { WindowsProduct.new(Dir.pwd).run_install('call') }
+  end
+end
