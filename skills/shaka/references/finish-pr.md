@@ -8,7 +8,8 @@ description region and a checkpoint for the PR's final head on the original PR, 
 back. A polish opens no PR, never rewrites the author's commits, and never merges, even under Auto;
 at most it adds fix commits on the PR's own branch. Call it a polish when you write to people; the
 helper command is still `finish`. This procedure replaces the workflow; read
-`shaka workflow --phase ID` only for the phases named below.
+`shaka workflow --phase ID` only for the phases named below. If the host shortens a phase,
+read the saved output or print that phase in pieces until you’ve read it in full.
 
 <a id="plan-the-finish"></a>
 
