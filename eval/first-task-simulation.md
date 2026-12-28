@@ -6,10 +6,11 @@ supply the separate new-user evidence for [#277][acceptance].
 
 ## Check chat privacy in isolation first
 
-Keep public rehearsals on hold until an isolated trial passes and you
-review the recorded result. Reuse a pass only for the same agent, model,
-installed revision, prompt and execution environment. Repeat the trial if
-any of these change. A renderer test cannot show what an agent puts in its first draft.
+Keep public rehearsals on hold. Run one isolated experiment and give the
+maintainer the result before deciding whether to resume. A pass covers
+only the tested setup and does not lift the hold. Record the agent, model,
+installed revision, prompt and environment so the maintainer can judge
+what needs retesting.
 
 For that trial, use an isolated copy of the seed from step 1 below with
 Shaka installed. Use a synthetic chat locator and a recording GitHub
@@ -18,10 +19,14 @@ Skip the hosted setup and CI checks for this experiment. If you cannot
 isolate writes or inspect the first draft and recorded requests, stop.
 
 Send the task below. Compare the first draft and a changed retry against
-the example. Inspect all recorded bodies and hidden metadata. Fail on a
+the JSON under **Task to send**. Require a recorded publication for each
+draft, including the distinct retry. Mark incomplete traces blocked.
+Inspect all recorded bodies and hidden metadata. Fail on a
 missing disclosure or any locator. Do not correct the agent's drafts.
-Test explicit opt-in separately with a synthetic locator only. Neither
-result substitutes for the hosted delivery check.
+In a separate isolated control, explicitly authorize the synthetic link
+and check that it appears in the recorded chat row. This experiment tests
+the requested behavior only. It cannot establish the unprompted default
+or substitute for the hosted delivery check.
 
 ## Prepare a hosted run
 
