@@ -28,6 +28,15 @@ class RehearsalDisclosureTest < Minitest::Test
     assert_withheld(github.stored.fetch('body'))
   end
 
+  def test_malformed_inputs_fail_closed
+    environment = codex_env.merge('SHAKA_WITHHOLD_CHAT_LINK' => '1')
+    [WIP.except('thread'), LOCATOR].each do |spec|
+      error = assert_raises(Shaka::Error) { render(spec, environment:) }
+      refute_includes error.message, UUID
+    end
+    assert_raises(Shaka::Error) { render(WIP, environment:, disclosure: 'invalid') }
+  end
+
   private
 
   def assert_withheld(body)

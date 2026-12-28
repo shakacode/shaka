@@ -198,6 +198,12 @@ WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
 
+Set `SHAKA_WITHHOLD_CHAT_LINK=1` in the shell that runs Shaka before drafting.
+The helper replaces the WIP chat link with `UNKNOWN` and records it as withheld,
+including when you reuse an older draft. This machine-level switch does not
+scan prose, change existing GitHub content by itself, or hide the chat name.
+Leave it unset to use the usual host and disclosure rules.
+
 If either chat uses Shaka’s usage stop hook, check the
 [Cursor handoff guidance](coding-agents.md#cursor-usage-hook-handoffs) before switching.
 

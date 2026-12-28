@@ -164,7 +164,8 @@ details, tracker links, prompts, credentials, and customer information out of it
 
 **Session locators:** Before drafting, check `SHAKA_WITHHOLD_CHAT_LINK`. When it is
 `1`, use `thread: UNKNOWN` and `wip_disclosure.thread: withheld` from the first
-draft through retries. Omit the locator everywhere else too. Otherwise follow
+draft through retries. Check prose separately. Ruby only changes the WIP field
+and its copy block. When the switch is unset, follow
 the host rules below. Publish a local locator as a raw URL without Markdown.
 `codex://threads/<thread-id>` identifies a local Codex chat. It is not a copy of
 the conversation, and it opens only in the owner's own app. A share or export link
