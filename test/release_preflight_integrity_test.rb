@@ -48,6 +48,12 @@ class ReleasePreflightIntegrityTest < Minitest::Test
     assert_refused 'shared installation: skills/shaka/SKILL.md'
   end
 
+  def test_rejects_an_owner_only_executable
+    File.chmod(0o700, File.join(@root, 'exe/shaka'))
+    execute('gem', 'build', 'shaka.gemspec', '--output', @gem)
+    assert_refused 'shared installation: exe/shaka'
+  end
+
   def test_rejects_a_helper_only_the_owner_can_execute
     File.chmod(0o744, File.join(@root, 'skills/shaka/scripts/shaka'))
     execute('gem', 'build', 'shaka.gemspec', '--output', @gem)

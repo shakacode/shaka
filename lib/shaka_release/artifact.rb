@@ -79,7 +79,7 @@ module ShakaRelease
       required = mode == '100755' ? 0o555 : 0o444
       return if file.header.mode.allbits?(required)
 
-      raise Shaka::Error, "Gem permissions prevent a shared installation: #{file.full_name}"
+      raise Shaka::Error, "Gem permissions prevent a shared installation: #{file.full_name}. Clone with umask 022."
     end
   end
 end

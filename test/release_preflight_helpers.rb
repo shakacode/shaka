@@ -32,7 +32,7 @@ class ReleasePreflightTemplate
   end
 
   def self.run_in(chdir, *)
-    output, error, status = Open3.capture3(*, chdir:)
+    output, error, status = Open3.capture3(*, chdir:, umask: 0o022)
     raise "Template build failed: #{error}" unless status.success?
 
     output
