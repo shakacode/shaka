@@ -15,6 +15,28 @@ module EarlierVerificationLayouts
     end
   end
 
+  def test_advice_stays_visible_without_becoming_evidence_or_replacing_external_scores
+    scores = "## Council review\n\n| Commit | Score |\n| --- | --- |\n| aaaaaaa | 9/10 |"
+    @summary = 'Advisory council on `aaaaaaa` caught duplicate sends. A retry guard fixed them on `ccccccc`. ' \
+               'We declined a second warning because the form already shows one. Cost is partial without Elm usage.'
+    first, = republish("#{prior_description}\n#{scores}")
+    visible, = first.split('<summary>Evidence and limitations</summary>')
+    assert_includes visible, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+
+    second, result = republish(first)
+    assert_nil result['evidence_kept']
+    assert_equal scores, second.split('<!-- shaka:end -->').last.strip
+    assert_equal 1, second.scan('9/10').size
+  end
+
+  def test_scores_alone_leave_the_review_unknown
+    @summary = 'Advisory scores only. Reviewed commit, findings and cost are `UNKNOWN`.'
+    body, result = republish("## Council review\n\n10/10")
+
+    assert_nil result['evidence_kept']
+    assert_includes body, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+  end
+
   private
 
   def assert_refused_examples(old)

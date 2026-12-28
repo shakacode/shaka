@@ -97,8 +97,9 @@ findings and what became of them in the goal file, and publish. When the head ch
 comment as [publishing](local-review.md#publish-content) describes. On the same head, leave it visible,
 because `review collapse` refuses it, and say on the PR which comment is current.
 
-Name each failed or missing provider on the PR. When no delegate returns a valid report, stop and tell
-the user. Offer the configured reviewers only if this task has recorded no council report.
+After publishing the reports, [summarize the council](council-summary.md) as Shaka's formal review.
+When no delegate returns a valid report, stop and tell the user which providers failed.
+Offer the configured reviewers only if this task has recorded no council report.
 
 ## Report usage
 
