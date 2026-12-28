@@ -169,8 +169,8 @@ one comment publishes every reviewer's rounds. For the new head, rerun `reviewer
 attestation for the head satisfies `merge`; note a reviewer that did not complete on the PR.
 
 Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked
-provider. Missing local credentials for a provider are not a problem to solve here — if you have no
-second provider at all, `same_model` is the answer, and the GitHub reviews still run once you push.
+provider. Run any listed reviewer Shaka selects, even from the same provider. Only when none
+can run does Shaka return `same_model`. GitHub reviews still run once you push.
 On a host that can open one, the fallback, which the workflow makes conditional on asking the user
 when `review.local_excluded_paths` is set, is a new host chat with the implementation model, with no
 implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,

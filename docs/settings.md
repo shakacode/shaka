@@ -1031,14 +1031,17 @@ review:
       model: gemini-4-neon
 ```
 
-When Claude writes the change, Codex and Gemini review it. If Gemini is unavailable,
-Codex and a fresh Claude session review it. [Machine fallbacks](#choose-reviewers-for-your-machine)
-only fill vacancies. For multiple reviews by count, Shaka skips reviewers that cannot honor excluded
-paths. With startup checks enabled, the model and effort must work at startup. Set a required model
-such as Grok's in repository or machine settings. Without startup checks, selection leaves model
-and effort validation to launch, when the task can supply them. Among eligible reviewers, Shaka picks one
-per provider before repeating a provider. In each group it prefers providers that did
+When Claude writes the change, Codex and Gemini review it if both can run. If Gemini is
+unavailable, Codex and a fresh Claude session review it. Among eligible reviewers, Shaka picks
+one per provider before repeating a provider. In each group it prefers providers that did
 not write the change, then matching [hints](#reviewlocal_review_agents), then list order.
+
+For multiple reviews by count, Shaka skips reviewers that cannot honor excluded paths.
+With startup checks enabled, set required models such as Grok's in repository or machine
+settings so the probe can run. With startup checks disabled, a task can supply a repository
+reviewer's model and effort at launch, subject to its model pin.
+[Machine fallbacks](#choose-reviewers-for-your-machine) only fill vacancies and must have
+valid settings of their own, even when startup checks are disabled.
 
 When the agent finds a reviewer's CLI
 missing or signed out, fewer reviewers read that commit unless a
