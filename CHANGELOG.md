@@ -61,8 +61,9 @@ from working is a major version.
 
 ### Fixed
 
-- To show a decision marker under `1. Example`, leave a blank line after the title.
-  Indent both fences and the single marker line by four spaces.
+- Shaka now recognizes an isolated, fenced decision example under `1. Example`.
+  If the PR description has another code fence, put the marker example in a
+  closed top-level code fence instead.
 - PR polish and evidence checks agree on which malformed descriptions Shaka
   can recover. Use `shaka doctor --base BRANCH` to check evidence coverage.
 - If you use another host’s tower command in T3 Code, Shaka names the
