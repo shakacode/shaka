@@ -274,13 +274,22 @@ class CompactCliSafetyTest < Minitest::Test
     refute result.key?('ready')
   end
 
+  def risk_reports(notice)
+    low = checkpoint.sub('risk medium', 'risk low').sub('High.', 'Low.')
+    posts = [post(1, checkpoint.sub('risk medium', 'risk high'), 'high'),
+             post(2, low.sub('Low.', "High.\n- #{notice}"), 'unread'),
+             post(3, low.sub(Shaka::PostImplementationEvidence.risk('low'), ''), 'legacy')]
+    (4..8).each { |id| posts << post(id, low, "writer#{id}") }
+    posts
+  end
+
   def test_risk_disagreement_beyond_the_sample_links_to_the_source
-    posts = (1..6).map do |id|
-      post(id, checkpoint.sub('risk medium', id == 1 ? 'risk high' : 'risk low'), "writer#{id}")
-    end
-    reports = read_cli(posts).fetch('checkpoints')
-    assert_equal 1, reports['omitted']
+    notice = Shaka::PostImplementationRisk::UNREAD_FILES
+    reports = read_cli(risk_reports(notice)).fetch('checkpoints')
+    assert_equal 3, reports['omitted']
     assert_includes reports.dig('liveHeadSources', 'reviewerRisk', 'high'), '#issuecomment-1'
+    assert_includes reports.dig('liveHeadSources', 'highRiskNoticeMention', notice), '#issuecomment-2'
+    assert_includes reports.dig('liveHeadSources', 'reviewerRisk', 'missing'), '#issuecomment-3'
   end
 
   def test_expected_head_mismatch_is_refused

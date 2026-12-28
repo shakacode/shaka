@@ -48,8 +48,8 @@ module Shaka
     def link_claims(result, live)
       return if live.size <= result['items'].size
 
-      result['liveHeadSources'] = %w[recommendation reviewerRisk verification].to_h do |key|
-        [key, representatives(live, key).to_h { |row| [row[key], row['url']] }]
+      result['liveHeadSources'] = %w[recommendation reviewerRisk verification highRiskNoticeMention].to_h do |key|
+        [key, live.uniq { it[key] }.to_h { |row| [row[key] || 'missing', row['url']] }]
       end
     end
 
@@ -213,7 +213,10 @@ module Shaka
       head = attested&.fetch('head')
       return source(row, nil) unless head
 
-      quotes = prose(row['body']) { |text| { 'excerpts' => checkpoint_lines(text) } }
+      quotes = prose(row['body']) do |text|
+        { 'excerpts' => checkpoint_lines(text), 'highRiskNoticeMention' => text[PostImplementationRisk::UNREAD_FILES] }
+          .compact
+      end
       source(row, head).merge(verdict(evidence, head), quotes, 'state' => attested['state'])
     end
 

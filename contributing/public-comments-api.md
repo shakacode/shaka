@@ -49,9 +49,14 @@ Compare GitHub's review decision with the newest checkpoint per admitted
 author. Read `liveHeadStates` alongside `liveHeadRecommendations`. A reviewer
 can report a block without an owner recommendation. When live checkpoints
 exceed the sample, `liveHeadSources` links one report for each distinct
-recommendation, risk rating and verification verdict on that head.
-The local review compares
-the header marker and closing attestation with the live head. A mismatch between
+recommendation, reviewer rating and verification verdict on that head.
+`missing` means the reader found no value, distinct from a rating of `unknown`.
+The published risk level can exceed the reviewer rating. `highRiskNoticeMention`
+links mentions of the warning about unread changed files, including quotations.
+Check the source for the actual assessment.
+
+The local review compares the header marker and closing attestation
+with the live head. A mismatch between
 them or a missing header leaves the comparison unknown. The sample puts
 matching reviews first and prioritizes pending findings within each group.
 `reportsWithPending` counts reports across revisions whose recognized
