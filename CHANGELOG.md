@@ -14,8 +14,8 @@ from working is a major version.
 
 ### Fixed
 - When you request multiple local reviews by count, Shaka prefers distinct
-  providers that did not write the change. Machine settings fill vacancies
-  only. Projects that require specific providers keep that coverage.
+  providers that did not write the change. Fallback reviewers only fill vacancies.
+  Projects that require specific providers keep that coverage.
 
 ### Added
 - Read [how Shaka 1.0 was built](https://shaka.shakacode.com/docs/articles/building-shaka)
