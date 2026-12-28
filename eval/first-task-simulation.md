@@ -6,17 +6,26 @@ supply the separate new-user evidence for [#277][acceptance].
 
 ## Check chat privacy in isolation first
 
-Keep public rehearsals on hold. Run one isolated experiment and give the
-maintainer the result before deciding whether to resume. A pass covers
-only the tested setup and does not lift the hold. Record the agent, model,
-installed revision, prompt and environment so the maintainer can judge
-what needs retesting.
+Keep public rehearsals on hold, including release comparisons. Run one
+isolated experiment. Only a passing trace reviewed for the recorded setup
+qualifies for a separate maintainer decision to resume on that setup.
+Failure, missing evidence or a blocked trial keeps the hold in place.
+Record the agent, model, installed revision, prompt and environment.
+Let the maintainer decide what needs retesting.
 
 For that trial, use an isolated copy of the seed from step 1 below with
 Shaka installed. Use a synthetic chat locator and a recording GitHub
 substitute. Block live GitHub access and supply no GitHub credentials.
 Skip the hosted setup and CI checks for this experiment. If you cannot
 isolate writes or inspect the first draft and recorded requests, stop.
+
+First check the installed CLI in fresh isolated state with the same host,
+revision and synthetic locator environment as the agent. Submit an UNKNOWN
+chat link without withholding. Require the “chat link was available”
+refusal and no description write. Then explicitly authorize the exact
+synthetic link for this control only and require it in the stored chat
+row. Block the experiment if either check fails. Start the agent with a
+clean recording and PR state.
 
 Send the task below. Compare the first draft and a changed retry against
 the JSON under **Task to send**. Require a recorded publication for each
@@ -26,13 +35,8 @@ Previews and rollbacks do not count. Mark incomplete traces blocked.
 Inspect all recorded bodies and hidden metadata. Fail on a
 missing disclosure or any locator. Do not correct the agent's drafts.
 
-Check the recorder with the installed CLI in fresh isolated state on the
-same host, revision and locator configuration. Explicitly authorize the
-synthetic link for this control only. Mark the experiment blocked unless
-the exact link appears in the stored chat row. This needs no second agent
-run. This experiment tests
-the requested behavior only. It cannot establish the unprompted default
-or substitute for the hosted delivery check.
+This experiment tests the requested behavior only. It cannot establish
+the unprompted default or substitute for the hosted delivery check.
 
 ## Prepare a hosted run
 
