@@ -5,6 +5,7 @@ require_relative 'review_attestation'
 require_relative 'reviewer_settings'
 require_relative 'repository_config/review_schema'
 require_relative 'local_review/openrouter'
+require_relative 'local_review/exclusions'
 
 module Shaka
   # The settings checks a local review makes before it launches. Fallback eligibility uses the
@@ -13,12 +14,27 @@ module Shaka
     module_function
 
     # Use the startup probe's effective settings, retaining the original identity for selection.
-    def refusals(entries, machine)
+    def refusals(entries, machine, root:, source:)
+      confined = exclusions?(root, source)
       entries.to_h do |entry|
         id = ReviewAttestation.reviewer(entry)
         settings = entry.merge(machine&.fill(entry) || {})
-        [id, refusal(ReviewAttestation.family(id), model: settings['model'], effort: settings['effort'])]
+        [id, selection_refusal(ReviewAttestation.family(id), settings, confined)]
       end.compact
+    end
+
+    # A preview can add exclusions but cannot remove the trusted team's exclusions.
+    def exclusions?(root, (config, source, _))
+      RepositoryConfig::ExcludedPaths.from(config.review).any? ||
+        (source[:preview_ref] && Configuration.team_excluded_paths(root:, ref: source[:trusted_ref]).any?)
+    end
+
+    def selection_refusal(family, settings, confined)
+      if confined && !LocalReviewExclusions::CONFINED.include?(family)
+        return "cannot honor #{LocalReviewExclusions::LABEL}"
+      end
+
+      refusal(family, model: settings['model'], effort: settings['effort'])
     end
 
     # Raises naming the first setting the run would refuse.

@@ -53,17 +53,18 @@ module Shaka
 
       # Rank the run, but keep coverage diagnostics in configuration order.
       ranked = (preferred & @hints.keys) | @hints.keys
-      reasons = ranked.to_h { |entry| [entry, reason(entry)] }
-      reasons.merge!(refusals) unless coverage || @count == 1
+      refusals = {} if coverage || @count == 1
+      reasons = ranked.to_h { |entry| [entry, reason(entry, refusals[entry])] }
       order = run_order(reasons, coverage, fallbacks)
       verdict(order, reasons)
     end
 
     private
 
-    def reason(entry)
+    def reason(entry, refusal)
       return UNAVAILABLE if unavailable?(entry)
       return NOT_SET_UP if @not_set_up.any? { |family| family.casecmp?(ReviewAttestation.family(entry)) }
+      return refusal if refusal
       return SAME_PROVIDER if providers.include?(fold(entry.provider))
 
       AVAILABLE

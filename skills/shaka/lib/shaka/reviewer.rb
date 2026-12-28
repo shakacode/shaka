@@ -41,7 +41,7 @@ module Shaka
     private
 
     def selection
-      review = config.review
+      review = resolved_source.first.review
       machine, inventory = Doctor::CliInventory.new(root:, environment: ENV).with_machine(review)
       result = select_with_fallbacks(review, machine, inventory)
       result.merge('considered' => SelectionHint.attach(result, **SelectionHint.source(resolved_source)),
@@ -49,10 +49,11 @@ module Shaka
     end
 
     def select_with_fallbacks(review, machine, inventory)
-      @refusals = ReviewerLaunchSettings.refusals(repository_entries(review), machine)
-      result = select(review, inventory, [])
       fallbacks = machine&.fallbacks(repository_entries(review),
                                      covered: Configuration::MachineReviewers.covered(review))
+      entries = repository_entries(review) + Array(fallbacks)
+      @refusals = ReviewerLaunchSettings.refusals(entries, machine, root:, source: resolved_source)
+      result = select(review, inventory, [])
       fallbacks&.any? && short?(review, result) ? with_fallbacks(review, inventory, fallbacks) : result
     end
 
@@ -112,8 +113,6 @@ module Shaka
     end
 
     def worktree_source = [Configuration.worktree(root:), {}, 'worktree/local']
-
-    def config = resolved_source.first
 
     def option_parser
       OptionParser.new do |flags|

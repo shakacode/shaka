@@ -21,6 +21,19 @@ class SettingsPreviewConsumersTest < Minitest::Test
     end
   end
 
+  def test_a_preview_cannot_drop_trusted_reviewer_exclusions
+    with_preview_repository do |root, _trusted, _preview|
+      data = settings(root)
+      data['review']['local_excluded_paths'] = ['private']
+      trusted = set_trusted_count(root, data)
+      data['review'].delete('local_excluded_paths')
+      data['review']['local_review_agents'] = [{ 'cli' => 'claude' }, { 'cli' => 'codex' },
+                                               { 'cli' => 'grok', 'model' => 'grok-4.7' }]
+      select_preview(root, write_settings(root, data))
+      assert_equal %w[codex claude], reviewer(root, trusted)['reviewers']
+    end
+  end
+
   def test_preview_applies_opening_prompt_prose_and_location_preferences
     with_preview_repository do |root, trusted, _preview|
       select_publication_preview(root)
