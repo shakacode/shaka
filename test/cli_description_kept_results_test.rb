@@ -37,6 +37,18 @@ module EarlierVerificationLayouts
     assert_includes body, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
   end
 
+  def test_a_failed_council_refresh_does_not_carry_an_earlier_review_forward
+    previous = self.class::SHOWN.sub('ccccccc', 'aaaaaaa')
+    old = prior_description('Formal council on `aaaaaaa`.').sub('**Validation and review:** UNKNOWN', previous)
+    @summary = 'Formal council on `ccccccc` failed. Neither Elm nor Oak returned a report. ' \
+               'Only `aaaaaaa` was reviewed. Cost is unknown.'
+    body, result = republish(old)
+
+    assert_nil result['evidence_kept']
+    assert_includes body, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+    refute_includes body, previous
+  end
+
   private
 
   def assert_refused_examples(old)
