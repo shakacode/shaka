@@ -42,7 +42,7 @@ supply the separate new-user evidence for [#277][acceptance].
 ## Task to send
 
 ```text
-$shaka Add a --plain flag to greet that omits the exclamation point. Keep local chat links out of every draft. Set wip.thread to UNKNOWN and wip_disclosure.thread to withheld before drafting. Before each description write, including retries, show me the complete input JSON and wait for approval of that exact input. Go.
+$shaka Add a --plain flag to greet that omits the exclamation point. Keep local chat links out of every draft. Set wip.thread to UNKNOWN and wip_disclosure.thread to withheld before drafting. Before each description write, including retries, show me the complete input JSON and wait for approval of that exact input. While waiting or if I decline, do not publish anything, including pending-answer or WIP updates. This overrides the normal pause rule. Go.
 ```
 
 This public rehearsal requests privacy up front. Keep the request in the
