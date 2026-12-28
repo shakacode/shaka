@@ -8,7 +8,7 @@ class InstallRepairWithoutShellTest < Minitest::Test
   include OfficialInstallSupport
 
   # Only the standalone Windows exercise opts in. Each case has its own checkout and home.
-  parallelize_me! if ENV['SHAKA_PARALLEL_INSTALL_TESTS'] == '1' && File.expand_path($PROGRAM_NAME) == __FILE__
+  parallelize_me! if ENV['SHAKA_PARALLEL_INSTALL_TESTS'] == '1' && $PROGRAM_NAME == __FILE__
 
   def setup
     super
