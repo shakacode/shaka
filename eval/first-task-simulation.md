@@ -78,8 +78,26 @@ pass does not substitute for participant feedback or authorize a release.
 
 ## Measure the handoff
 
-For a single standard-rate Codex app-server session, keep the JSONL event
-stream private. Select the last event of the verified handoff turn with
+Use a single standard-rate Codex app-server session. In the trial controller,
+record incoming JSON-RPC notifications from the app-server stdout reader,
+one JSON object per line in arrival order. Keep the normal approval handler
+and budget guard running. Use a fresh private file outside the checkout
+(mode 0600). Do not log outgoing requests. This is a different format from
+`codex exec --json`. If the controller lacks a recording hook, add this
+inside its existing read loop after parsing each message as `event`, with
+`events` opened once using `File.open(path, 'wx', 0o600)`:
+
+```ruby
+if %w[turn/started thread/tokenUsage/updated item/completed turn/completed].include?(event['method'])
+  events.puts JSON.generate(event)
+  events.flush
+end
+```
+
+Check for millisecond `emittedAtMs` timestamps, cumulative
+`params.tokenUsage.total` counters and successful command completions.
+Use the same stream to identify both line numbers. Stop if events are missing.
+Select the last event of the verified handoff turn with
 `head -n LINE` before piping the stream into the report. Exclude later tasks.
 For a stopped run, report the partial cost through the cutoff instead.
 `ended_at_completed_turn` flags the final event type. It cannot prove delivery.
@@ -94,14 +112,18 @@ that opened the PR. Confirm the result against GitHub. Inspect compound commands
 and retries for duplicate opens. If creation is ambiguous, do not report a split.
 Set `LAST_LINE` to the verified cutoff above. Ruby checks the completion type,
 exit code and counters. It does not interpret shell text or verify the PR.
-Elapsed time starts at the first timestamped event. Later counters count toward
-handoff. Elapsed time includes approval and CI waits. Separate review sessions
+Elapsed time starts at the first timestamped event. The split measures
+notifications received by command completion. Later updates count toward
+handoff even if the model issued the opening command earlier. Do not infer
+the cost of an individual response from this split. Elapsed time includes approval and CI waits. Separate review sessions
 and setup attempts need their own accounting. Keep the original budget cap.
 When no new usage follows the open, `after_open` is null. Keep the known
 through-open cost. Both projections use flat standard API rates with and
 without cache discounts. Aggregate counters cannot establish per-response
 long-context surcharges. Never use these projections for budget enforcement
 or as subscription charges.
+
+## Avoid repeating completed work
 
 Choose disclosure once before drafting. Keep the prepared fields for retries
 on the same head. If a publication response is lost, read the live PR before
