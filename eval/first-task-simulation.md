@@ -76,7 +76,11 @@ pass does not substitute for participant feedback or authorize a release.
 [seed]: https://github.com/shaka-eval-repos/shaka-first-task-1131-20261110-r2/tree/0eebcc10cc0d05ae33e0d1a95bc6a052cea4f5fd
 [guide]: https://shaka.shakacode.com/docs/getting-started
 
-## Measure the handoff
+## Optional handoff measurement for Codex app-server runs
+
+Skip this section for a manual chat. Use it only if your existing
+controller already receives usage events and you want to compare costs.
+The release rehearsal does not require a controller or a cost report.
 
 Use one fresh delivery session for a single model. Keep setup and reviewer
 sessions separate. In the Codex app-server controller, observe only the delivery
