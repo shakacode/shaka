@@ -1,0 +1,130 @@
+# frozen_string_literal: true
+
+require_relative 'compact_reports'
+require_relative 'description_state'
+require_relative 'merge_description_gate'
+require_relative 'pr_record_report/not_verified'
+require_relative 'public_comments'
+
+module Shaka
+  # An index into a stable open PR, never a substitute for handoff or merge.
+  class CompactPr
+    include CompactReports
+
+    DECISIONS = %w[CHANGES_REQUESTED APPROVED].freeze
+    DESCRIPTION = /^\*\*(?:Recommendation:|No\ recommendation|Draft:|Next:|Merge\ limitations:|
+                          Checkpoint\ on\ verification:|Setup\ gaps:|Validation\ and\ review:)/x
+
+    def self.read(github, seam_required_checks: nil, expected_head: nil)
+      first = github.snapshot
+      packet = PublicComments::Reader.new(github).call(expected_head: expected_head || first['headRefOid'])
+      checks = all_checks(github)
+      pull = Status.new(github, seam_required_checks:, include_body: true).call
+      verify_read(first, pull, packet)
+      new(pull, packet).report(github.repository, github.number, checks)
+    end
+
+    def self.all_checks(github)
+      github.checks
+    rescue Error
+      nil
+    end
+
+    def self.verify_read(first, pull, packet)
+      keys = %w[state headRefOid baseRefName]
+      return if pull.values_at(*keys) == first.values_at(*keys) && pull['headRefOid'] == packet['head']
+
+      raise Error, 'PR changed during compact read. Retry.'
+    end
+
+    def initialize(pull, packet)
+      @pull = pull
+      @packet = packet
+      @head = pull.fetch('headRefOid')
+    end
+
+    def report(repo, number, checks)
+      status.merge(discussion, reports(@packet.fetch('issue_comments')),
+                   'url' => "https://github.com/#{repo}/pull/#{number}",
+                   'fullDiscussion' => "shaka comments #{repo} #{number} --head #{@head}",
+                   'description' => description(repo), 'checks' => check_list(checks),
+                   'scope' => 'Published claims only. Inspect full evidence before acting. No merge authority.')
+    end
+
+    private
+
+    def status
+      @pull.slice('headRefOid', 'baseRefName', 'state', 'isDraft', 'isInMergeQueue', 'mergeStateStatus',
+                  'reviewDecision', 'requiredChecksSource', 'requiredChecksUnavailable')
+           .merge('requiredChecks' => check_list(@pull['requiredChecks']))
+    end
+
+    def description(repo)
+      return { 'status' => 'withheld' } unless same_repository?(repo)
+
+      body = @pull['body'].to_s
+      warning = MergeDescriptionGate.warning_blocker(body)
+      shape = warning == MergeDescriptionGate::WARNING_MALFORMED ? :malformed : DescriptionState.read(body)
+      facts = { 'status' => shape, 'mergeWarning' => !warning.nil?,
+                'decisionsListed' => MergeDescriptionGate.open_decisions?(body) }
+      return facts unless shape == :recognized
+
+      region = DescriptionState.visible_region(body.gsub("\r\n", "\n"))
+      description_claims(without_comments(region)).merge(facts)
+    end
+
+    def description_claims(region)
+      wip = Handoff::WipNote
+      body = Publishing::OPEN_MARK + region + Publishing::CLOSE_MARK
+      gaps = verification_gaps(body)
+      body = '' unless region.scan(wip::NOTE).one?
+      head = wip.head(wip.revision(body))[LocalReviewEvidence::SHA]
+      { 'wipHead' => head, 'wipMatchesHead' => head && head == @head,
+        'wipNextAction' => excerpt(wip.value(body, 'next_action')), 'notVerified' => gaps,
+        'unboundExcerpts' => sample(region.lines.grep(DESCRIPTION)) { |line| excerpt(line) } }
+    end
+
+    def same_repository?(repo)
+      %w[headRepository baseRepository].all? do |key|
+        @pull[key].is_a?(Hash) && repo.casecmp?(@pull[key]['nameWithOwner'].to_s)
+      end
+    end
+
+    def verification_gaps(body)
+      claims = PrRecordReport::NotVerified.read(body)
+      return if claims['status'] == 'UNKNOWN'
+
+      sample(Array(claims['not_verified']).reject(&:empty?)) { |text| excerpt(text) }
+    end
+
+    def threads
+      threads = @packet.fetch('review_threads').reject { |row| row['is_resolved'] }
+      comments = @packet.fetch('inline_comments').group_by { |row| row['thread_id'] }
+      admitted, others = threads.partition { |row| comments.key?(row['thread_id']) }
+      sample(admitted + others) { |row| thread(row, comments[row['thread_id']]) }
+    end
+
+    def discussion
+      decisions, rest = reviews.partition { |row| DECISIONS.include?(row['state']) }
+      excluded = @packet.fetch('excluded_interactions')
+      withheld = sample(excluded) { |row| row.slice('kind', 'url', 'thread_id', 'trust', 'verification_unavailable') }
+      { 'unresolvedThreads' => threads, 'reviews' => sample(decisions + rest) { |row| review(row) },
+        'withheld' => withheld.merge('unverified' => excluded.count { it['verification_unavailable'] }) }
+    end
+
+    def thread(row, comments)
+      first = comments&.first.to_h
+      row.merge(first.slice('url', 'author', 'path', 'line', 'commit_id'),
+                'admitted' => Array(comments).size, 'firstAdmitted' => excerpt(first['body']))
+    end
+
+    def reviews
+      @packet.fetch('review_summaries').reject { it['state'] == 'PENDING' }
+             .sort_by { |row| [row['created_at'].to_s, row['id']] }.reverse
+    end
+
+    def review(row)
+      row.slice('url', 'author', 'state', 'commit_id', 'created_at').merge('excerpt' => excerpt(row['body']))
+    end
+  end
+end

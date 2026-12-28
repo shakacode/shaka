@@ -5,7 +5,9 @@ require_relative '../lib/shaka/ruby_requirement'
 require 'json'
 require_relative '../lib/shaka/call_log'
 
-Shaka::CallLog.start(ARGV.dup)
+# Both startup hooks can write local files before option parsing.
+compact_read = ARGV.include?('pr') && ARGV.any? { |arg| arg.length >= 6 && '--compact'.start_with?(arg.downcase) }
+Shaka::CallLog.start(ARGV.dup) unless compact_read
 
 require_relative '../lib/shaka/configuration/git_memo'
 
@@ -13,7 +15,7 @@ Shaka::Configuration::GitMemo.enable
 
 require_relative '../lib/shaka/startup_notice'
 
-Shaka::StartupNotice.call(ARGV)
+Shaka::StartupNotice.call(ARGV) unless compact_read
 
 require_relative '../lib/shaka/subcommands'
 
@@ -535,6 +537,7 @@ parser = OptionParser.new do |flags|
   trust_flags(flags, options)
   opening_flags(flags, options)
   flags.on('--qa-required', 'For handoff: confirm QA is recorded for this task') { options[:qa_required] = true }
+  flags.on('--compact', 'For pr: summarize open PR evidence and link full reports') { options[:compact] = true }
   flags.on('--issue', 'Read issue comments instead of PR comments') { options[:issue_only] = true }
   flags.on('--merged', 'Read comments on a merged PR') { options[:merged] = true }
   flags.on('--state STATE', Shaka::Attention::STATES, "PR attention: #{Shaka::Attention::STATES.join(', ')}") do |value|
@@ -550,6 +553,7 @@ begin
     parser.banner = usage_banner
     raise OptionParser::InvalidArgument, parser.to_s
   end
+  raise OptionParser::InvalidArgument, '--compact is only for pr' if options[:compact] && command != 'pr'
   raise OptionParser::InvalidArgument, '--issue is only for comments' if options[:issue_only] && command != 'comments'
   raise OptionParser::InvalidArgument, '--merged is only for comments' if options[:merged] && command != 'comments'
 
@@ -654,7 +658,13 @@ begin
   task_labels = -> { required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:) }
 
   result = case command
-           when 'pr' then Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
+           when 'pr'
+             if options[:compact]
+               require_relative '../lib/shaka/compact_pr'
+               Shaka::CompactPr.read(github, seam_required_checks:, expected_head: options[:head])
+             else
+               Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
+             end
            when 'comments'
              issue_only = options.fetch(:issue_only, false)
              raise OptionParser::InvalidArgument, '--head does not apply to issues' if issue_only && options[:head]

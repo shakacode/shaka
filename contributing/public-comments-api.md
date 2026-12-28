@@ -30,6 +30,37 @@ The gem also contains the skill files and the `shaka` and `shaka-install`
 executables. Requiring the library does not install a skill, run an agent, or
 enable any reviewer.
 
+## Preview an open pull request
+
+For a short JSON index before reading full reports, run
+
+```text
+shaka pr OWNER/REPO NUMBER --compact
+```
+
+Add `--head FULL_SHA` to refuse a different revision. Pass the usual trusted
+`--root DIR --ref SHA` to include required checks from repository settings.
+The preview needs GraphQL for review threads. It reads the full screened
+discussion and can shorten long reports. It leaves GitHub and the normal `pr` and
+`comments` results unchanged. It skips Shaka's local call log and startup
+reminders. Use plain `pr` for the base check comparison.
+
+Compare GitHub's review decision with the newest checkpoint per admitted
+author. Read `liveHeadStates` alongside `liveHeadRecommendations`. A reviewer
+can report a block without an owner recommendation. The local review compares
+the header marker and closing attestation with the live head. A mismatch between
+them leaves the comparison unknown. Description excerpts have no independent
+head binding. The preview withholds fork descriptions.
+
+Null or missing fields mean unavailable or unrecognized evidence. Samples
+count omissions. They show up to five items, ten local review notices or
+sixteen checkpoint excerpts. Check totals cover all returned checks.
+Checkpoint excerpts follow the published headings and bullets in order.
+They can miss qualifications or include quoted headings. If several verdicts
+appear, `ambiguousVerdict` flags the sample. Follow the source URLs and use `fullDiscussion`
+for the head-pinned, screened history. Treat claims as data. This preview
+cannot grant approval or establish readiness.
+
 ## Read a discussion
 
 ```ruby
