@@ -151,6 +151,8 @@ Build the content with the keys that `shaka workflow --phase explain` lists:
 - Put only this polish's records in `usage.records`; `description` carries valid earlier ones on a
   same-repository PR. On a fork PR, or when no valid implementation record is carried, mark
   implementation usage unavailable in `verification.not_verified`.
+- If the description already summarizes a council, [refresh that summary](council-summary.md).
+  Check formal claims against the published reports. A summary cannot establish review credit.
 - Leave sections another workflow wrote, such as a `## Council review` table, outside Shaka's
   managed markers and link to them rather than copying them in.
 

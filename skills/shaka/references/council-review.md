@@ -27,6 +27,12 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
 
 ## Review a head
 
+For every formal round, record the attempted commit, failed or missing providers
+and any unpublished reports in the task record. [Summarize the council](council-summary.md)
+on the PR at its live head, even after switching reviewers or if publication
+refuses a report. Give unpublished reports no review credit. If the PR isn't open
+or a stop prevents writing, carry the disclosure to the next permitted description update.
+
 Before each council, check the user's and provider limits, which no command enforces here; a failed
 delegate counts as a review start. When the whole council does not fit, start no delegate and tell
 the user. Otherwise [decide whether to continue](local-review.md#decide-whether-to-continue).
@@ -98,12 +104,7 @@ comment as [publishing](local-review.md#publish-content) describes. On the same 
 because `review collapse` refuses it, and say on the PR which comment is current.
 
 When no delegate returns a valid report, stop the review and tell the user.
-[Report the failed round](council-summary.md) on the PR now or when it opens,
-even after switching reviewers. Name the attempted commit and missing providers.
-Keep the PR's live head for publication. Give the failed round no review credit.
 Offer the configured reviewers only if this task has recorded no council report.
-
-After publishing valid reports, [summarize the council](council-summary.md) as Shaka's formal review.
 
 ## Report usage
 
