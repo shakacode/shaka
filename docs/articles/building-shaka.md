@@ -34,7 +34,7 @@ I could keep adding reminders to the prompt. Or I could have Ruby compare the co
 
 That’s how we ended up with 62,030 lines of Ruby in the skill and 114,446 lines of Ruby tests in the repo at 1.0. The agent calls an internal command-line tool to do the bookkeeping. You give it one instruction, like `/shaka Fix search when the query contains an apostrophe`. In Codex, use `$shaka`.
 
-The chart runs five days past the December 21 release, through December 26.
+The chart runs five days past the December 21 release, to the [December 26 snapshot](https://github.com/shakacode/shaka/tree/e96722d1).
 
 ![Ruby code and tests from September 14 to December 26. Five days after release, the skill contained 63,490 Ruby lines and the tests contained 118,511.](../img/launch-growth.png)
 
@@ -44,7 +44,7 @@ We used Shaka to build Shaka. That left us with something I hadn’t had with ou
 
 In our [first four weeks of review](review-process-study.md), Claude and Codex reported 102 defects between them. They agreed on 22. I wanted to know if that small overlap would hold up once we had shipped 1.0.
 
-We went back through the local reviews on Shaka PRs opened from September 19 through the morning of December 28 UTC. This time we required evidence that both tools ran on the commit where the finding was last recorded.
+We went back through the local reviews on Shaka PRs opened from September 19 through the morning of December 28 UTC. This time we required a review table listing both tools on the commit where the finding was last recorded.
 
 ![Claude alone was credited on 308 defect reports, both on 312 and Codex alone on 1,301.](../img/launch-review.png)
 

@@ -10,35 +10,7 @@ We found structured usage on 959 PRs. Those records give us an estimated **48.07
 
 ![Five largest model rows by tracked tokens. Opus 5.5 accounts for 27.54 billion, followed by GPT 6.1 Sol at 7.43 billion.](../img/launch-models.png)
 
-[Download the per-model counts and estimates](https://github.com/shakacode/shaka/blob/main/docs/articles/shaka-models.csv). We normalized model names and grouped Gemini effort levels. Hosted and provider-only entries lack specific model names. A dash means we have no dollar figure. Zero token fields can include missing counters. The table rounds independently.
-
-| Reported label | Million tokens | Known API equivalent |
-| --- | ---: | ---: |
-| `claude-opus-5-5` | 27536.193 | $9959.69 |
-| `gpt-6.1-sol` | 7427.198 | $1650.23 |
-| `gpt-6.2-sol` | 6183.635 | $1327.99 |
-| `gemini-4-neon` | 2988.748 | $830.06 |
-| `gpt-6.3-astra` | 899.910 | $348.71 |
-| `claude-opus-5-6` | 657.444 | $262.78 |
-| `claude-fable-5-2` | 640.226 | $868.49 |
-| `gpt-6-astra` | 528.224 | $748.51 |
-| `claude-sonnet-5-5` | 275.645 | $251.98 |
-| `claude-haiku-5-5` | 185.590 | $15.32 |
-| `anthropic` | 176.549 | $153.46 |
-| `gpt-6-sol` | 104.695 | $27.16 |
-| `gpt-6.2-astra` | 93.227 | $50.15 |
-| `claude-fable-5-1` | 88.755 | $651.92 |
-| `grok-4.7-high` | 84.708 | $94.79 |
-| `gpt-5.6-sol` | 67.906 | $32.20 |
-| `grok-4.7` | 45.501 | $53.31 |
-| `claude-opus-5-5-high` | 29.403 | — |
-| `grok-4.7-medium` | 27.007 | $31.63 |
-| `UNKNOWN` | 16.142 | — |
-| `claude-sonnet-5` | 7.260 | $18.68 |
-| `gemini-4-hydrogen-tiered` | 2.489 | — |
-| `deepseek/deepseek-v4.1-flash` | 0.783 | $0.38 |
-| `Hosted` | 0.000 | $2.38 |
-| `grok-4.7-high-fast` | 0.000 | — |
+[Download the per-model counts and estimates](https://github.com/shakacode/shaka/blob/main/docs/articles/shaka-models.csv). We grouped Gemini effort levels and normalized model names. Empty dollar fields mean the price was unavailable. Some hosts omitted token counts. The totals and individual counters round independently.
 
 ## How we counted
 
@@ -57,7 +29,7 @@ Among 938 PRs allocated a positive estimate, the median was $10.56 and the 90th 
 
 ## Why we left v0 out
 
-An earlier draft added 31.6 billion tokens from local Codex logs for our earlier projects. Forked sessions can carry the same history. Matching cumulative and per-event counters flagged about 6.6 billion potential repeats. Requiring identical timestamps as well flagged about 234 million. Neither test establishes which calls were unique. We withdrew the combined estimate and the corresponding dollar figure.
+Our earlier Codex sessions sometimes included history copied from a parent session. We couldn’t reliably tell which calls were unique across forks, so we left the earlier projects out of both totals.
 
 ## How we counted reviewer overlap
 
@@ -72,6 +44,8 @@ We used the local review comments’ finding details and execution tables. Of 1,
 | Full window | 308 | 312 | 1,301 | 1,921 |
 
 The [original study](review-process-study.md) reported 102 in the first window. Our fresh export and paired-commit rule give 103. We can’t attribute the one-report difference to a specific edit. We used the refreshed method for both rows.
+
+One comment on [PR #1694](https://github.com/shakacode/shaka/pull/1694) labels reports supplied by the host. Shaka didn’t launch those reviewers and couldn’t confirm their identities. Excluding comments with that label leaves 309 shared credits in 1,913 reports on 417 PRs, still about one in six.
 
 A credit can carry over from a previous round. Matching titles can merge different problems or split one problem across several titles. This measures overlap in recorded credit, without independently confirming defects or controlling for model versions, prompts or reviewer settings.
 
