@@ -2,7 +2,6 @@
 
 require 'json'
 require_relative 'product_install'
-require_relative 'install_scenarios'
 require_relative 'product_tests'
 require_relative 'session'
 
@@ -11,7 +10,6 @@ require_relative 'session'
 # `evidence_run` and `review_run` scope PATH further to avoid Ruby 3.4.6's Windows crash.
 class WindowsProduct < WindowsSession
   include WindowsProductInstall
-  include WindowsInstallScenarios
   include WindowsProductTests
 
   EVIDENCE_RUN = %w[evidence run --repository shakacode/shaka --command test].freeze
@@ -23,6 +21,17 @@ class WindowsProduct < WindowsSession
   def call
     record('evidence run starts a repository command') { evidence_run }
     record('review run reads the change and looks for the reviewer') { review_run }
+    self
+  end
+
+  # Expand before dispatch so each installer gets its own process and grouped diagnostics.
+  def self.sections(requested)
+    requested.flat_map { |section| section == 'installs' ? INSTALL_SECTIONS.keys : section }
+  end
+
+  def run_install(section)
+    name = INSTALL_SECTIONS.fetch(section)
+    record(name) { install { |home, branch| send(section, home, branch) } }
     self
   end
 

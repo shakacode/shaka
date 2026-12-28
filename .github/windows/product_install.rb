@@ -2,15 +2,32 @@
 
 require 'json'
 require 'open3'
+require 'securerandom'
 require 'tmpdir'
 require_relative '../../skills/shaka/lib/shaka/install/version'
 
 # The Windows install scenarios: each installs this checkout's head into a fresh home whose own Git
 # settings convert line endings, and requires the stored bytes and the saved identity of that exact revision.
 module WindowsProductInstall
+  INSTALL_SECTIONS = { 'install_and_verify' => 'bin/install installs and verifies the helper',
+                       'documented_install' => 'documented Windows install of a cloned checkout',
+                       'release_install' => 'bin/install pins a release from a local tag' }.freeze
   HELPER = 'skills/shaka/scripts/shaka'
 
   private
+
+  # Installs this checkout's head, not upstream main, from a local branch the installer clones.
+  # The branch name is new for each run, and only a branch this run created is deleted.
+  def install
+    head = git_output('rev-parse', 'HEAD')
+    branch = "shaka-windows-candidate-#{SecureRandom.hex(6)}"
+    git_output('branch', branch, 'HEAD')
+    created = branch
+    result = Dir.mktmpdir('shaka-windows-install') { |home| install_home(home, branch) { yield home, branch } }
+    check_install(head, *result)
+  ensure
+    delete_branch(created) if created
+  end
 
   # The home's global config asks Git to convert line endings, as a user's own setting can. Before the
   # scenario runs, Git must report reading true from that file, and a control checkout must
@@ -55,6 +72,13 @@ module WindowsProductInstall
   # The fresh home's Git settings, with none of the runner's GIT_* variables pointing elsewhere,
   # and the PATH a PowerShell user's installer gets.
   def home_environment(home) = git_environment.merge(native_path).merge('HOME' => home, 'USERPROFILE' => home)
+
+  # Cleanup reports a failed delete instead of hiding the install's own error.
+  def delete_branch(branch)
+    git_output('branch', '--delete', '--force', branch)
+  rescue RuntimeError => e
+    puts "  cleanup: #{e.message}"
+  end
 
   # The installer prints the revision it verified, abbreviated to however many digits Git chooses.
   def verified?(output, head)

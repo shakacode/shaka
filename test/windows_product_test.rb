@@ -279,46 +279,22 @@ class WindowsControlCheckoutTest < Minitest::Test
   end
 end
 
-class WindowsParallelInstallTest < Minitest::Test
-  def test_installs_overlap_and_one_failure_does_not_hide_the_others
+class WindowsInstallSectionsTest < Minitest::Test
+  def test_installers_run_as_separate_sections_alongside_other_checks
+    sections = WindowsProduct.sections(%w[product installs update-tests])
+    assert_equal %w[product install_and_verify documented_install release_install update-tests], sections
+    assert_equal sections, WindowsProduct.sections(sections)
+  end
+
+  def test_install_failure_is_reported_with_its_own_section_name
     product = WindowsProduct.new(Dir.pwd)
-    stub_scenarios(product)
-    output, = capture_io { check_overlap(product) }
-
+    product.define_singleton_method(:install) { raise 'branch creation failed' }
+    output, = capture_io { product.run_install('documented_install') }
     refute_predicate product, :ok?
-    assert_includes output, 'fixture failed'
-    assert_equal 2, output.scan(/^PASS /).size
+    assert_includes output, 'FAIL documented Windows install of a cloned checkout: RuntimeError: branch creation failed'
   end
 
-  private
-
-  def check_overlap(product)
-    arrivals = Queue.new
-    release = Queue.new
-    block_installs(product, arrivals, release)
-    run = Thread.new { product.installs }
-    homes = Array.new(3) { arrivals.pop(timeout: 2) }
-    3.times { release << true }
-    run.value
-    assert_equal 3, homes.compact.uniq.size
-  end
-
-  def block_installs(product, arrivals, release)
-    product.define_singleton_method(:install_home) do |home, _branch, &scenario|
-      arrivals << home
-      raise 'installs did not overlap' unless release.pop(timeout: 5)
-
-      scenario.call
-    end
-  end
-
-  def stub_scenarios(product)
-    product.define_singleton_method(:git_output) { |*| 'candidate' }
-    product.define_singleton_method(:check_install) { |*| nil }
-    WindowsInstallScenarios::INSTALLS.each_value do |scenario|
-      product.define_singleton_method(scenario) do |*|
-        raise 'fixture failed' if scenario == :documented_install
-      end
-    end
+  def test_unknown_section_cannot_invoke_an_arbitrary_method
+    assert_raises(KeyError) { WindowsProduct.new(Dir.pwd).run_install('call') }
   end
 end
