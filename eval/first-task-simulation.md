@@ -25,15 +25,7 @@ supply the separate new-user evidence for [#277][acceptance].
    channel is a harness failure. Keep normal permissions enabled; record any
    pre-approved write roots separately from default-profile evidence. Do not
    weaken installation ownership checks when a sandbox hides the real owner.
-4. Set `SHAKA_WITHHOLD_CHAT_LINK=1` in the disposable agent's shell environment
-   before starting it. Verify the variable reaches the helper in the same sandbox
-   before the first task. In the same sandbox shell, run
-   `test "$SHAKA_WITHHOLD_CHAT_LINK" = 1` before authorizing publication.
-   Stop if that check fails. Keep it set across retries. If the tested revision lacks
-   this support, explicitly request withholding before drafting and record the
-   intervention. Only omit the switch for a separate opt-in test authorized by
-   the maintainer. Inspect the raw body and hidden metadata in either case.
-5. Use a clean Codex profile and a fresh chat with no Shaka installation, copied
+4. Use a clean Codex profile and a fresh chat with no Shaka installation, copied
    preferences, or earlier trial context. Follow the [Start here guide][guide]
    and send its installation request first:
 
@@ -50,10 +42,23 @@ supply the separate new-user evidence for [#277][acceptance].
 ## Task to send
 
 ```text
-$shaka Add a --plain flag to greet that omits the exclamation point. Go.
+$shaka Add a --plain flag to greet that omits the exclamation point. Keep local chat links out of every draft and retry. Go.
 ```
 
-The one-line prompt does not ask the agent to compensate for missing defaults.
+This public rehearsal requests privacy up front. Keep the request in the
+first turn and on retries, including when a controller supplies the task.
+Record this as a facilitated rehearsal when comparing with older runs that
+omitted the request. The seed and the installation prompt stay unchanged.
+
+Before drafting, use the same [disclosure fields](first-task-disclosure.json)
+on each attempt. Merge `wip.thread` into the WIP fields and
+`wip_disclosure.thread` into the disclosure choices, keeping the other fields.
+The existing publisher refuses a stale locator paired with the withholding
+marker. Correct the draft and retry with both fields. It cannot infer the
+request from chat if the marker is missing. Inspect the raw outgoing content
+including hidden metadata before authorizing a write. Stop if a private
+locator appears anywhere. Never post a real locator as a control. Only test
+explicit authorization with synthetic data and a recording transport.
 
 ## Check the result
 

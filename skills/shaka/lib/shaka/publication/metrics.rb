@@ -52,31 +52,7 @@ module Shaka
       return unless (spec = @content['wip'])
 
       info = { environment: @environment, disclosure: @content['wip_disclosure'], pull: @pull, host_name: @host_name }
-      spec = private_thread(spec, info) if @environment&.[]('SHAKA_WITHHOLD_CHAT_LINK') == '1'
       @wip_note ||= WipDetails.new(spec, path_redaction: @settings.path_redaction, session: info)
-    end
-
-    # Both the table and copy block must see the same choice on a retried draft.
-    def private_thread(spec, info)
-      return spec unless spec.is_a?(Hash)
-      raise Error, 'Expected a local WIP locator or UNKNOWN.' unless local_thread?(spec['thread'])
-
-      disclosure = info[:disclosure]
-      return spec unless withholdable?(disclosure)
-
-      info[:disclosure] = (disclosure || {}).merge('thread' => 'withheld')
-      spec.merge('thread' => 'UNKNOWN')
-    end
-
-    def withholdable?(disclosure)
-      disclosure.nil? || (disclosure.is_a?(Hash) && disclosure.fetch('thread', 'withheld') == 'withheld')
-    end
-
-    def local_thread?(value)
-      return false unless value.is_a?(String) && !value.match?(/[\r\n]/)
-
-      text = value.strip
-      text == 'UNKNOWN' || WipDetails.local_link?(text)
     end
 
     def provenance_spec

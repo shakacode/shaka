@@ -60,10 +60,11 @@ module Shaka
     def chat_link
       detail
       value = @spec['thread'].strip
-      value if self.class.local_link?(value)
-    end
+      return value if value.match?(CLAUDE_LINK)
 
-    def self.local_link?(value) = value.match?(CLAUDE_LINK) || value[CODEX_LINK, :id]&.match?(CodexWake::THREAD)
+      id = value[CODEX_LINK, :id]
+      value if id&.match?(CodexWake::THREAD)
+    end
 
     # The published chat name for the copy block, or nil when UNKNOWN, contains an HTML comment, or cannot sit
     # in a safe code fence. Antigravity's FTS5 search rejects standalone punctuation tokens such as `·`, so

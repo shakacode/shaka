@@ -132,8 +132,7 @@ consult a runner's or a reviewer's environment. Other WIP fields retain their ex
 checks; a successful handoff does not establish compliance with every instruction in
 this guide.
 
-Treat `SHAKA_WITHHOLD_CHAT_LINK=1` as a user request to withhold the thread.
-Pass `wip_disclosure` only for fields the user wants kept off the PR. It is an
+Pass `wip_disclosure` only for a field the user asked to keep off the PR. It is an
 object whose keys are `alias`, `host`, `tag`, and `thread`, and each value is
 `withheld`. Omit it otherwise. A machine-name alias is withheld even without that
 object, because publication would put the machine's own name in the PR.
@@ -163,10 +162,7 @@ that another checkout has no unpushed work. An interrupted note may be stale;
 its publication time does not prove subsequent activity. Keep private operational
 details, tracker links, prompts, credentials, and customer information out of it.
 
-**Session locators:** When withholding, use `thread: UNKNOWN` and `wip_disclosure.thread: withheld` from the first
-draft through retries. Check prose separately. Ruby only changes the WIP field
-and its copy block. Otherwise follow
-the host rules below. Publish a local locator as a raw URL without Markdown.
+**Session locators:** publish a raw URL, without Markdown or code formatting.
 `codex://threads/<thread-id>` identifies a local Codex chat. It is not a copy of
 the conversation, and it opens only in the owner's own app. A share or export link
 publishes conversation content. Do not create one to fill Chat link. If the host
