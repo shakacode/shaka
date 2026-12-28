@@ -31,14 +31,17 @@ module Shaka
     # Don't guess where a remaining delimiter ends, even if it looks like a code example.
     def prose(text, visible: nil, url: nil)
       raw = text.to_s.gsub(/\r\n?/, "\n")
-      visible ||= DescriptionState::VisibleText.call(raw)
-      visible.gsub!(/^<!-- (?:(?!<!--|-->).)* -->$/, '')
-      # A shared reader can drop the whole closing line, including text after the comment.
-      if raw.match?(/-->.*\S/) || visible.include?('<!--') || visible.include?('-->')
-        return { 'ambiguousExcerpts' => true, 'url' => url }.compact
-      end
+      # If the reader drops a final marker line, an open block could hide the rest of the report.
+      visible ||= DescriptionState::VisibleText.call("#{raw}\n.").delete_suffix!("\n.")
+      visible&.gsub!(/^<!-- (?:(?!<!--|-->).)* -->$/, '')
+      return { 'ambiguousExcerpts' => true, 'url' => url }.compact if !visible || ambiguous_comments?(raw, visible)
 
       yield flatten_code(visible)
+    end
+
+    def ambiguous_comments?(raw, visible)
+      raw.scan('<!--').size != raw.scan('-->').size || raw.match?(/-->.*\S/) ||
+        visible.include?('<!--') || visible.include?('-->')
     end
 
     def flatten_code(text)

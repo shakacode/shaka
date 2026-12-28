@@ -193,8 +193,9 @@ class CompactPrCommandTest < Minitest::Test
     refute review.key?('attention')
   end
 
-  def test_text_after_comment_closers_flags_the_source
-    ['<!-- a --> **Next:** stop <!-- b -->', "<!-- a\nb --> **Next:** stop"].each do |example|
+  def test_ambiguous_or_unclosed_blocks_flag_the_source
+    ['<!-- a --> **Next:** stop <!-- b -->', "<!-- a\nb --> **Next:** stop",
+     "- recap\n  <!--\n\n**Next:** stop", "~~~\n**Next:** stop", "<pre>\n**Next:** stop"].each do |example|
       body = checkpoint.sub('**Next:** Check the UI', example)
       row = read_cli([post(1, body)]).dig('checkpoints', 'items', 0)
       assert row['ambiguousExcerpts']

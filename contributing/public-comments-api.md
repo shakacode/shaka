@@ -58,10 +58,11 @@ sixteen checkpoint excerpts. Check totals cover all returned checks.
 Checkpoint excerpts follow the published headings and bullets in order.
 They can miss qualifications or include quoted headings. Repeated verdicts
 or concern headings set `ambiguousVerdict` or `ambiguousConcerns` on the sample.
-The reader sets `ambiguousExcerpts` and omits prose when comment delimiters
-remain after filtering or text follows `-->` on a line, even in a fenced
-diagram. The revision comparison still describes the single complete WIP
-table the reader found. A local review’s `pending` count can include a disputed
+The reader sets `ambiguousExcerpts` and omits prose when an open block hides
+the end of a report, comment delimiters are unbalanced or remain after
+filtering, or text follows `-->` on a line, even in a fenced diagram.
+The revision comparison still describes the single complete WIP table
+the reader found. A local review’s `pending` count can include a disputed
 fix. Only an explicit clean outcome reports zero.
 
 Follow the source’s `url` and use `fullDiscussion`
