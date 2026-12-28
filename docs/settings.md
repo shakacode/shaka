@@ -1038,8 +1038,9 @@ review:
 
 When Claude writes the change, Codex and Gemini review it. If Gemini is unavailable,
 Codex and a fresh Claude session review it. [Machine fallbacks](#choose-reviewers-for-your-machine)
-only fill vacancies. For multiple reviews by count, Shaka skips incompatible launch settings and
-reviewers that cannot honor excluded paths. Among eligible candidates, Shaka picks one reviewer
+only fill vacancies. For multiple reviews by count, Shaka skips incompatible models and reviewers
+that cannot honor excluded paths. When startup checks are enabled, it also checks the configured
+effort. Otherwise a task can supply the effort at launch. Among eligible candidates, Shaka picks one reviewer
 per provider before repeating a provider. In each group it prefers providers that did
 not write the change, then matching [hints](#reviewlocal_review_agents), then list order.
 

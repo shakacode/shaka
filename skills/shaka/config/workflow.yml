@@ -256,11 +256,11 @@ phases:
       - When the user's own prompt asks for `with council` in T3 Code, follow
         [council review](<{{package_root}}/skills/shaka/references/council-review.md>). It replaces the
         next step here, and reviewer selection and `review run` in Verify.
-      - Before implementation with planned local review, select the reviewers with
+      - Before implementation with planned local review, check [task models and hints](<{{package_root}}/skills/shaka/references/review.md#choose-a-local-reviewer>)
+        when the user names a review model or candidates have hints. Select with
         `reviewer --root DIR --ref TRUSTED_SHA --implementer CLI[/MODEL]`, adding `--count N`
         when this task asked for a different number of reviewers.
-        If candidates have hints, [match them to the planned change](<{{package_root}}/skills/shaka/references/review.md#choose-a-local-reviewer>)
-        before consent and startup checks.
+        Match hints to the planned change before consent and startup checks.
         Resolve [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>)
         for those providers now, reusing covering standing consent without another question.
         For selected CLI reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
@@ -423,7 +423,7 @@ phases:
         Do not push unresolved defects at a limit unless the user chooses to.
         Push permission leaves review and merge requirements intact.
       - Choose the reviewer with the saved helper's `reviewer --root DIR --ref REF --implementer
-        CLI[/MODEL]`, passing the trusted commit used for `seam check`. Pass `--implementer` once per CLI and model that
+        CLI[/MODEL]`, repeating task model choices from planning and passing the trusted commit used for `seam check`. Pass `--implementer` once per CLI and model that
         produced part of the change, counting a delegated worker, and `--unavailable
         CLI[/MODEL]` only with `shaka review run` evidence that the documented CLI is missing
         from `PATH` (`executable_missing`), or a `cli_failure` whose local diagnostic establishes

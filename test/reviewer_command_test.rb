@@ -9,34 +9,6 @@ require_relative 'reviewer_command_fixture'
 class ReviewerCommandTest < Minitest::Test
   include ReviewerCommandFixture
 
-  def test_an_installed_grok_without_a_model_cannot_displace_a_runnable_reviewer
-    with_repository do |root|
-      result = reviewer(root, '--implementer', 'claude', '--count', '2')
-
-      assert_equal %w[codex claude], result.fetch('reviewers')
-      assert_includes result.fetch('considered').last.fetch('reason'), '--model is required'
-    end
-  end
-
-  def test_task_model_keeps_the_bare_reviewer_identity_and_eligible_slot
-    with_repository do |root|
-      rewrite_reviewers(root, config['review']['local_review_agents'].reverse)
-      args = ['--implementer', 'codex', '--count', '2']
-
-      assert_equal %w[claude codex], reviewer(root, *args)['reviewers']
-      result = reviewer(root, *args, '--task-model', 'grok/grok-4.7')
-      assert_equal %w[grok claude], result['reviewers']
-    end
-  end
-
-  def test_task_model_cannot_override_a_pinned_entry
-    with_repository do |root|
-      rewrite_reviewers(root, [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
-      error = assert_raises(RuntimeError) { reviewer(root, '--implementer', 'codex', '--task-model', 'grok/grok-4') }
-      assert_includes error.message, 'without a model'
-    end
-  end
-
   def test_selects_a_reviewer_from_the_seam
     with_repository do |root|
       result = reviewer(root, '--implementer', 'claude')
@@ -125,5 +97,49 @@ class ReviewerCommandTest < Minitest::Test
   def git!(root, *)
     output, status = Open3.capture2e('git', '-C', root, *)
     raise output unless status.success?
+  end
+end
+
+class ReviewerLaunchSettingsTest < Minitest::Test
+  include ReviewerCommandFixture
+
+  def test_an_installed_grok_without_a_model_cannot_displace_a_runnable_reviewer
+    with_repository do |root|
+      result = reviewer(root, '--implementer', 'claude', '--count', '2')
+
+      assert_equal %w[codex claude], result.fetch('reviewers')
+      assert_includes result.fetch('considered').last.fetch('reason'), '--model is required'
+    end
+  end
+
+  def test_task_model_keeps_the_bare_reviewer_identity_and_eligible_slot
+    with_repository do |root|
+      rewrite_reviewers(root, config['review']['local_review_agents'].reverse)
+      args = ['--implementer', 'codex', '--count', '2']
+
+      assert_equal %w[claude codex], reviewer(root, *args)['reviewers']
+      result = reviewer(root, *args, '--task-model', 'grok/grok-4.7')
+      assert_equal %w[grok claude], result['reviewers']
+    end
+  end
+
+  def test_task_model_cannot_override_a_pinned_entry
+    with_repository do |root|
+      rewrite_reviewers(root, [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
+      error = assert_raises(RuntimeError) { reviewer(root, '--implementer', 'codex', '--task-model', 'grok/grok-4') }
+      assert_includes error.message, 'without a model'
+    end
+  end
+
+  def test_effort_can_still_be_chosen_at_launch_when_startup_is_disabled
+    with_repository do |root|
+      path = File.join(root, '.agents/shaka/config.yml')
+      settings = config
+      settings['review']['local_review_agents'].first['effort'] = 'maximum'
+      settings['review']['startup_check'] = false
+      File.write(path, YAML.dump(settings))
+
+      assert_equal %w[claude codex], reviewer(root, '--implementer', 'codex', '--count', '2')['reviewers']
+    end
   end
 end

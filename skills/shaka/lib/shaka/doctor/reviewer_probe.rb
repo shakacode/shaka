@@ -63,7 +63,7 @@ module Shaka
       private
 
       def startup_disabled?(review)
-        @startup && !review.fetch('startup_check') { Defaults.fetch('review', 'startup_check') }
+        @startup && !ReviewerLaunchSettings.startup_check?(review)
       end
 
       # Probe the settings a review would use, by the rule the run applies: a repository entry with

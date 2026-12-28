@@ -41,13 +41,18 @@ module Shaka
       entry.merge(machine&.fill(entry) || {})
     end
 
+    def startup_check?(review) = review.fetch('startup_check') { Defaults.fetch('review', 'startup_check') }
+
     # Use the startup probe's effective settings, retaining the original identity for selection.
     def refusals(entries, machine, root:, source:, models:)
       validate_models!(source.first.review['local_review_agents'], models)
       confined = exclusions?(root, source)
+      probe = startup_check?(source.first.review)
       entries.to_h do |entry|
         id = ReviewAttestation.reviewer(entry)
         settings = effective(entry, machine, models)
+        # Without a probe the task can still supply --effort at launch.
+        settings.delete('effort') unless probe
         [id, selection_refusal(ReviewAttestation.family(id), settings, confined)]
       end.compact
     end
