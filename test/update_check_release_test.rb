@@ -27,7 +27,7 @@ class UpdateCheckReleaseTest < Minitest::Test
      { tag_name: nil }].each do |fields|
       assert_equal 'unknown', release('1.0.0', 'v2.0.0', fields)['status'], fields.inspect
     end
-    result = check(nil, branch: 'refs/tags/v1.0.0', github: ['', 'offline', false])
+    result = check(nil, source: SOURCE.merge('release' => '1.0.0'), github: ['', 'offline', false])
     assert_equal %w[unknown request_failed], result.values_at('status', 'reason')
   end
 
@@ -35,14 +35,26 @@ class UpdateCheckReleaseTest < Minitest::Test
     assert_equal 'drift', release('1.0.0', 'v1.1.0', head: PULLED)['status']
     assert_equal(['git'], @calls.map { |argv, _| argv.first })
     result = release('1.0.0', 'v1.1.0', source: SOURCE.merge('repository' => 'https://github.com/owner/..'))
-    assert_equal 'unsupported_source', result['reason']
-    assert_empty @calls
+    assert_equal 'pinned_release', result['reason']
+    refute(@calls.any? { |argv, _| argv.first == 'gh' })
+  end
+
+  def test_local_pin_still_reports_drift_without_github
+    source = SOURCE.merge('repository' => '/local/source.git')
+    assert_equal 'drift', release('1.0.0', 'v1.1.0', source:, head: PULLED)['status']
+    assert_equal(['git'], @calls.map { |argv, _| argv.first })
+  end
+
+  def test_tag_like_branch_uses_the_branch_comparison
+    branch = 'refs/tags/v1.0.0'
+    assert_equal 'current', check('identical', branch:)['status']
+    assert_includes @calls.fetch(1).first, "repos/shakacode/shaka/compare/#{SHA}...#{branch}"
   end
 
   private
 
-  def release(pin, tag, fields = {}, **)
+  def release(pin, tag, fields = {}, source: SOURCE, **)
     response = { tag_name: tag, prerelease: false, draft: false }.merge(fields)
-    check(nil, branch: "refs/tags/v#{pin}", github: [JSON.generate(response), '', true], **)
+    check(nil, source: source.merge('release' => pin), github: [JSON.generate(response), '', true], **)
   end
 end

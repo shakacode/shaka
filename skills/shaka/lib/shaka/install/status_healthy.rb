@@ -81,7 +81,8 @@ module Shaka
 
       def custom_source?
         record = primary.record
-        record['repository'] != Checkout::REPOSITORY || (!record['release'] && record['branch'] != 'main')
+        origin = record['repository'].to_s.downcase.delete_suffix('/').delete_suffix('.git')
+        origin != Checkout::REPOSITORY.delete_suffix('.git') || (!record['release'] && record['branch'] != 'main')
       end
 
       # The installer's current default and the location #680 moves it to both count as default.

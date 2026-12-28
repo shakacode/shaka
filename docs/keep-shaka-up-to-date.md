@@ -1,12 +1,15 @@
 # Keep Shaka up to date
 
-Shaka checks GitHub on first use in a chat and reuses the result for 23 hours.
+When you first use Shaka in a chat, your agent runs `update-check`.
+The check reuses a successful GitHub comparison for 23 hours.
 You decide when to update.
 
-For a pinned release, Shaka tells you when your repository's latest stable
-GitHub release has a higher version number. Ask your agent to
+For a pinned release, Shaka checks the release GitHub marks as latest in
+your installation’s repository. If that release is stable and has a higher
+version number, Shaka tells you. Ask your agent to
 [switch releases](manual-installation.md#keep-a-tested-release) in a new
 directory so you can keep the old one for active chats and rollback.
+If you use a fork, ask for the release from that same fork.
 `install --update` only verifies the pin.
 
 For a branch installation, you can schedule a daily `install --update`

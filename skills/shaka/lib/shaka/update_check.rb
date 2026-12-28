@@ -47,8 +47,9 @@ module Shaka
     def self.installed
       source = Doctor::InstallationIdentity.read.fetch('source')
       record = installed_record(source)
-      branch = record ? Install::ReleaseCheckout.reference(record) : 'main'
-      new(source:, branch:, helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
+      source = source.merge('release' => record&.dig('release'))
+      new(source:, branch: record ? record['branch'] : 'main',
+          helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
     end
 
     def self.installed_record(source)
@@ -69,7 +70,7 @@ module Shaka
       @helper = helper
       @checkout = checkout
       @runner = runner
-      @release = branch.delete_prefix('refs/tags/v') if branch.start_with?('refs/tags/v')
+      @release = source['release']
     end
 
     def result
@@ -88,18 +89,17 @@ module Shaka
 
     # The branch and repository name form an API path, so a `..` segment could address another endpoint.
     def supported?(repository)
-      return false if @release && !@release.match?(Install::ReleaseCheckout::VERSION)
-
       repository && !"#{repository}/#{@branch}".include?('..') && @branch.to_s.match?(BRANCH) &&
         recorded.match?(COMMIT)
     end
 
     def compare(repository)
+      return compare_release(repository) if @release
       return unsupported_source unless supported?(repository)
 
       @target = "#{repository} #{@branch}"
       head = checkout_head
-      return not_a_pull(head) unless head == recorded || (!@release && pulled?(head))
+      return not_a_pull(head) unless head == recorded || pulled?(head)
 
       saved(head) || ask(repository, head)
     end

@@ -55,6 +55,17 @@ class ReleaseInstallLifecycleTest < Minitest::Test
     assert_includes output, 'release 0.1.0.pre.1'
   end
 
+  def test_official_https_release_without_git_suffix_is_not_a_fork
+    output, status = install_release
+    assert_predicate status, :success?, output
+    assert_includes release_status.fetch('variants'), 'A5'
+    official = 'https://github.com/shakacode/shaka'
+    git('-C', @installed, 'remote', 'set-url', 'origin', official)
+    path = File.join(@installed, '.git/shaka-install.json')
+    File.write(path, JSON.generate(JSON.parse(File.read(path)).merge('repository' => official)))
+    refute_includes release_status.fetch('variants'), 'A5'
+  end
+
   private
 
   def split_install

@@ -16,10 +16,6 @@ module Shaka
 
       def self.clone_config(windows: ExecutableFile.windows?) = windows ? WINDOWS_CLONE_CONFIG : []
 
-      def self.reference(record)
-        record['release'] ? "refs/tags/v#{record['release']}" : record.fetch('branch')
-      end
-
       def release? = !@release.nil?
 
       private
