@@ -91,18 +91,31 @@ handoff or when the run stops. For handoff, reread the live head, body and
 checkpoint and confirm they agree. Mark interrupted or unverified runs
 `stopped`. Never combine threads, models or reset counters.
 
-Each row holds elapsed milliseconds, inputTokens, cachedInputTokens and
-outputTokens in that order. The counts are cumulative. For example:
+Record elapsed milliseconds, `inputTokens`, `cachedInputTokens` and
+`outputTokens` at each point. Use the first snapshot for work through PR
+opening. Subtract it from the second for the remaining work. Reject negative
+counts or deltas and cached input greater than total input in either stage.
+If usage is missing or unchanged, mark the affected usage unknown and keep
+the elapsed time. If the PR never opened, record the stopped run without
+a split. Count notifications when received, including any delayed updates.
+Time includes approval and CI waits.
 
-```sh
-echo '{"open":[274025,2156857,2078346,4788],"end":[714046,7316659,7212673,11155],"outcome":"handoff"}' |
-  eval/bin/first-task-usage gpt-6.3-astra
-```
+For each stage subtract cached input from input to get fresh tokens. Use
+the model's three OpenAI API prices from the [rate card](../skills/shaka/config/model-rates.yml)
+at the tested revision. Multiply fresh, cached and output tokens by their
+respective prices, add and divide by one million. Repeat with the fresh
+price for all input. Record both projections and the rate card revision.
+These flat rates exclude per-response surcharges. Never use them to
+enforce the budget or infer subscription charges.
 
-The tool subtracts the snapshots. It cannot verify their origin or the
-handoff. Later notifications count after opening even if the response
-began earlier. Time includes approval and CI waits. If counters do not
-advance, the report keeps elapsed time and marks later usage unknown.
-Both projections use flat API rates with and without cache discounts.
-They exclude per-response surcharges. Do not use them to enforce the
-budget or infer subscription charges.
+For example, a completed rehearsal measured these cumulative values:
+
+| Point | Elapsed ms | Input | Cached | Output |
+| --- | ---: | ---: | ---: | ---: |
+| Open | 274025 | 2156857 | 2078346 | 4788 |
+| Handoff | 714046 | 7316659 | 7212673 | 11155 |
+
+At the 1.1.0 GPT-6.3 Astra rates of $8, $0.40 and $40 per million,
+work through opening projects to $1.65 with caching and $17.45 without.
+The next 440021 ms added 25475 fresh, 5134327 cached and 6367 output
+tokens. That projects to $2.51 with caching and $41.53 without.
