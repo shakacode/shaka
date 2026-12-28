@@ -98,9 +98,10 @@ comment as [publishing](local-review.md#publish-content) describes. On the same 
 because `review collapse` refuses it, and say on the PR which comment is current.
 
 When no delegate returns a valid report, stop the review and tell the user.
-On an existing PR, [summarize the failed round](council-summary.md) with the attempted
-commit and missing providers. Give that round no review credit. Offer the configured
-reviewers only if this task has recorded no council report.
+[Report the failed round](council-summary.md) on the PR now or when it opens,
+even after switching reviewers. Name the attempted commit and missing providers.
+Keep the PR's live head for publication. Give the failed round no review credit.
+Offer the configured reviewers only if this task has recorded no council report.
 
 After publishing valid reports, [summarize the council](council-summary.md) as Shaka's formal review.
 

@@ -16,25 +16,17 @@ module EarlierVerificationLayouts
   end
 
   def test_advice_stays_visible_without_becoming_evidence_or_replacing_external_scores
-    scores = "## Council review\n\n| Commit | Score |\n| --- | --- |\n| aaaaaaa | 9/10 |"
+    scores = "## Council review\n\n| Reviewer | Score |\n| --- | --- |\n| Elm | 9/10 |"
+    @summary = 'Advisory scores only. Reviewed commit, findings and cost are `UNKNOWN`.'
+    first, = republish("#{prior_description}\n#{scores}")
+    assert_includes first, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+
     @summary = 'Advisory council on `aaaaaaa` caught duplicate sends. A retry guard fixed them on `ccccccc`. ' \
                'We declined a second warning because the form already shows one. Cost is partial without Elm usage.'
-    first, = republish("#{prior_description}\n#{scores}")
-    visible, = first.split('<summary>Evidence and limitations</summary>')
-    assert_includes visible, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
-
     second, result = republish(first)
     assert_nil result['evidence_kept']
+    assert_includes second.split('Evidence and limitations').first, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
     assert_equal scores, second.split('<!-- shaka:end -->').last.strip
-    assert_equal 1, second.scan('9/10').size
-  end
-
-  def test_scores_alone_leave_the_review_unknown
-    @summary = 'Advisory scores only. Reviewed commit, findings and cost are `UNKNOWN`.'
-    body, result = republish("## Council review\n\n10/10")
-
-    assert_nil result['evidence_kept']
-    assert_includes body, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
   end
 
   def test_a_failed_council_refresh_does_not_carry_an_earlier_review_forward

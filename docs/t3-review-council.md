@@ -20,7 +20,7 @@ you can use one in two ways:
 | **Counts toward merge** | Yes, for the reviewed commit | No |
 | **Where to find the original results** | The `# Local Adversarial Review` comment, labeled as reviews Shaka did not launch | The `## Council review` score table stays outside Shaka's part of the description |
 
-For either route, your agent summarizes the council under **Verification** when
+For either route, your agent summarizes feedback on the diff under **Verification** when
 writing the PR description. For a formal council, the review link shows which reports count toward merge.
 
 For what an agent merge checks, see [review settings](settings.md#reviewrequired). A person who
@@ -138,7 +138,7 @@ look below **Validation and review** for a summary like this one.
 
 > **Advisory council on `abc1234`.** The council caught duplicate emails.
 > A guard against double-clicks passed its test on `def5678`. The council hasn't reviewed that commit.
-> We kept one warning because the form already shows it. We still need to test retries.
+> We declined a second warning because the form already shows one. We still need to test retries.
 > Cost is partial because Claude usage is missing.
 
 Scores alone tell you neither what changed nor whether a reviewer checked the latest commit.
