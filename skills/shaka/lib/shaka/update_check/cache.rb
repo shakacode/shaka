@@ -54,14 +54,23 @@ module Shaka
         entry['result'].merge('checked_at' => entry['checked_at']) if fresh?(entry['checked_at'], now, REUSE_SECONDS)
       end
 
-      # Whether the entry describes the revision the checkout's installation record names now. Read from
-      # the record file, because the startup notice runs no command.
+      # Startup runs no commands. A release offer also depends on the origin and pin, which
+      # can change when the same commit is registered again.
       def current?(entry, checkout)
         record = JSON.parse(File.read(File.join(checkout, '.git', Install::Locations::RECORD)))
-        revision = record.dig('identity', 'source', 'revision') if record.is_a?(Hash)
-        !revision.nil? && entry['revision'] == revision
+        source = record.dig('identity', 'source') if record.is_a?(Hash)
+        return false unless source.is_a?(Hash) && source['revision'] && entry['revision'] == source['revision']
+
+        same_target?(entry['compared'], source['repository'], record['release'])
       rescue SystemCallError, JSON::ParserError, TypeError
         false
+      end
+
+      def same_target?(compared, repository, release)
+        return true unless compared
+        return !release unless compared.is_a?(Hash)
+
+        compared == { 'repository' => repository, 'release' => release }
       end
 
       # False when the time cannot be saved: a notice that cannot be limited to once a day is not shown.
