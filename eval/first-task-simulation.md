@@ -86,13 +86,14 @@ For a stopped run, report the partial cost through the cutoff instead.
 Run this outside the trial with the model used throughout the run.
 
 ```sh
-eval/bin/first-task-usage gpt-6.3-astra < events.jsonl
+head -n "$LAST_LINE" events.jsonl | eval/bin/first-task-usage gpt-6.3-astra "$OPEN_LINE"
 ```
 
-The report splits cumulative counters at completion of the successful
-`shaka pr open` command. Verify the boundary against the PR. A compound
-command can finish later than creation. If two opens report success, even on
-a retry, inspect the results manually. The report refuses to guess the boundary.
+Set `OPEN_LINE` to the one-based JSONL line of the successful command completion
+that opened the PR. Confirm the result against GitHub. Inspect compound commands
+and retries for duplicate opens. If creation is ambiguous, do not report a split.
+Set `LAST_LINE` to the verified cutoff above. Ruby checks the completion type,
+exit code and counters. It does not interpret shell text or verify the PR.
 Elapsed time starts at the first timestamped event. Later counters count toward
 handoff. Elapsed time includes approval and CI waits. Separate review sessions
 and setup attempts need their own accounting. Keep the original budget cap.

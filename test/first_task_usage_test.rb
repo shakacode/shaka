@@ -18,12 +18,12 @@ class FirstTaskUsageTest < Minitest::Test
     JSON.generate(method: 'item/completed', emittedAtMs: time, params: { item: })
   end
 
-  def report(*lines)
-    Shaka::Evaluation::FirstTaskUsage.new('gpt-6.3-astra').report(lines)
+  def report(*lines, open_line: 2)
+    Shaka::Evaluation::FirstTaskUsage.new('gpt-6.3-astra').report(lines, open_line:)
   end
 
   def test_split_at_successful_completion_without_recounting_cumulative_tokens
-    result = report(usage(10, 100, 80, 2), opened(15, code: 1), opened(20), usage(50, 150, 120, 5))
+    result = report(usage(10, 100, 80, 2), opened(15, code: 1), opened(20), usage(50, 150, 120, 5), open_line: 3)
     assert_equal 10, result[:through_open][:elapsed_ms]
     assert_equal 30, result[:after_open][:elapsed_ms]
     assert_equal [40, 10, 3], result[:after_open].values_at(:cached_input, :uncached_input, :output)
@@ -36,21 +36,20 @@ class FirstTaskUsageTest < Minitest::Test
     refute_includes JSON.generate(result), 'private'
   end
 
-  def test_refuses_ambiguous_incomplete_or_reset_sessions
+  def test_refuses_failed_missing_or_incomplete_boundaries
     first = usage(10, 100, 80, 2)
     last = usage(50, 150, 120, 5)
     assert_raises(ArgumentError) { report(first, last) }
     assert_raises(ArgumentError) { report(first, opened(20)) }
-    assert_raises(ArgumentError) { report(first, opened(20), opened(30), last) }
+    assert_raises(ArgumentError) { report(first, opened(20, code: 1), last) }
   end
 
-  def test_readback_is_not_an_open_and_eof_is_not_handoff_evidence
+  def test_selected_line_is_stable_across_readbacks_and_stopped_turns
     readback = { type: 'commandExecution', exitCode: 0, command: 'shaka pr open --help; gh pr view 1',
                  aggregatedOutput: 'https://github.com/private/name/pull/1' }
     read = JSON.generate(method: 'item/completed', emittedAtMs: 25, params: { item: readback })
-    counters = [usage(10, 100, 80, 2), read, usage(50, 150, 120, 5)]
-    assert_raises(ArgumentError) { report(*counters) }
-    counters.insert(1, opened(20))
+    counters = [usage(10, 100, 80, 2), opened(20), read, usage(50, 150, 120, 5)]
+    assert_equal 10, report(*counters)[:through_open][:elapsed_ms]
     refute report(*counters)[:ended_at_completed_turn]
     counters << JSON.generate(method: 'turn/completed', emittedAtMs: 55, params: { turn: { status: 'completed' } })
     assert report(*counters)[:ended_at_completed_turn]
@@ -72,14 +71,13 @@ class FirstTaskUsageCommandTest < Minitest::Test
       aggregatedOutput: output }
   end
 
-  def measure(extra_open: false)
+  def measure(line: 2)
     first = { inputTokens: 2_156_857, cachedInputTokens: 2_078_346, outputTokens: 4788 }
     last = { inputTokens: 7_316_659, cachedInputTokens: 7_212_673, outputTokens: 11_155 }
     item = open_item
     events = [counter(0, first), { method: 'item/completed', emittedAtMs: 274_025, params: { item: } }]
-    events << events.last if extra_open
     events << counter(714_046, last)
-    Open3.capture3(File.expand_path('../eval/bin/first-task-usage', __dir__), 'gpt-6.3-astra',
+    Open3.capture3(File.expand_path('../eval/bin/first-task-usage', __dir__), 'gpt-6.3-astra', line.to_s,
                    stdin_data: events.map(&:to_json).join("\n"))
   end
 
@@ -97,8 +95,8 @@ class FirstTaskUsageCommandTest < Minitest::Test
     assert_in_delta 2.5122108, report.dig('after_open', 'billed_dollars'), 1e-8
   end
 
-  def test_ambiguous_retry_refuses_without_echoing_the_command
-    output, error, status = measure(extra_open: true)
+  def test_wrong_line_refuses_without_echoing_the_command
+    output, error, status = measure(line: 3)
     refute_predicate status, :success?
     assert_empty output
     refute_includes error, 'fixture'

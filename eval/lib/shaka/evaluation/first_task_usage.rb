@@ -15,8 +15,8 @@ module Shaka
         @input, @read, @output = prices.map { |price| Rational(price) }
       end
 
-      def report(lines)
-        lines.each { |line| observe(JSON.parse(line)) }
+      def report(lines, open_line:)
+        lines.each_with_index { |line, index| observe(JSON.parse(line), index + 1 == open_line) }
         raise ArgumentError unless @opened && @latest && @updates > @opening_updates
 
         { ended_at_completed_turn: @ended, through_open: stage(@opened, @opening_time - @start),
@@ -25,15 +25,13 @@ module Shaka
 
       private
 
-      def observe(event)
+      def observe(event, opening)
         time = event['emittedAtMs']
         clock(time) if time
         params = event.fetch('params', {})
         @ended = event['method'] == 'turn/completed' && params.dig('turn', 'status') == 'completed'
-        case event['method']
-        when 'thread/tokenUsage/updated' then usage(params.fetch('tokenUsage').fetch('total'))
-        when 'item/completed' then completed(params.fetch('item'), time)
-        end
+        boundary(event, time) if opening
+        usage(params.fetch('tokenUsage').fetch('total')) if event['method'] == 'thread/tokenUsage/updated'
       end
 
       def clock(time)
@@ -43,26 +41,11 @@ module Shaka
         @finish = time
       end
 
-      def opening?(item)
-        return false unless item['type'] == 'commandExecution' && item['exitCode']&.zero?
-        return false unless item.fetch('command').match?(/\bpr\s+open\s/)
-
-        item['aggregatedOutput'].to_s.each_line.any? { |line| open_result?(line) }
-      end
-
-      def open_result?(line)
-        data = JSON.parse(line)
-        return false unless data.is_a?(Hash) && %w[graphql rest].include?(data['openedOver'])
-
-        data.fetch('url') == "https://github.com/#{data.fetch('repository')}/pull/#{data.fetch('number')}"
-      rescue JSON::ParserError
-        false
-      end
-
-      def completed(item, time)
-        return unless opening?(item)
-
-        raise ArgumentError if @opened || !time || !@latest
+      # The evaluator checks the successful open against GitHub. Never infer it from shell text.
+      def boundary(event, time)
+        item = event.dig('params', 'item')
+        raise ArgumentError unless time && @latest && event['method'] == 'item/completed'
+        raise ArgumentError unless item.fetch('type') == 'commandExecution' && item.fetch('exitCode').zero?
 
         @opened = @latest
         @opening_time = time
