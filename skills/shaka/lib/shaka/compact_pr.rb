@@ -49,7 +49,7 @@ module Shaka
                    'url' => url,
                    'fullDiscussion' => "shaka comments #{repo} #{number} --head #{@head}",
                    'description' => description(repo, url), 'checks' => check_list(checks),
-                   'scope' => 'Published claims only. Inspect full evidence before acting. No merge authority.')
+                   'scope' => 'Inline draft status unknown. Inspect full evidence before acting. No merge authority.')
     end
 
     private
