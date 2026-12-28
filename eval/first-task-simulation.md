@@ -97,8 +97,11 @@ exit code and counters. It does not interpret shell text or verify the PR.
 Elapsed time starts at the first timestamped event. Later counters count toward
 handoff. Elapsed time includes approval and CI waits. Separate review sessions
 and setup attempts need their own accounting. Keep the original budget cap.
-The two estimates use the checkout's API rates with and without cached input
-discounts. Neither measures a subscription charge.
+When no new usage follows the open, `after_open` is null. Keep the known
+through-open cost. Both projections use flat standard API rates with and
+without cache discounts. Aggregate counters cannot establish per-response
+long-context surcharges. Never use these projections for budget enforcement
+or as subscription charges.
 
 Choose disclosure once before drafting. Keep the prepared fields for retries
 on the same head. If a publication response is lost, read the live PR before

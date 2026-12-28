@@ -17,13 +17,19 @@ module Shaka
 
       def report(lines, open_line:)
         lines.each_with_index { |line, index| observe(JSON.parse(line), index + 1 == open_line) }
-        raise ArgumentError unless @opened && @latest && @updates > @opening_updates
+        raise ArgumentError unless @opened
 
         { ended_at_completed_turn: @ended, through_open: stage(@opened, @opening_time - @start),
-          after_open: stage(@latest.zip(@opened).map { |a, b| a - b }, @finish - @opening_time) }
+          after_open: after_open }
       end
 
       private
+
+      def after_open
+        return if @latest == @opened
+
+        stage(@latest.zip(@opened).map { |a, b| a - b }, @finish - @opening_time)
+      end
 
       def observe(event, opening)
         time = event['emittedAtMs']
@@ -49,7 +55,6 @@ module Shaka
 
         @opened = @latest
         @opening_time = time
-        @opening_updates = @updates
       end
 
       def usage(total)
@@ -60,7 +65,6 @@ module Shaka
         raise ArgumentError if values[1] > values[0]
 
         @latest = values
-        @updates = @updates.to_i + 1
       end
 
       def validate_change(values)
@@ -74,8 +78,8 @@ module Shaka
 
         neutral = (input * @input) + (output * @output)
         { elapsed_ms: elapsed, cached_input: cached, uncached_input: input - cached, output: output,
-          cache_neutral_dollars: neutral.fdiv(1_000_000),
-          billed_dollars: (neutral - (cached * (@input - @read))).fdiv(1_000_000) }
+          base_rate_uncached_usd: neutral.fdiv(1_000_000),
+          base_rate_cached_usd: (neutral - (cached * (@input - @read))).fdiv(1_000_000) }
       end
     end
   end

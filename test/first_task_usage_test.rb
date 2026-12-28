@@ -31,8 +31,8 @@ class FirstTaskUsageTest < Minitest::Test
 
   def test_cached_and_conservative_costs
     result = report(usage(10, 100, 80, 2), opened(20), usage(50, 150, 120, 5))
-    assert_in_delta 0.000216, result[:after_open][:billed_dollars], 1e-10
-    assert_in_delta 0.00052, result[:after_open][:cache_neutral_dollars], 1e-10
+    assert_in_delta 0.000216, result[:after_open][:base_rate_cached_usd], 1e-10
+    assert_in_delta 0.00052, result[:after_open][:base_rate_uncached_usd], 1e-10
     refute_includes JSON.generate(result), 'private'
   end
 
@@ -40,8 +40,14 @@ class FirstTaskUsageTest < Minitest::Test
     first = usage(10, 100, 80, 2)
     last = usage(50, 150, 120, 5)
     assert_raises(ArgumentError) { report(first, last) }
-    assert_raises(ArgumentError) { report(first, opened(20)) }
     assert_raises(ArgumentError) { report(first, opened(20, code: 1), last) }
+  end
+
+  def test_stopped_run_keeps_known_cost_without_inventing_a_zero
+    result = report(usage(10, 272_001, 0, 0), opened(20))
+    assert_nil result[:after_open]
+    assert_in_delta 2.176008, result[:through_open][:base_rate_cached_usd], 1e-8
+    refute result[:ended_at_completed_turn]
   end
 
   def test_selected_line_is_stable_across_readbacks_and_stopped_turns
@@ -91,8 +97,8 @@ class FirstTaskUsageCommandTest < Minitest::Test
     assert_empty error
     refute_includes output, 'fixture'
     report = JSON.parse(output)
-    assert_in_delta 1.6509464, report.dig('through_open', 'billed_dollars'), 1e-8
-    assert_in_delta 2.5122108, report.dig('after_open', 'billed_dollars'), 1e-8
+    assert_in_delta 1.6509464, report.dig('through_open', 'base_rate_cached_usd'), 1e-8
+    assert_in_delta 2.5122108, report.dig('after_open', 'base_rate_cached_usd'), 1e-8
   end
 
   def test_wrong_line_refuses_without_echoing_the_command
