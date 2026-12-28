@@ -734,9 +734,8 @@ review:
       effort: medium
 ```
 
-Shaka prefers a different provider from the one that implemented the change,
-then uses list order unless a hint fits the change. These settings choose
-the available choices; [`local_review_count`](#reviewlocal_review_count) chooses how
+Shaka prefers distinct providers that did not implement the change. Matching hints
+break ties, followed by list order. [`local_review_count`](#reviewlocal_review_count) chooses how
 many run, or [`provider_coverage`](#reviewprovider_coverage) names which providers do. Listing three does not require all three to review every change.
 Each developer reviews with the listed reviewers their machine has: Shaka skips one
 whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set. A
@@ -1018,7 +1017,7 @@ those reviews concurrently.
 The helper refuses to record findings while a started review is still running.
 The agent combines their findings so a problem two reviewers found is fixed once.
 
-Claude implements, and Codex and a fresh Claude session both review:
+Ask for two reviewers from a pool of three providers.
 
 ```yaml
 review:
@@ -1028,13 +1027,16 @@ review:
   local_review_agents:
     - cli: claude
     - cli: codex
+    - cli: agy
+      model: gemini-4-neon
 ```
 
-The first reviewer comes from a provider that did not write the change whenever one
-can run, here Codex. The others follow any matching [hint](#reviewlocal_review_agents) and
-then list order, so without hints the second is Claude in a fresh session, without the
-implementation conversation. If Codex had written the
-change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
+When Claude writes the change, Codex and Gemini review it. If Gemini is unavailable,
+Codex and a fresh Claude session review it. Shaka chooses one reviewer per available
+provider before repeating a provider. In each group it prefers providers that did
+not write the change, then matching [hints](#reviewlocal_review_agents), then list order.
+
+When the agent finds a reviewer's CLI
 missing or signed out, fewer reviewers read that commit unless a
 [fallback](#choose-reviewers-for-your-machine) takes its place, and from the next commit the next
 listed reviewer takes its place. **Code Review** says how many of the configured

@@ -24,7 +24,7 @@ class ReviewerSelectionTest < Minitest::Test
     note = select(['claude'], count: 2).fetch('note')
 
     assert_includes note, 'Run codex'
-    assert_includes note, 'Also run claude'
+    assert_includes note, 'Also run grok'
     refute_includes select(['claude']).fetch('note'), 'Also run'
   end
 

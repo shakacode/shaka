@@ -76,7 +76,7 @@ module Shaka
                                        unavailable: identities(:unavailable),
                                        not_set_up: Doctor::CliInventory.not_set_up(inventory),
                                        count: count(review))
-      result = selector.call(coverage: covered(review).any?,
+      result = selector.call(coverage: covered(review).any?, fallbacks:,
                              preferred: SelectionHint.preferences(identities(:prefer), candidates))
       result.merge('provider_coverage' => coverage(review, result))
     end

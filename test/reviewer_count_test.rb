@@ -17,12 +17,17 @@ class ReviewerCountTest < Minitest::Test
     assert_equal ['codex'], select(['claude']).fetch('reviewers')
   end
 
-  # Claude implements; Codex and a fresh Claude both review the same head.
-  def test_fills_later_slots_in_list_order_after_one_different_provider
+  def test_prefers_non_implementing_providers_for_every_slot
     result = select(['claude'], count: 2)
 
     assert_equal 'different_provider', result.fetch('outcome')
-    assert_equal %w[codex claude], result.fetch('reviewers')
+    assert_equal %w[codex grok], result.fetch('reviewers')
+  end
+
+  def test_skips_each_implementer_until_all_other_providers_have_reviewed
+    result = select(%w[claude codex], count: 3)
+
+    assert_equal %w[grok claude codex], result.fetch('reviewers')
   end
 
   def test_skips_unavailable_entries_when_filling_slots
@@ -54,7 +59,7 @@ class ReviewerCountTest < Minitest::Test
     with_repository do |root|
       result = reviewer(root, '--implementer', 'claude', '--count', '2')
 
-      assert_equal(%w[codex claude], result.fetch('reviewers'))
+      assert_equal(%w[codex grok], result.fetch('reviewers'))
     end
   end
 
@@ -73,7 +78,7 @@ class ReviewerCountTest < Minitest::Test
     with_repository do |root|
       set_count(root, 2)
 
-      assert_equal %w[codex claude],
+      assert_equal %w[codex grok],
                    reviewer(root, '--implementer', 'claude').fetch('reviewers')
       assert_equal ['codex'],
                    reviewer(root, '--implementer', 'claude', '--count', '1').fetch('reviewers')
