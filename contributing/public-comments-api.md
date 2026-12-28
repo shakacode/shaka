@@ -53,7 +53,11 @@ recommendation, reviewer rating and verification verdict on that head.
 `missing` means the reader found no value, distinct from a rating of `unknown`.
 The published risk level can exceed the reviewer rating. `highRiskNoticeMention`
 links mentions of the warning about unread changed files, including quotations.
-Check the source for the actual assessment.
+The preview can miss a higher published level, for example when one
+publisher used different risk settings. Use `fullDiscussion` to compare
+the assessments before acting.
+In `highRiskNoticeMention`, `ambiguous` links a report whose prose the
+reader withheld. It leaves the presence of the warning unknown.
 
 The local review compares the header marker and closing attestation
 with the live head. A mismatch between

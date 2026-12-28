@@ -213,10 +213,8 @@ module Shaka
       head = attested&.fetch('head')
       return source(row, nil) unless head
 
-      quotes = prose(row['body']) do |text|
-        { 'excerpts' => checkpoint_lines(text), 'highRiskNoticeMention' => text[PostImplementationRisk::UNREAD_FILES] }
-          .compact
-      end
+      quotes = prose(row['body']) { |text| checkpoint_quotes(text) }
+      quotes['highRiskNoticeMention'] = 'ambiguous' if quotes['ambiguousExcerpts']
       source(row, head).merge(verdict(evidence, head), quotes, 'state' => attested['state'])
     end
 
@@ -225,12 +223,13 @@ module Shaka
         'reviewerRisk' => evidence.published_risk(head)&.fetch('rating') }
     end
 
-    def checkpoint_lines(visible)
+    def checkpoint_quotes(text)
       # Only standalone tags delimit published folds. Inline examples can name either tag.
-      visible.gsub!(%r{^<details>\n(?:(?!</?details>$).*\n)*</details>$}, "\n")
+      visible = text.gsub(%r{^<details>\n(?:(?!</?details>$).*\n)*</details>$}, "\n")
       # Keep the order and continuation lines. A heading inside a finding is not a reliable section boundary.
       blocks = visible.lines.drop_while { |line| !line.match?(REPORT_LINE) }.slice_before(REPORT_LINE)
-      checkpoint_sample(blocks.map(&:join))
+      { 'excerpts' => checkpoint_sample(blocks.map(&:join)),
+        'highRiskNoticeMention' => visible[PostImplementationRisk::UNREAD_FILES] }.compact
     end
 
     def local_review(row)

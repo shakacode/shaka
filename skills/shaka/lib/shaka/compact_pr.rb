@@ -49,7 +49,8 @@ module Shaka
                    'url' => url,
                    'fullDiscussion' => "shaka comments #{repo} #{number} --head #{@head}",
                    'description' => description(repo, url), 'checks' => check_list(checks),
-                   'scope' => 'Inline draft status unknown. Inspect full evidence before acting. No merge authority.')
+                   'scope' => 'Inline draft status unknown. Published risk levels and excerpts may be incomplete. ' \
+                              'Read fullDiscussion before acting. No merge authority.')
     end
 
     private
