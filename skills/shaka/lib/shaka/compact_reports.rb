@@ -119,9 +119,12 @@ module Shaka
 
     def ordered_checks(rows)
       passing, other = rows.partition { |row| RequiredChecks.passing?(row) }
-      pending, failed = other.partition { |row| row['bucket'] == 'pending' && row['state'] != Status::WAITING }
-      sample(failed + pending + passing, &:itself).merge('passingOrSkipped' => passing.size)
+      failed, remaining = other.partition { |row| row['bucket'] == 'fail' }
+      pending, blocked = remaining.partition { |row| pending_check?(row) }
+      sample(failed + blocked + pending + passing, &:itself).merge('passingOrSkipped' => passing.size)
     end
+
+    def pending_check?(row) = row['bucket'] == 'pending' && row['state'] != Status::WAITING
 
     def check(row)
       return { 'state' => 'UNKNOWN' } unless row.is_a?(Hash) && row['state'].is_a?(String)

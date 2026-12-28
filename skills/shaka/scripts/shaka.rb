@@ -6,7 +6,7 @@ require 'json'
 require_relative '../lib/shaka/call_log'
 
 # Delay file-writing hooks until the parser can distinguish a compact read from an option value.
-possible_compact = ARGV.any? { |arg| arg.downcase.start_with?('--comp') }
+possible_compact = ARGV.any? { |arg| arg.b.match?(/\A--comp/i) }
 defer_hooks = possible_compact && ARGV.include?('pr') && (ARGV.first&.start_with?('-') ||
               (ARGV.first == 'pr' && !%w[watch stats open].include?(ARGV[1])))
 Shaka::CallLog.start(ARGV.dup) unless defer_hooks

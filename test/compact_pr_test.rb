@@ -26,8 +26,8 @@ module CompactPrFixtures
       end
       puts JSON.generate(data: { repository: { pullRequest: pull } })
     when %w[pr checks]
-      pending = Array.new(5) { { name: 'build', state: 'PENDING', bucket: 'pending' } }
-      puts JSON.generate(pending + [{ name: 'test', state: 'FAILURE', bucket: 'fail' }])
+      pending = (%w[PENDING WAITING] * 5).map { |state| { name: 'build', state: state, bucket: 'pending' } }
+      puts JSON.generate(pending + [{ name: 'test', state: 'FAILURE', bucket: 'fail', link: 'job' }])
     when %w[api repos/owner/repo]
       puts JSON.generate(visibility: 'private')
     else
@@ -151,14 +151,22 @@ class CompactPrCommandTest < Minitest::Test
     refute row.key?('excerpts')
   end
 
-  def test_compact_reads_live_checks_and_decision_without_publishing
+  def test_compact_reads_live_decision_without_publishing
     result = read_cli([post(1, local_review), post(2, checkpoint)])
 
     assert_equal [HEAD, 'CHANGES_REQUESTED'], result.values_at('headRefOid', 'reviewDecision')
-    assert_equal 'FAILURE', result.dig('requiredChecks', 'items', 0, 'state')
-    assert_equal 1, result.dig('checks', 'states', 'FAILURE')
     assert_equal HEAD, result.dig('localReviews', 'items', 0, 'head')
     assert_equal "shaka comments owner/repo 42 --head #{HEAD}", result['fullDiscussion']
+  end
+
+  def test_failed_checks_precede_approval_holds_and_pending_jobs
+    result = read_cli([])
+    %w[checks requiredChecks].each do |key|
+      assert_equal %w[test FAILURE job], result.dig(key, 'items', 0).values_at('name', 'state', 'link')
+      assert_equal 11, result.dig(key, 'total')
+      assert_equal 1, result.dig(key, 'states', 'FAILURE')
+    end
+    assert_equal 'approval hold', result.dig('requiredChecks', 'items', 1, 'blocked')
   end
 
   def test_newer_reviewer_only_block_preserves_separate_concerns
