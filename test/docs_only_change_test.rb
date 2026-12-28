@@ -102,20 +102,31 @@ class DocsOnlyChangeTestSupport < Minitest::Test
   end
 end
 
-class DocsOnlyChangeTest < DocsOnlyChangeTestSupport
+class DocsOnlyBatchTest < DocsOnlyChangeTestSupport
   def test_checks_every_mode_in_a_batch_of_documents
-    write('docs/another.md', "Another\n")
+    420.times { |i| write("docs/another-#{i}-long-guide-name.md", "Another\n") }
+    git('add', 'docs')
+    assert_predicate classify.last, :success?
     write('docs/guide.md', "Edited\n")
     git('add', '--chmod=+x', '--', 'docs/guide.md')
     refute_predicate classify.last, :success?
   end
 
   def test_accepts_a_document_with_whitespace_and_brackets
-    commit_change('docs/a [guide].md', "Hello\n", 'Add a guide')
+    write('docs/a g.md', 'Executable sibling')
+    set_document_mode('docs/a g.md', executable: true)
+    git('add', '--chmod=+x', '--', 'docs/a g.md')
+    git('commit', '-qm', 'Add executable sibling')
+    @base = git('rev-parse', 'HEAD').strip
+    write('docs/a [guide].md', 'Hello')
+    git('add', '--', 'docs/a [guide].md')
+    git('commit', '-qm', 'Add a guide')
     output, status = classify
     assert_predicate status, :success?, output
   end
+end
 
+class DocsOnlyChangeTest < DocsOnlyChangeTestSupport
   def test_accepts_declarative_sidebar_data
     write('docs/sidebars.json', '{"docsSidebar":["guide"]}')
     output, status = classify

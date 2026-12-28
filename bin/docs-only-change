@@ -34,9 +34,27 @@ done
 
 # Read all modes literally, including names with glob characters or newlines.
 # A conflicted index has stages 1–3 instead of a single stage 0 entry.
-git --literal-pathspecs ls-tree -z "$comparison" -- "${paths[@]}" > "$inventory"
-git --literal-pathspecs ls-tree -z HEAD -- "${paths[@]}" >> "$inventory"
-git --literal-pathspecs ls-files -s -z -- "${paths[@]}" >> "$inventory"
+read_modes() {
+  git --literal-pathspecs ls-tree -z "$comparison" -- "$@"
+  git --literal-pathspecs ls-tree -z HEAD -- "$@"
+  git --literal-pathspecs ls-files -s -z -- "$@"
+}
+
+# Leave room for quoting under the Windows command-line limit.
+export LC_ALL=C
+batch=()
+bytes=0
+: > "$inventory"
+for path in "${paths[@]}"; do
+  if ((bytes > 0 && bytes + ${#path} + 3 > 12000)); then
+    read_modes "${batch[@]}" >> "$inventory"
+    batch=()
+    bytes=0
+  fi
+  batch+=("$path")
+  bytes=$((bytes + ${#path} + 3))
+done
+read_modes "${batch[@]}" >> "$inventory"
 while IFS= read -r -d '' entry; do
   case "${entry%%$'\t'*}" in
     "100644 blob "* | "100644 "*' 0') ;;
