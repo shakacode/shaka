@@ -35,7 +35,9 @@ module Shaka
     end
 
     # Match by the configured identity before applying the task model and machine defaults.
-    def effective(entry, machine, models)
+    def effective(entry, machine, models, agents)
+      return entry.dup unless agents.include?(entry) # A fallback already carries its own launch settings.
+
       model = models[ReviewAttestation.reviewer(entry).cli] unless entry['model']
       entry = entry.merge('model' => model) if model
       entry.merge(machine&.fill(entry) || {})
@@ -45,14 +47,15 @@ module Shaka
 
     # Use the startup probe's effective settings, retaining the original identity for selection.
     def refusals(entries, machine, root:, source:, models:)
-      validate_models!(source.first.review['local_review_agents'], models)
+      review = source.first.review
+      agents = Array(review['local_review_agents'])
+      validate_models!(agents, models)
       confined = exclusions?(root, source)
-      probe = startup_check?(source.first.review)
       entries.to_h do |entry|
         id = ReviewAttestation.reviewer(entry)
-        settings = effective(entry, machine, models)
+        settings = effective(entry, machine, models, agents)
         # Without a probe the task can still supply --effort at launch.
-        settings.delete('effort') unless probe
+        settings.delete('effort') unless startup_check?(review)
         [id, selection_refusal(ReviewAttestation.family(id), settings, confined)]
       end.compact
     end

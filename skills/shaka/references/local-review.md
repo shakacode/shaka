@@ -58,7 +58,8 @@ Startup reports only the probe as JSON and exits nonzero for failed or unverifie
 An explicit `doctor --probe-reviewers --ref TRUSTED_SHA` diagnostic probes all
 configured reviewers regardless of that switch; `--reviewer` limits it.
 
-Both modes use the review adapter and configured model/effort. Each gets one tiny
+Both modes use the configured effort. Repeat any [task model](review.md#choose-a-local-reviewer)
+for a selected reviewer to probe that model. Each gets one tiny
 prompt without repository content and a 30-second deadline, configurable with
 `--probe-timeout-seconds 1..120`. They may consume quota. Failures return nonzero
 without retries or substitutions; unsupported adapters remain unverified. Inspect

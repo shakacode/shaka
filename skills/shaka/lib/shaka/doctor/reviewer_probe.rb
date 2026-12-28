@@ -75,9 +75,7 @@ module Shaka
         agents = Array(review['local_review_agents']).grep(Hash)
         selected = selected_entries(agents + named_fallbacks(review, machine, agents))
         ReviewerLaunchSettings.validate_models!(selected & agents, @task_models)
-        selected.map do |entry|
-          agents.include?(entry) ? ReviewerLaunchSettings.effective(entry, machine, @task_models) : entry
-        end
+        selected.map { |entry| ReviewerLaunchSettings.effective(entry, machine, @task_models, agents) }
       end
 
       def named_fallbacks(review, machine, agents)
