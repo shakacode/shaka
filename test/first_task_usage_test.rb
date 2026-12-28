@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'open3'
 require_relative 'test_helper'
 require_relative '../eval/lib/shaka/evaluation/first_task_usage'
 
@@ -46,5 +47,40 @@ class FirstTaskUsageTest < Minitest::Test
     assert_raises(ArgumentError) { report(first, opened(20), usage(30, 90, 85, 3)) }
     assert_raises(ArgumentError) { report(first, opened(20), usage(30, 101, 90, 3)) }
     assert_raises(ArgumentError) { report(first, opened(20), usage(15, 110, 85, 3)) }
+  end
+end
+
+class FirstTaskUsageCommandTest < Minitest::Test
+  def measure(extra_open: false)
+    first = { inputTokens: 2_156_857, cachedInputTokens: 2_078_346, outputTokens: 4788 }
+    last = { inputTokens: 7_316_659, cachedInputTokens: 7_212_673, outputTokens: 11_155 }
+    item = { type: 'commandExecution', command: '$s pr open "$r" --head topic', exitCode: 0,
+             aggregatedOutput: 'https://github.com/example/fixture/pull/1' }
+    events = [counter(0, first), { method: 'item/completed', emittedAtMs: 274_025, params: { item: } }]
+    events << events.last if extra_open
+    events << counter(714_046, last)
+    Open3.capture3(File.expand_path('../eval/bin/first-task-usage', __dir__), 'gpt-6.3-astra',
+                   stdin_data: events.map(&:to_json).join("\n"))
+  end
+
+  def counter(milliseconds, totals)
+    { method: 'thread/tokenUsage/updated', emittedAtMs: milliseconds, params: { tokenUsage: { total: totals } } }
+  end
+
+  def test_reproduces_candidate_run_without_printing_raw_events
+    output, error, status = measure
+    assert_predicate status, :success?
+    assert_empty error
+    refute_includes output, 'fixture'
+    report = JSON.parse(output)
+    assert_in_delta 1.6509464, report.dig('through_open', 'billed_dollars'), 1e-8
+    assert_in_delta 2.5122108, report.dig('after_open', 'billed_dollars'), 1e-8
+  end
+
+  def test_ambiguous_retry_refuses_without_echoing_the_command
+    output, error, status = measure(extra_open: true)
+    refute_predicate status, :success?
+    assert_empty output
+    refute_includes error, 'fixture'
   end
 end

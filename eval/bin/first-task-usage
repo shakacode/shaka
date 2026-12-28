@@ -6,6 +6,6 @@ require_relative '../lib/shaka/evaluation/first_task_usage'
 abort 'Usage: eval/bin/first-task-usage MODEL < EVENTS.jsonl' unless ARGV.one?
 begin
   puts JSON.pretty_generate(Shaka::Evaluation::FirstTaskUsage.new(ARGV.first).report($stdin))
-rescue JSON::ParserError, KeyError, ArgumentError, TypeError, NoMethodError
-  abort 'Cannot measure this session. Check model, event order, counters and a single successful shaka pr open.'
+rescue JSON::ParserError, KeyError, ArgumentError, TypeError, NoMethodError => e
+  abort "Cannot measure session (#{e.class}). Check model, event order, counters and a single successful PR open."
 end

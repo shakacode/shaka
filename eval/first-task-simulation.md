@@ -87,7 +87,9 @@ eval/bin/first-task-usage gpt-6.3-astra < events.jsonl
 
 The report splits cumulative counters at completion of the successful
 `shaka pr open` command. Verify the boundary against the PR. A compound
-command can finish later than creation. Counters reported later count toward
+command can finish later than creation. If two opens report success, even on
+a retry, inspect the results manually. The report refuses to guess the boundary.
+Elapsed time starts at the first timestamped event. Later counters count toward
 handoff. Elapsed time includes approval and CI waits. Separate review sessions
 and setup attempts need their own accounting. Keep the original budget cap.
 The two estimates use the checkout's API rates with and without cached input
