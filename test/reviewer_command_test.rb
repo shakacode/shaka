@@ -9,6 +9,15 @@ require_relative 'reviewer_command_fixture'
 class ReviewerCommandTest < Minitest::Test
   include ReviewerCommandFixture
 
+  def test_an_installed_grok_without_a_model_cannot_displace_a_runnable_reviewer
+    with_repository do |root|
+      result = reviewer(root, '--implementer', 'claude', '--count', '2')
+
+      assert_equal %w[codex claude], result.fetch('reviewers')
+      assert_includes result.fetch('considered').last.fetch('reason'), '--model is required'
+    end
+  end
+
   def test_selects_a_reviewer_from_the_seam
     with_repository do |root|
       result = reviewer(root, '--implementer', 'claude')

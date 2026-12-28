@@ -2,6 +2,7 @@
 
 require_relative 'settings_preview_fixture'
 require_relative 'reviewer_command_fixture'
+require 'shaka/prose_limits'
 require 'shaka/publication/settings'
 
 class SettingsPreviewConsumersTest < Minitest::Test
@@ -12,11 +13,11 @@ class SettingsPreviewConsumersTest < Minitest::Test
       data = settings(root)
       trusted = set_trusted_count(root, data)
       data['review']['local_review_count'] = 1
-      data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok' },
+      data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok', 'model' => 'grok-4.7' },
                                                { 'provider' => 'openai', 'model_family' => 'codex' }]
       select_preview(root, write_settings(root, data))
-      assert_equal ['grok'], reviewer(root, trusted)['reviewers']
-      assert_equal %w[grok codex], reviewer(root, trusted, '--count', '2')['reviewers']
+      assert_equal ['grok/grok-4.7'], reviewer(root, trusted)['reviewers']
+      assert_equal %w[grok/grok-4.7 codex], reviewer(root, trusted, '--count', '2')['reviewers']
     end
   end
 

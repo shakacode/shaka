@@ -40,10 +40,10 @@ class ReviewerHintTest < Minitest::Test
 
   def test_count_prefers_distinct_providers_and_preserves_the_hinted_model
     with_repository do |root|
-      rewrite_reviewers(root, ENTRIES + [{ 'cli' => 'grok' }])
+      rewrite_reviewers(root, ENTRIES + [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
       args = ['--implementer', 'codex', '--prefer', SONNET, '--count', '2']
-      assert_equal [SONNET, 'grok'], reviewer(root, *args).fetch('reviewers')
-      assert_equal [SONNET, 'codex'], reviewer(root, *args, '--unavailable', 'grok').fetch('reviewers')
+      assert_equal [SONNET, 'grok/grok-4.7'], reviewer(root, *args).fetch('reviewers')
+      assert_equal [SONNET, 'codex'], reviewer(root, *args, '--unavailable', 'grok/grok-4.7').fetch('reviewers')
     end
   end
 

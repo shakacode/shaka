@@ -57,9 +57,10 @@ class ReviewerCountTest < Minitest::Test
 
   def test_command_selects_several_reviewers
     with_repository do |root|
+      rewrite_reviewers(root, ROSTER.take(2) + [ROSTER.last.merge('model' => 'grok-4.7')])
       result = reviewer(root, '--implementer', 'claude', '--count', '2')
 
-      assert_equal(%w[codex grok], result.fetch('reviewers'))
+      assert_equal(%w[codex grok/grok-4.7], result.fetch('reviewers'))
     end
   end
 
@@ -77,6 +78,7 @@ class ReviewerCountTest < Minitest::Test
   def test_command_reads_the_count_from_the_seam
     with_repository do |root|
       set_count(root, 2)
+      configure_machine_model(root)
 
       assert_equal %w[codex grok],
                    reviewer(root, '--implementer', 'claude').fetch('reviewers')
@@ -107,6 +109,13 @@ class ReviewerCountTest < Minitest::Test
   end
 
   private
+
+  def configure_machine_model(root)
+    directory = File.join(isolated_home(root), '.agents/shaka')
+    FileUtils.mkdir_p(directory)
+    machine = { 'version' => 1, 'reviewers' => [{ 'cli' => 'grok', 'model' => 'grok-4.7' }] }
+    File.write(File.join(directory, 'local-reviewers.yml'), YAML.dump(machine))
+  end
 
   def set_count(root, count)
     path = File.join(root, '.agents/shaka/config.yml')

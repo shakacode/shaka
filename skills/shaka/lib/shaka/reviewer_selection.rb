@@ -47,13 +47,14 @@ module Shaka
       @count = count
     end
 
-    def call(coverage: false, preferred: [], fallbacks: [])
+    def call(coverage: false, preferred: [], fallbacks: [], refusals: {})
       raise Error, 'At least one implementer identity is required.' if @implementers.empty?
       raise Error, 'The reviewer count must be at least 1.' unless @count.is_a?(Integer) && @count.positive?
 
       # Rank the run, but keep coverage diagnostics in configuration order.
       ranked = (preferred & @hints.keys) | @hints.keys
       reasons = ranked.to_h { |entry| [entry, reason(entry)] }
+      reasons.merge!(refusals) unless coverage || @count == 1
       order = run_order(reasons, coverage, fallbacks)
       verdict(order, reasons)
     end

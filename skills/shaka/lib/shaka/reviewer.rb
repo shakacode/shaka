@@ -6,6 +6,7 @@ require_relative 'error'
 require_relative 'repository_config'
 require_relative 'review_attestation'
 require_relative 'reviewer_selection'
+require_relative 'reviewer_launch_settings'
 require_relative 'review_coverage'
 require_relative 'selection_hint'
 require_relative 'configuration'
@@ -48,6 +49,7 @@ module Shaka
     end
 
     def select_with_fallbacks(review, machine, inventory)
+      @refusals = ReviewerLaunchSettings.refusals(repository_entries(review), machine)
       result = select(review, inventory, [])
       fallbacks = machine&.fallbacks(repository_entries(review),
                                      covered: Configuration::MachineReviewers.covered(review))
@@ -76,7 +78,7 @@ module Shaka
                                        unavailable: identities(:unavailable),
                                        not_set_up: Doctor::CliInventory.not_set_up(inventory),
                                        count: count(review))
-      result = selector.call(coverage: covered(review).any?, fallbacks:,
+      result = selector.call(coverage: covered(review).any?, fallbacks:, refusals: @refusals,
                              preferred: SelectionHint.preferences(identities(:prefer), candidates))
       result.merge('provider_coverage' => coverage(review, result))
     end
@@ -136,10 +138,7 @@ module Shaka
       end
     end
 
-    def help(parser)
-      puts parser
-      0
-    end
+    def help(parser) = 0.tap { puts parser }
 
     def root = File.realpath(@options.fetch(:root, Dir.pwd))
   end

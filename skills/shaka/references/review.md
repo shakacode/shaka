@@ -158,7 +158,8 @@ Three outcomes, none of them an error:
 reviewers for the same head, one by default, in `reviewers` in run order; `--count N` overrides that
 for one task. With `review.provider_coverage`, it lists one per covered provider instead, and
 refuses `--count`. `outcome` describes the first reviewer and `note` names them all.
-For a count, Shaka prefers distinct providers, then providers that did not implement the change.
+For a count, Shaka takes one reviewer per provider before repeating any provider.
+Within each group it prefers providers that did not implement the change.
 Fewer come back when fewer are available.
 Run them all on one committed head, wait for each to finish or record its `not_completed` result,
 then triage every report together so a problem two reviewers found is fixed once. Keep all of them

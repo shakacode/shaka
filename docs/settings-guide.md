@@ -99,8 +99,8 @@ Ask for the reviewer you want and have the agent check access:
 /shaka Propose using Claude first for code review in this repository
 ```
 
-When you choose a reviewer count, Shaka prefers distinct providers that did not write
-the change. Additional reviewers can add cost and time.
+Shaka prefers a provider that did not write the change. For multiple reviews, it
+prefers distinct providers. Additional reviewers can add cost and time.
 See [reviewer choices](settings.md#reviewlocal_review_agents) and
 [reviewer count](settings.md#reviewlocal_review_count).
 

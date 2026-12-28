@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'review_attestation'
 require_relative 'reviewer_settings'
 require_relative 'repository_config/review_schema'
 require_relative 'local_review/openrouter'
@@ -10,6 +11,15 @@ module Shaka
   # same checks, so a machine entry the run would refuse never fills a slot.
   module ReviewerLaunchSettings
     module_function
+
+    # Use the startup probe's effective settings, retaining the original identity for selection.
+    def refusals(entries, machine)
+      entries.to_h do |entry|
+        id = ReviewAttestation.reviewer(entry)
+        settings = entry.merge(machine&.fill(entry) || {})
+        [id, refusal(ReviewAttestation.family(id), model: settings['model'], effort: settings['effort'])]
+      end.compact
+    end
 
     # Raises naming the first setting the run would refuse.
     def check!(identity, model:, effort:)
