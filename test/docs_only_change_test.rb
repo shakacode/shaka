@@ -103,6 +103,15 @@ class DocsOnlyChangeTestSupport < Minitest::Test
 end
 
 class DocsOnlyBatchTest < DocsOnlyChangeTestSupport
+  def test_replacing_an_image_directory_with_a_file_requires_full_validation
+    path = 'docs/img/album'
+    commit_change("#{path}/photo.png", 'image', 'Add album')
+    base = git('rev-parse', 'HEAD').strip
+    FileUtils.remove_entry(File.join(@root, path))
+    commit_change(path, 'replacement', 'Replace album')
+    refute_predicate classify(base).last, :success?
+  end
+
   def test_checks_every_mode_in_a_batch_of_documents
     420.times { |i| write("docs/another-#{i}-long-guide-name.md", "Another\n") }
     git('add', 'docs')
