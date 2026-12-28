@@ -228,6 +228,15 @@ class WindowsControlCheckoutTest < Minitest::Test
     end
   end
 
+  def test_missing_launcher_preserves_the_installer_failure
+    product = WindowsProduct.new(__dir__)
+    product.define_singleton_method(:check_inherited) { |*| nil }
+    Dir.mktmpdir do |home|
+      result = product.send(:install_home, home, 'candidate') { ['clone refused', false, nil] }
+      assert_equal ['clone refused', false, nil], result
+    end
+  end
+
   def test_control_detects_attributes_that_prevent_conversion
     Dir.mktmpdir do |root|
       prepare_repository(root, WindowsProductInstall::HELPER)
@@ -249,7 +258,7 @@ class WindowsControlCheckoutTest < Minitest::Test
   end
 
   def git(root, *)
-    output, status = Open3.capture2e('git', '-C', root, '-c', 'core.autocrlf=false', *)
+    output, status = Open3.capture2e(GIT_ENV_CLEARED, 'git', '-C', root, '-c', 'core.autocrlf=false', *)
     assert_predicate status, :success?, output
   end
 
