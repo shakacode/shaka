@@ -106,10 +106,9 @@ module Shaka
     end
 
     def discussion
-      decisions, rest = reviews.partition { |row| DECISIONS.include?(row['state']) }
       excluded = @packet.fetch('excluded_interactions')
       withheld = sample(excluded) { |row| row.slice('kind', 'url', 'thread_id', 'trust', 'verification_unavailable') }
-      { 'unresolvedThreads' => threads, 'reviews' => sample(decisions + rest) { |row| review(row) },
+      { 'unresolvedThreads' => threads, 'reviews' => sample(reviews) { |row| review(row) },
         'withheld' => withheld.merge('unverified' => excluded.count { it['verification_unavailable'] }) }
     end
 
@@ -120,8 +119,10 @@ module Shaka
     end
 
     def reviews
-      @packet.fetch('review_summaries').reject { it['state'] == 'PENDING' }
-             .sort_by { |row| [row['created_at'].to_s, row['id']] }.reverse
+      submitted = @packet.fetch('review_summaries').reject { it['state'] == 'PENDING' }
+      recent = submitted.sort_by { |row| [row['created_at'].to_s, row['id']] }.reverse
+      decisions, rest = recent.partition { DECISIONS.include?(it['state']) }
+      ordered_decisions(decisions) + rest
     end
 
     def review(row)

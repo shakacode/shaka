@@ -26,13 +26,22 @@ module Shaka
       sample(live + rest, &:itself)
     end
 
+    def ordered_decisions(decisions)
+      live, older = decisions.partition { it['commit_id'] == @head }
+      ordered = live + older
+      ordered.uniq { it['state'] } | ordered
+    end
+
+    def representatives(rows, key) = rows.select { it[key] }.uniq { it[key] }
+
     def sample_checkpoints(reports)
       live, rest = reports.partition { it['matchesHead'] }
-      states = live.uniq { it['state'] }
-      recommendations = live.uniq { it['recommendation'] }
+      recommendations = representatives(live, 'recommendation')
+      # A report with a recommendation can represent its state in the same slot.
+      states = representatives(recommendations | live, 'state')
       sample((states | recommendations | live) + rest, &:itself)
         .merge('liveHeadStates' => states.map { it['state'] },
-               'liveHeadRecommendations' => recommendations.filter_map { it['recommendation'] })
+               'liveHeadRecommendations' => recommendations.map { it['recommendation'] })
     end
 
     def ordered_checks(rows)

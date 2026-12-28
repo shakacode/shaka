@@ -526,7 +526,7 @@ parser = OptionParser.new do |flags|
   flags.on('--content-file PATH', 'Publication content as JSON') { |value| options[:content_file] = value }
   flags.on('--body-file PATH', 'Rendered walkthrough Markdown; see walkthrough --help') { |v| options[:body_file] = v }
   flags.on('--key NAME', 'Stable reply key; reused instead of duplicating') { |value| options[:key] = value }
-  flags.on('--comment ID', Integer, 'Root review comment for an inline-thread reply') do |value|
+  flags.on('--comment ID', '--com ID', Integer, 'Root review comment for an inline-thread reply') do |value|
     options[:comment] = value
   end
   flags.on('--thread ID', 'Inline review thread to mark resolved') { |value| options[:thread] = value }
