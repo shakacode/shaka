@@ -49,8 +49,12 @@ Compare GitHub's review decision with the newest checkpoint per admitted
 author. Read `liveHeadStates` alongside `liveHeadRecommendations`. A reviewer
 can report a block without an owner recommendation. The local review compares
 the header marker and closing attestation with the live head. A mismatch between
-them leaves the comparison unknown. Description excerpts have no independent
-head binding. The preview withholds fork descriptions.
+them or a missing header leaves the comparison unknown. The sample puts
+matching reviews first and prioritizes pending findings within each group.
+`reportsWithPending` counts reports with an explicit positive count across
+all revisions. Edited comments keep their original position, so the sample
+cannot establish which review governs a merge. Description excerpts have no
+independent head binding. The preview withholds fork descriptions.
 
 Null or missing fields mean unavailable or unrecognized evidence. Samples
 count omissions. They show up to five items, ten local review notices or

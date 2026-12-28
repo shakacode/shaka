@@ -239,6 +239,31 @@ end
 class CompactCliSafetyTest < Minitest::Test
   include CompactPrFixtures
 
+  def republished_reviews
+    outcome = 'No open findings; closed and optional findings are in history.'
+    clean = local_review.sub('1 finding needs attention.', outcome)
+    posts = [post(1, local_review).merge('updated_at' => '2026-02-01T00:00:00Z')]
+    (2..6).each { |id| posts << post(id, clean.sub('123456789abc', format('%012d', id))) }
+    posts
+  end
+
+  def test_republished_pending_review_precedes_clean_reports
+    reviews = read_cli(republished_reviews).fetch('localReviews')
+    assert_equal 1, reviews['reportsWithPending']
+    first = reviews['items'].first
+    assert_equal 1, first['pending']
+    assert_includes first['url'], '#issuecomment-1'
+  end
+
+  def test_legacy_reviews_keep_attested_heads_without_inventing_headers
+    legacy = local_review.sub(/local-review-loop-[\da-f-]+/, 'local-adversarial-review')
+    older = "<!-- shaka:reply:local-review-#{HEAD} -->\n# Local Adversarial Review\n\n#{local_review.lines.last}"
+    rows = read_cli([post(1, legacy), post(2, older)]).dig('localReviews', 'items')
+    facts = rows.map { it.values_at('head', 'matchesHead', 'pending') }
+    assert_equal [[HEAD, true, 1], [HEAD, nil, nil]], facts
+    assert_includes rows.last['url'], '#issuecomment-2'
+  end
+
   def test_expected_head_mismatch_is_refused
     github = client(snapshot_response, snapshot_response)
     assert_raises(Shaka::Error) { Shaka::CompactPr.read(github, expected_head: BASE) }

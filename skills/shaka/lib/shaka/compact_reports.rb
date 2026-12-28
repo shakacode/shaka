@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
+require_relative 'local_review/evidence'
 require_relative 'local_review/history'
-require_relative 'local_review/published_review'
+require_relative 'local_review/tally'
 require_relative 'post_implementation/evidence'
 require_relative 'status'
 
@@ -19,6 +20,15 @@ module Shaka
     def sample(rows, selected: rows.first(5), &)
       { 'total' => rows.size, 'items' => selected.map(&), 'omitted' => rows.size - selected.size }
     end
+
+    def ordered_checks(rows)
+      passing, other = rows.partition { |row| RequiredChecks.passing?(row) }
+      failed, remaining = other.partition { |row| row['bucket'] == 'fail' }
+      pending, blocked = remaining.partition { |row| pending_check?(row) }
+      sample(failed + blocked + pending + passing, &:itself).merge('passingOrSkipped' => passing.size)
+    end
+
+    def pending_check?(row) = row['bucket'] == 'pending' && row['state'] != Status::WAITING
 
     def excerpt(text)
       return unless text.is_a?(String) && !text.strip.empty?
@@ -117,15 +127,6 @@ module Shaka
       ordered_checks(cleaned).merge('states' => cleaned.map { it['state'] }.tally)
     end
 
-    def ordered_checks(rows)
-      passing, other = rows.partition { |row| RequiredChecks.passing?(row) }
-      failed, remaining = other.partition { |row| row['bucket'] == 'fail' }
-      pending, blocked = remaining.partition { |row| pending_check?(row) }
-      sample(failed + blocked + pending + passing, &:itself).merge('passingOrSkipped' => passing.size)
-    end
-
-    def pending_check?(row) = row['bucket'] == 'pending' && row['state'] != Status::WAITING
-
     def check(row)
       return { 'state' => 'UNKNOWN' } unless row.is_a?(Hash) && row['state'].is_a?(String)
 
@@ -135,7 +136,7 @@ module Shaka
     def reports(rows)
       posts, rest = partition_reports(rows)
       loops, other = rest.partition { |row| ledger?(row['body']) }
-      { 'checkpoints' => checkpoints(posts), 'localReviews' => live_first(loops.map { |row| local_review(row) }),
+      { 'checkpoints' => checkpoints(posts), 'localReviews' => local_reviews(loops),
         'otherComments' => sample(other) { |row| row.slice('author', 'url') } }
     end
 
@@ -146,7 +147,15 @@ module Shaka
     end
 
     def ledger?(body)
-      body.match?(PublishedReview::LEDGER) && body.lines[1..3].none? { it.start_with?(LocalReviewHistory::MARKER) }
+      return true if body.match?(LocalReviewEvidence::OUTCOME)
+
+      body.match?(LocalReviewHistory::KEY) && body.lines[1..3].none? { it.start_with?(LocalReviewHistory::MARKER) }
+    end
+
+    # Republishing edits a comment in place. Listing order cannot identify the operative review.
+    def local_reviews(rows)
+      pending, rest = rows.map { local_review(it) }.partition { it['pending'].to_i.positive? }
+      live_first(pending + rest).merge('reportsWithPending' => pending.size)
     end
 
     def source(row, head)
