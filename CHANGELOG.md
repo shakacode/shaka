@@ -54,7 +54,8 @@ from working is a major version.
 - In T3 Code, Shaka tells you when a thread is ready to settle and leaves it active.
 - Lightweight commands skip installer code they do not need and load network
   and parser libraries on demand for faster startup.
-- A task-wide budget for reviewer starts applies across ledgers in the same directory.
+- Shaka counts `review run --ledger` starts, including failed launches, across
+  ledgers in the same directory for a task. T3 council reviews do not count.
   When you change direction, you can ask for a fresh count and a new limit.
   Shaka keeps the lifetime total and your reason for restarting.
 
