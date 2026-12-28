@@ -50,9 +50,10 @@ class RehearsalCliTest < Minitest::Test
   end
 
   def fake_gh
-    source = super
+    source = super.dup
     previous = "File.join(ENV.fetch('HOME'), 'published.md')"
-    source.sub("'body' => ''", "'body' => (File.exist?(#{previous}) ? File.read(#{previous}) : '')")
+    source.sub!("'body' => ''", "'body' => (File.exist?(#{previous}) ? File.read(#{previous}) : '')") ||
+      raise('Missing fake pull body')
   end
 
   def environment(dir)
