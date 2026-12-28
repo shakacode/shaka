@@ -178,6 +178,14 @@ Shaka checks the shape of these entries, not that record or whether the agent
 followed the skill, and the list may be incomplete. Shaka itself is not listed;
 **Execution details** names the Shaka version that ran.
 
+When you publish a PR description, Shaka gives all skill revision checks a shared
+two-second budget. The line under the table lists locally resolved revisions whose
+files matched at least one installed copy. It names the checkout’s configured
+origin. Shaka doesn’t check whether GitHub hosts the commit, verify a reported
+folder path, or establish which copy the agent loaded earlier.
+Shaka skips `UNKNOWN` revisions. All rows stay in the table, including those
+skipped when time runs out.
+
 Some skills come from a skill pack, a set of skills published together, such as
 [pstack](../pstack.md). When the agent knows a skill's pack, the table adds a **Pack**
 column naming where the pack is published, such as `cursor/plugins/pstack`. The agent

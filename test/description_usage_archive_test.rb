@@ -2,6 +2,7 @@
 
 require_relative 'usage_records_test'
 require 'shaka/github'
+require 'shaka/description_state'
 
 # Exercise publication, remote recovery, and carry together without a live PR.
 class DescriptionUsageArchiveTest < Minitest::Test
@@ -45,6 +46,37 @@ class DescriptionUsageArchiveTest < Minitest::Test
     assert_carry_recovery(github)
   end
 
+  def test_archived_accounting_survives_an_edit_with_windows_line_endings
+    github = MemoryGitHub.new
+    github.description(body: "#{large_record}\n")
+    github.stored['body'] = github.stored['body'].gsub("\n", "\r\n")
+    assert_carry_recovery(github)
+  end
+
+  def test_an_older_owned_description_can_refresh_with_its_accounting
+    github = MemoryGitHub.new
+    [large_record, record('codex', 'Original accounting', responses: ['old'])].each do |original|
+      refresh_older(github, original)
+    end
+  end
+
+  def refresh_older(github, original)
+    note = "<details>\n<summary>WIP Details</summary>\n\nOwned\n\n</details>"
+    github.description(body: "🤖 Codex\n\n## Evidence and cost\n\n#{original}\n#{note}\n")
+    github.stored['body'] = "Author text\n#{github.stored['body']}".gsub("\n", "\r\n")
+    fresh = record('claude-code', 'Independent review', responses: ['new'], contribution: 'review')
+    Shaka::DescriptionState.publish(Shaka::TimingsComment::Run.new, github) do |pull|
+      "#{Shaka::VerificationLine::MARKER}\n#{Shaka::VerificationLine::UNKNOWN}\n#{refreshed_body(fresh, pull)}"
+    end
+    assert_refreshed(github)
+  end
+
+  def assert_refreshed(github)
+    assert_includes github.stored['body'], 'Author text'
+    restored = Shaka::UsageArchive.new(github).expand(github.stored['body'])
+    assert_equal 2, Shaka::UsageRecords.parsed_blocks(restored).size
+  end
+
   def assert_carry_recovery(github)
     fresh = record('claude-code', 'Independent review', responses: ['review-response'], contribution: 'review')
     github.description do |pull|
@@ -57,7 +89,7 @@ class DescriptionUsageArchiveTest < Minitest::Test
   private :assert_carry_recovery
 
   def refreshed_body(fresh, pull)
-    carried, stats = Shaka::UsageRecords.carry_from(described(fresh), pull)
+    carried, stats = Shaka::DescriptionState.carry(described(fresh), pull)
     assert_equal 1, stats['retained']
     "#{carried.fetch('details').first.fetch('body')}\n"
   end

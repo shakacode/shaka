@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require 'json'
+require_relative 'support/worker_plan'
 require 'open3'
 require 'yaml'
 
@@ -9,13 +9,13 @@ class ValidateWorkflowShardingTest < Minitest::Test
   MAIN_PUSH_GATE = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
   PINNED_USE = %r{\A[\w.-]+/[\w./-]+@[0-9a-f]{40}\z}
   AGGREGATOR_KEYS = %w[CHANGES_RESULT DOCS_ONLY TEST_RESULT RUBOCOP_RESULT].freeze
-  MERGED_DURATIONS = (1..8).to_h { ["Test#{it}", it.to_f] }.freeze
   AGGREGATOR_CASES = [
-    [%w[success false success success], true], [%w[success true skipped skipped], true],
+    [%w[success false success success], true], [%w[success true success skipped], true],
     [%w[failure false skipped skipped], false], [%w[cancelled false skipped skipped], false],
     [%w[success false failure success], false], [%w[success false success failure], false],
     [%w[success false skipped success], false], [%w[success false cancelled success], false],
-    [['success', '', 'skipped', 'skipped'], false], [%w[success true failure skipped], false]
+    [['success', '', 'skipped', 'skipped'], false], [%w[success true failure skipped], false],
+    [%w[success true skipped skipped], false], [%w[success true success success], false]
   ].freeze
 
   def setup
@@ -31,14 +31,26 @@ class ValidateWorkflowShardingTest < Minitest::Test
     uses.each { |ref| assert_match(PINNED_USE, ref) && assert_includes(source, "#{ref} # v") }
   end
 
-  def test_distributes_one_durations_snapshot_from_changes_without_cache_calls_in_test
-    restore = step_using(@jobs.fetch('changes'), 'actions/cache/restore@')
+  def test_shards_start_without_waiting_for_another_job
+    assert_empty @jobs.fetch('test').slice('needs', 'if')
+  end
 
-    assert restore['continue-on-error']
-    refute step_using(@jobs.fetch('test'), 'actions/cache/restore@')
-    assert_equal '${{ steps.durations-snapshot.outputs.durations_gz }}',
-                 @jobs.dig('changes', 'outputs', 'durations_gz')
-    assert_snapshot_round_trip
+  def test_shards_check_for_documentation_like_the_changes_job_and_then_do_nothing_more
+    detectors = @jobs.values_at('changes', 'test').map { |job| step_running(job, 'trusted_classifier')['run'] }
+    later = @jobs.dig('test', 'steps').drop_while { it['id'] != 'changes' }.drop(1)
+
+    assert_equal 1, detectors.uniq.size
+    assert(later.all? { it['if'].include?("steps.changes.outputs.docs_only != 'true'") })
+  end
+
+  # A split read from anywhere but the checked-out commit could differ between shards and leave a test in none.
+  def test_every_shard_splits_the_tests_by_the_committed_class_times
+    path = step_running(@jobs.fetch('test'), 'bin/run-tests').dig('env', 'SHAKA_TEST_DURATIONS')
+    times = WorkerPlan.read(File.expand_path("../#{path}", __dir__))
+
+    assert_equal 'test/support/class_times.json', path
+    refute_empty times
+    assert(times.values.all?(&:positive?))
   end
 
   def test_runs_eight_test_shards_with_non_blocking_main_only_duration_uploads
@@ -49,7 +61,7 @@ class ValidateWorkflowShardingTest < Minitest::Test
     assert_equal [(1..8).to_a, false], [job.dig('strategy', 'matrix', 'shard'), job.dig('strategy', 'fail-fast')]
     refute run_env.key?('SHAKA_TEST_SHARD')
     assert_includes run_env.fetch('SHAKA_TEST_DURATIONS_OUT'), MAIN_PUSH_GATE
-    assert_equal [MAIN_PUSH_GATE, true, true],
+    assert_equal ["#{MAIN_PUSH_GATE} && steps.changes.outputs.docs_only != 'true'", true, true],
                  [upload['if'], upload['continue-on-error'], upload.dig('with', 'overwrite')]
   end
 
@@ -62,16 +74,6 @@ class ValidateWorkflowShardingTest < Minitest::Test
     assert_equal '${{ runner.temp }}/rubocop-cache', step_running(job, 'rubocop').dig('env', 'RUBOCOP_CACHE_ROOT')
     assert_equal [MAIN_PUSH_GATE, true], [save['if'], save['continue-on-error']]
     assert step_running(job, 'bin/report-instruction-growth') && step_running(job, 'bin/check-docs-navigation')
-  end
-
-  def test_cache_durations_job_merges_eight_shards_only_on_main_without_blocking_validate
-    job = @jobs.fetch('cache-durations')
-    merge_step = job.fetch('steps').find { |step| step['name'] == 'Merge shard durations' }
-
-    assert_equal %w[changes test], job['needs']
-    assert_includes job['if'], MAIN_PUSH_GATE
-    refute_includes @jobs.dig('validate', 'needs'), 'cache-durations'
-    assert_merge_step_behavior(merge_step.fetch('run'))
   end
 
   def test_validate_aggregator_enforces_required_job_outcomes
@@ -92,40 +94,4 @@ class ValidateWorkflowShardingTest < Minitest::Test
   def step_running(job, text) = job.fetch('steps').find { |step| step['run'].to_s.include?(text) }
 
   def run_step(env, command) = Open3.capture2e(env, 'bash', '-c', command)
-
-  def write_shard_durations(dir, range)
-    range.each { |n| File.write(File.join(dir, "shard-#{n}-durations.json"), %({"Test#{n}":#{n}.0})) }
-  end
-
-  def package_snapshot(dir)
-    pack = @jobs.dig('changes', 'steps').find { it['id'] == 'durations-snapshot' }.fetch('run')
-    out = File.join(dir, 'github_output').tap { File.write(it, '') }
-    assert_predicate run_step({ 'RUNNER_TEMP' => dir, 'GITHUB_OUTPUT' => out }, pack).last, :success?
-    File.read(out).delete_prefix('durations_gz=').strip
-  end
-
-  def assert_snapshot_round_trip
-    unpack = step_running(@jobs.fetch('test'), 'base64 --decode').fetch('run')
-    Dir.mktmpdir('durations-snapshot') do |dir|
-      assert_empty package_snapshot(dir)
-      file = File.join(dir, 'shaka-test-durations.json').tap { File.write(it, '{"AlphaTest":12.345}') }
-      encoded = package_snapshot(dir)
-      FileUtils.rm(file)
-      assert_predicate run_step({ 'RUNNER_TEMP' => dir, 'DURATIONS_GZ' => encoded }, unpack).last, :success?
-      assert_equal '{"AlphaTest":12.345}', File.read(file)
-    end
-  end
-
-  def assert_merge_step_behavior(command)
-    Dir.mktmpdir('merge-step') do |runner_temp|
-      shards = File.join(runner_temp, 'shard-durations').tap { FileUtils.mkdir_p(it) }
-      write_shard_durations(shards, 1..7)
-      refute_predicate run_step({ 'RUNNER_TEMP' => runner_temp }, command).last, :success?
-
-      write_shard_durations(shards, 8..8)
-      output, status = run_step({ 'RUNNER_TEMP' => runner_temp }, command)
-      assert_predicate status, :success?, output
-      assert_equal MERGED_DURATIONS, JSON.parse(File.read(File.join(runner_temp, 'shaka-test-durations.json')))
-    end
-  end
 end

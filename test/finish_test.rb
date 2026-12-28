@@ -10,6 +10,8 @@ class FinishTest < Minitest::Test
   STATUS = Struct.new(:exitstatus) do
     def success? = exitstatus.zero?
   end
+  REGION = "<!-- shaka:begin -->\n<!-- shaka:verification-line -->\n**Validation and review:** UNKNOWN\n" \
+           '<!-- shaka:end -->'
   HEAD = 'a' * 40
   BASE = 'b' * 40
   ISSUE = 'https://github.com/other/tracker/issues/3'
@@ -83,8 +85,7 @@ class FinishTest < Minitest::Test
 
   # A body marker could be pasted by the author, so even a draft under Shaka's warning waits for a person.
   def test_refuses_every_draft
-    blocked = "<!-- shaka:merge-warning:begin -->\n> **Do not merge yet**\n<!-- shaka:merge-warning:end -->\n\n" \
-              "<!-- shaka:begin -->\n<!-- shaka:verification-line -->\n<!-- shaka:end -->"
+    blocked = "<!-- shaka:merge-warning:begin -->\n> Warn\n<!-- shaka:merge-warning:end -->\n\n#{REGION}"
     ['', blocked].each do |body|
       error = assert_raises(Shaka::Error) { plan(PULL.merge('isDraft' => true, 'body' => body)) }
 
@@ -93,7 +94,7 @@ class FinishTest < Minitest::Test
   end
 
   def test_an_earlier_finish_region_without_wip_details_can_be_finished_again
-    body = "Author text\r\n<!-- shaka:begin -->\r\n<!-- shaka:verification-line -->\r\nLine\r\n<!-- shaka:end -->"
+    body = "Author text\n#{REGION}".gsub("\n", "\r\n")
 
     assert_equal HEAD, plan(PULL.merge('body' => body)).fetch('head')
   end
@@ -120,8 +121,7 @@ class FinishTest < Minitest::Test
     error = assert_raises(Shaka::Error) { plan(PULL.merge('body' => quoted)) }
     assert_includes error.message, 'remove them first'
 
-    ours = "<!-- shaka:merge-warning:begin -->\n> warn\n<!-- shaka:merge-warning:end -->\n\n" \
-           "<!-- shaka:begin -->\n<!-- shaka:verification-line -->\n<!-- shaka:end -->"
+    ours = "<!-- shaka:merge-warning:begin -->\n> warn\n<!-- shaka:merge-warning:end -->\n\n#{REGION}"
     assert_equal [HEAD, true], plan(PULL.merge('body' => ours)).values_at('head', 'merge_warning')
     refute plan.fetch('merge_warning')
 

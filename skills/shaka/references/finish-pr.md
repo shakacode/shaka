@@ -7,8 +7,9 @@ https://github.com/OWNER/REPO/pull/N`, or uses the earlier name, `finish`. A pol
 description region and a checkpoint for the PR's final head on the original PR, then hands the PR
 back. A polish opens no PR, never rewrites the author's commits, and never merges, even under Auto;
 at most it adds fix commits on the PR's own branch. Call it a polish when you write to people; the
-helper command is still `finish`. This procedure replaces the workflow; read `shaka workflow` only
-for the parts named below.
+helper command is still `finish`. This procedure replaces the workflow; read
+`shaka workflow --phase ID` only for the phases named below. If the host shortens a phase,
+read the saved output or print that phase in pieces until you’ve read it in full.
 
 <a id="plan-the-finish"></a>
 
@@ -118,7 +119,7 @@ List pushed commits in a details item. Captures from the old head stay labeled w
 While `hosted_checks.pending` lists checks, wait a few minutes and reread, for up to 30 minutes.
 Then name each check still pending in `verification.not_verified`.
 
-Build the content with the keys the Explain phase of `shaka workflow` lists:
+Build the content with the keys that `shaka workflow --phase explain` lists:
 
 - Supply `checkpoint.head` as the full head on every write, and omit `wip`, since the polish does
   not own the PR.
@@ -150,6 +151,8 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
 - Put only this polish's records in `usage.records`; `description` carries valid earlier ones on a
   same-repository PR. On a fork PR, or when no valid implementation record is carried, mark
   implementation usage unavailable in `verification.not_verified`.
+- If the description already summarizes a council, [refresh that summary](council-summary.md).
+  Check formal claims against the published reports. A summary cannot establish review credit.
 - Leave sections another workflow wrote, such as a `## Council review` table, outside Shaka's
   managed markers and link to them rather than copying them in.
 

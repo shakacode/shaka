@@ -99,3 +99,46 @@ class ReviewerCommandTest < Minitest::Test
     raise output unless status.success?
   end
 end
+
+class ReviewerLaunchSettingsTest < Minitest::Test
+  include ReviewerCommandFixture
+
+  def test_an_installed_grok_without_a_model_cannot_displace_a_runnable_reviewer
+    with_repository do |root|
+      result = reviewer(root, '--implementer', 'claude', '--count', '2')
+
+      assert_equal %w[codex claude], result.fetch('reviewers')
+      assert_includes result.fetch('considered').last.fetch('reason'), '--model is required'
+    end
+  end
+
+  def test_a_missing_model_explains_an_empty_slot
+    with_repository do |root|
+      result = reviewer(root, '--implementer', 'claude', '--unavailable', 'codex', '--count', '2')
+      assert_equal ['claude'], result['reviewers']
+      assert_includes result.dig('setup_notices', 0, 'summary'), '--model is required'
+    end
+  end
+
+  def test_disabled_startup_leaves_the_model_to_the_task
+    with_repository do |root|
+      path = File.join(root, '.agents/shaka/config.yml')
+      settings = config
+      settings['review']['startup_check'] = false
+      File.write(path, YAML.dump(settings))
+      assert_equal %w[claude grok], reviewer(root, '--implementer', 'codex', '--count', '2')['reviewers']
+    end
+  end
+
+  def test_effort_can_still_be_chosen_at_launch_when_startup_is_disabled
+    with_repository do |root|
+      path = File.join(root, '.agents/shaka/config.yml')
+      settings = config
+      settings['review']['local_review_agents'] = [{ 'cli' => 'claude', 'effort' => 'maximum' }, { 'cli' => 'codex' }]
+      settings['review']['startup_check'] = false
+      File.write(path, YAML.dump(settings))
+
+      assert_equal %w[claude codex], reviewer(root, '--implementer', 'codex', '--count', '2')['reviewers']
+    end
+  end
+end

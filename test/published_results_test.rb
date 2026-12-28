@@ -47,6 +47,15 @@ class PublishedResultsTest < Minitest::Test
     assert_nil read(render(summary: LINE))
   end
 
+  def test_a_formal_council_summary_cannot_fill_a_missing_provider
+    gap = { 'completed' => 1, 'configured' => 2, 'missing' => ['anthropic'] }
+    summary = 'Formal council on `abcdef1`. Retries remain untested. Cost is unknown.'
+    body = render(VALIDATE, CODEX.merge('status' => 'reported'), summary:, shortfall: gap)
+    assert_includes body.split('<summary>Evidence and limitations</summary>').first, summary
+    assert_includes read(body).fetch('kept_line'), 'codex (host-reported)'
+    assert_includes read(body).fetch('kept_gaps'), '`anthropic` did not'
+  end
+
   def test_a_check_worded_like_the_line_is_never_kept
     assert_nil read(render(checks: [LINE]))
   end

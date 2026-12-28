@@ -9,6 +9,7 @@ module ConfigurationBoundaryFileIO
   OTHER_FILE_IO = %w[
     hosts/antigravity_chat_name.rb hosts/antigravity_towers.rb hosts/antigravity_towers/transcript.rb
     hosts/codex_wake.rb trial/prepare.rb trial/command.rb install/display.rb install/checkout.rb install/official.rb
+    local_review/budget_file.rb
     local_review/usage.rb doctor/installation_identity.rb doctor/cursor_stop_hook.rb local_review/ledger_running.rb
     enforcement_config.rb evidence/command.rb evidence/verification.rb executable_file.rb installer.rb
     install/source.rb install/tree.rb install/checkout_git.rb
@@ -27,7 +28,7 @@ module ConfigurationBoundaryFileIO
     update_check/cache.rb install/session_hook.rb ruby_requirement.rb startup_notice/marks.rb
     evidence/machine_facts.rb evidence/phase_log.rb local_review/custom_instructions.rb local_review/commit_export.rb
     canary/body.rb canary/cli.rb canary/gate.rb canary/run.rb canary/text.rb publication/time_zone.rb
-    publication/comment_attachments.rb
+    publication/comment_attachments.rb publication/installed_skill.rb
     doctor/companion_skills.rb evidence/trusted_command.rb packaged_text.rb local_review/codex_home.rb
     local_review/gemini.rb local_review/opencode.rb usage/antigravity_print_result.rb install/antigravity_plugin.rb
     install/antigravity_plugin_discovery.rb install/antigravity_plugin_verification.rb finish/command.rb

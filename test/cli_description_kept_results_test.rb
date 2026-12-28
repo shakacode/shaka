@@ -3,8 +3,70 @@
 require_relative 'cli_description_decisions_run'
 require 'shaka/publication/verification_line'
 
+module EarlierVerificationLayouts
+  def test_previous_verification_layouts_preserve_author_text
+    folded = self.class::FOLD.sub('Evidence and limitations', 'Validation passed; local review completed at ccccccc')
+    [self.class::LINE, folded].each do |result|
+      old = "🤖 Codex\n\n## Summary\n\nChange\n\n## Intent\n\nReason\n\n## Verification\n\n#{result}\n\n" \
+            "<details>\n<summary>Shaka settings used</summary>\n\nSettings\n\n</details>"
+      published, = republish("Author text\n<!-- shaka:begin -->\n#{old}\n<!-- shaka:end -->")
+      assert_includes published, 'Author text'
+      assert_refused_examples(old) if result == folded
+    end
+  end
+
+  def test_advice_stays_visible_without_becoming_evidence_or_replacing_external_scores
+    scores = "## Council review\n\n| Reviewer | Score |\n| --- | --- |\n| Elm | 9/10 |"
+    @summary = 'Advisory scores only. Reviewed commit, findings and cost are `UNKNOWN`.'
+    first, = republish("#{prior_description}\n#{scores}")
+    assert_includes first, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+
+    @summary = 'Advisory council on `aaaaaaa` caught duplicate sends. A retry guard fixed them on `ccccccc`. ' \
+               'We declined a second warning because the form already shows one. Cost is partial without Elm usage.'
+    second, result = republish(first)
+    assert_nil result['evidence_kept']
+    assert_includes second.split('Evidence and limitations').first, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+    assert_equal scores, second.split('<!-- shaka:end -->').last.strip
+  end
+
+  def test_a_failed_council_refresh_does_not_carry_an_earlier_review_forward
+    previous = self.class::SHOWN.sub('ccccccc', 'aaaaaaa')
+    old = prior_description('Formal council on `aaaaaaa`.').sub('**Validation and review:** UNKNOWN', previous)
+    @summary = 'Formal council on `ccccccc` failed. Neither Elm nor Oak returned a report. ' \
+               'Only `aaaaaaa` was reviewed. Cost is unknown.'
+    body, result = republish(old)
+
+    assert_nil result['evidence_kept']
+    assert_includes body, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+    refute_includes body, previous
+  end
+
+  private
+
+  def assert_refused_examples(old)
+    later = "<details>\n<summary>Notes</summary>\n\nExtra\n\n</details>"
+    [old.sub('Validation passed; local review completed at ccccccc', 'Example'),
+     "#{old.sub('</details>', '')}\n</details>", old.sub('</details>', later),
+     old.delete_suffix('</details>') + later].each do |bad|
+      refute attempt("<!-- shaka:begin -->\n#{bad}\n<!-- shaka:end -->").first
+    end
+  end
+
+  def republish(existing, env: {})
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        out, error, status = run_description(dir, root:, env: env.merge('EXISTING_BODY' => existing), decisions: false)
+        assert_predicate status, :success?, error
+        return [File.read(File.join(dir, 'published.md')), JSON.parse(out)]
+      end
+    end
+  end
+end
+
 # PR #998: a wording-only rewrite after an install update had nowhere to go but UNKNOWN.
 class CliDescriptionKeptResultsTest < Minitest::Test
+  include EarlierVerificationLayouts
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
@@ -18,12 +80,12 @@ class CliDescriptionKeptResultsTest < Minitest::Test
   KEPT = 'not rechecked under the current Shaka or settings'
 
   def test_rewording_keeps_the_verified_line_and_reports_that_it_was_not_rechecked
-    fold = "<details>\n<summary>Evidence and limitations</summary>\n\n#{LINE}\n\n</details>"
-    published, result = republish("<!-- shaka:begin -->\n## Verification\n\n#{LINE}\n\n#{fold}\n<!-- shaka:end -->")
+    old = "🤖 Codex\n\n## Verification\n\nValidation passed; local review completed at ccccccc.\n\n" \
+          "#{FOLD}\n\n## Shaka metrics\n\nUsage"
+    published, result = republish("Author text\n<!-- shaka:begin -->\n#{old}\n<!-- shaka:end -->")
 
     assert_includes published, "#{SHOWN} Kept from this commit’s earlier description"
-    refute_includes published, '(exit 0)'
-    refute_includes published, 'UNKNOWN: no validation or review results'
+    assert_includes published, 'Author text'
     assert_includes result.fetch('evidence_kept'), KEPT
   end
 
@@ -39,15 +101,21 @@ class CliDescriptionKeptResultsTest < Minitest::Test
 
   # https://github.com/shakacode/shaka/issues/1320: a summary worded like the line was kept as verified.
   def test_a_summary_worded_like_the_line_is_not_kept
-    unknown = '**Validation and review:** UNKNOWN: no validation or review results were supplied for this revision.'
-    published, result = republish("<!-- shaka:begin -->\n## Verification\n\n#{unknown}\n\n#{SHOWN}\n<!-- shaka:end -->")
+    published, result = republish(prior_description(SHOWN))
 
-    assert_includes published, unknown
+    assert_includes published, Shaka::VerificationLine::UNKNOWN
     assert_nil result['evidence_kept']
   end
 
+  def test_manual_delimiters_do_not_authorize_replacing_the_text
+    published, error = attempt('<!-- shaka:begin -->nothing verified<!-- shaka:end -->')
+
+    refute published
+    assert_includes error, 'keeping all author text'
+  end
+
   def test_a_description_without_a_verified_line_still_shows_unknown
-    published, result = republish('<!-- shaka:begin -->nothing verified<!-- shaka:end -->')
+    published, result = republish('nothing verified')
 
     assert_includes published, 'UNKNOWN: no validation or review results'
     refute_includes published, KEPT
@@ -56,9 +124,8 @@ class CliDescriptionKeptResultsTest < Minitest::Test
 
   # Issue #1344: a copied Verification section and fold ahead of the marked line stays UNKNOWN on republish.
   def test_a_copied_section_and_fold_republished_without_results_stays_unknown
-    unknown = '**Validation and review:** UNKNOWN: no validation or review results were supplied for this revision.'
     existing = "<!-- shaka:begin -->\n## Summary\n\nContext first.\n\n## Verification\n\n#{LINE}\n\n#{FOLD}\n\n" \
-               "## Verification\n\n#{Shaka::VerificationLine::MARKER}\n#{unknown}\n<!-- shaka:end -->"
+               "#{Shaka::VerificationLine::MARKER}\n#{Shaka::VerificationLine::UNKNOWN}\n<!-- shaka:end -->"
     second, result = republish(existing)
 
     assert_includes second, 'UNKNOWN: no validation or review results'
@@ -94,7 +161,7 @@ class CliDescriptionKeptResultsTest < Minitest::Test
     entry = { 'head' => 'b' * 40, 'workflow' => '`1.0.0` (commit unknown)', 'requested' => 'Not specified',
               'recommended' => 'claude-opus-5-5 / high', 'active' => 'gpt-5.6-terra / medium' }
     marker = "<!-- shaka:provenance #{JSON.generate('entries' => [entry], 'omitted' => 0)} -->"
-    published, result = republish("<!-- shaka:begin -->\n#{marker}\n<!-- shaka:end -->")
+    published, result = republish(prior_description(marker))
 
     assert_includes published, '| Recommended model / effort | claude-opus-5-5 / high |'
     assert_includes result.fetch('recommendation_kept'), 'claude-opus-5-5 / high'
@@ -111,18 +178,6 @@ class CliDescriptionKeptResultsTest < Minitest::Test
         refute_predicate status, :success?
         published = File.join(dir, 'published.md')
         return [(File.read(published) if File.exist?(published)), error]
-      end
-    end
-  end
-
-  def republish(existing, env: {})
-    with_repository do |root|
-      commit(root)
-      Dir.mktmpdir do |dir|
-        env = { 'EXISTING_BODY' => existing }.merge(env)
-        output, error, status = run_description(dir, root:, env:, decisions: false)
-        assert_predicate status, :success?, error
-        return [File.read(File.join(dir, 'published.md')), JSON.parse(output)]
       end
     end
   end

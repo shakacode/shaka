@@ -24,7 +24,7 @@ class ReviewerSelectionTest < Minitest::Test
     note = select(['claude'], count: 2).fetch('note')
 
     assert_includes note, 'Run codex'
-    assert_includes note, 'Also run claude'
+    assert_includes note, 'Also run grok'
     refute_includes select(['claude']).fetch('note'), 'Also run'
   end
 
@@ -48,6 +48,16 @@ class ReviewerSelectionTest < Minitest::Test
 
     assert_equal 'different_provider', result.fetch('outcome')
     assert_equal 'grok', result.fetch('reviewer')
+  end
+
+  def test_availability_explains_a_skip_before_missing_launch_settings
+    codex, grok = %w[codex grok].map { |id| Shaka::ReviewAttestation.parse(id) }
+    selector = Shaka::ReviewerSelection.new(reviewers: ROSTER, count: 2,
+                                            implementers: [Shaka::ReviewAttestation.parse('claude')],
+                                            unavailable: [codex], not_set_up: ['xai/grok'])
+    result = selector.call(refusals: { codex => 'bad settings', grok => 'missing model' })
+
+    assert_equal(['unavailable', 'not set up on this machine'], result.fetch('considered').drop(1).map { it['reason'] })
   end
 
   def test_uses_the_implementation_provider_when_no_other_is_available

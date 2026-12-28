@@ -6,9 +6,7 @@ class PackageTest < Minitest::Test
   include PackageTestHelpers
 
   def test_built_gem_runs_its_commands_without_the_source_checkout
-    archive = File.join(@directory, 'pilot.gem')
-    run_gem('build', 'shaka.gemspec', '--output', archive, chdir: ROOT)
-    run_gem('install', '--local', '--no-document', archive)
+    install_gem
     check_commands
     assert_includes run_executable('shaka-install', '--help'), 'Usage: '
     run_gem('uninstall', 'shaka', '--all', '--executables', '--ignore-dependencies')
@@ -28,9 +26,7 @@ class PackageTest < Minitest::Test
   end
 
   def test_built_gem_distributes_the_declared_license
-    archive = File.join(@directory, 'licensed.gem')
-    run_gem('build', 'shaka.gemspec', '--output', archive, chdir: ROOT)
-    package = Gem::Package.new(archive)
+    package = Gem::Package.new(gem_archive)
     assert_equal ['MIT'], package.spec.licenses
     package.extract_files(File.join(@directory, 'unpacked'))
     %w[LICENSE skills/shaka/THIRD_PARTY_NOTICES].each do |path|
@@ -39,9 +35,7 @@ class PackageTest < Minitest::Test
   end
 
   def test_built_gem_contains_agent_guides_and_excludes_public_documentation
-    archive = File.join(@directory, 'guides.gem')
-    run_gem('build', 'shaka.gemspec', '--output', archive, chdir: ROOT)
-    files = Gem::Package.new(archive).spec.files
+    files = Gem::Package.new(gem_archive).spec.files
 
     %w[README.gem.md CHANGELOG.md skills/shaka/SKILL.md skills/shaka/config/workflow.yml
        skills/shaka/references/review.md skills/shaka/references/writing.md
@@ -52,17 +46,14 @@ class PackageTest < Minitest::Test
   end
 
   def test_packaged_markdown_links_resolve_inside_the_package
-    archive = File.join(@directory, 'links.gem')
-    run_gem('build', 'shaka.gemspec', '--output', archive, chdir: ROOT)
     destination = File.join(@directory, 'links')
-    Gem::Package.new(archive).extract_files(destination)
+    Gem::Package.new(gem_archive).extract_files(destination)
 
     assert_packaged_links(destination)
   end
 
   def test_built_gem_excludes_repository_internal_trust_files
-    run_gem('build', 'shaka.gemspec', '--output', archive = File.join(@directory, 'trust.gem'), chdir: ROOT)
-    refute_empty(files = Gem::Package.new(archive).spec.files)
+    refute_empty(files = Gem::Package.new(gem_archive).spec.files)
     assert_empty files.grep(%r{\Ainternal/})
     [%r{(?:\A|/)trusted-github-actors\.ya?ml\z}, %r{\A\.agents/}].each { |pattern| assert_empty files.grep(pattern) }
   end

@@ -3,6 +3,7 @@
 require_relative 'cli_description_decisions_run'
 require_relative 'agent_time_fixture'
 require 'shaka/publication/task_timing'
+require 'shaka/publication/publication'
 require 'shaka/publication/timeline_steps'
 require 'shaka/publication/throughput_stats'
 require 'shaka/github/timings_comment'
@@ -127,7 +128,7 @@ class CliDescriptionTimingsTest < Minitest::Test
   def carried_body
     step = { 'id' => 'c' * 16, 'command' => 'evidence run', 'check' => 'validate', 'at' => '2026-10-18T08:05:00Z',
              'duration_ms' => 805_000, 'exit' => 0, 'machine' => 'm1' }
-    "<!-- shaka:begin -->\n#{Shaka::TimelineSteps.hidden([step])}\n<!-- shaka:end -->\n"
+    prior_description(Shaka::TimelineSteps.hidden([step]))
   end
 end
 
@@ -209,7 +210,7 @@ class CliDescriptionTimingsCarryTest < Minitest::Test
   # The update carries the steps of the comment it edits, and any a description left inline kept from a failed edit.
   def test_a_later_update_carries_the_steps_its_comment_holds
     comment = own(40).merge('body' => "#{MARK}\n🤖 earlier\n\n#{Shaka::TimelineSteps.hidden([carried_step('d')])}")
-    [["<!-- shaka:begin -->\n<!-- shaka:end -->\n", ['d' * 16]],
+    [['', ['d' * 16]],
      [described(carried_step('c')), ['c' * 16, 'd' * 16]]].each do |body, ids|
       published, files, = publish_with_comment('PR_COMMENTS' => JSON.generate([comment]), 'EXISTING_BODY' => body)
 
@@ -241,7 +242,7 @@ class CliDescriptionTimingsCarryTest < Minitest::Test
       'duration_ms' => 60_000, 'exit' => 0 }
   end
 
-  def described(step) = "<!-- shaka:begin -->\n#{Shaka::TimelineSteps.hidden([step])}\n<!-- shaka:end -->\n"
+  def described(step) = prior_description(Shaka::TimelineSteps.hidden([step]))
 
   def carried_ids(text) = Shaka::TimelineSteps.from_text(text).first.map { it['id'] }
 end
@@ -350,6 +351,34 @@ end
 # A description the write will refuse leaves the timings comment alone.
 class CliDescriptionTimingsRefusalTest < Minitest::Test
   include CliTimingsCommentRun
+
+  def test_a_fenced_list_example_preserves_the_verification_and_author_text
+    @summary = "Try this command.\n\n- ~~~\n  Example command\n  ~~~"
+    body = publish_timings('EXISTING_BODY' => 'Author text', 'PR_COMMENTS' => JSON.generate([own(40)]))
+
+    assert_includes body, 'Example command'
+    assert_includes body, 'Author text'
+    assert_equal :recognized, Shaka::DescriptionState.read(body)
+  end
+
+  def test_a_warning_that_would_insert_the_description_inside_code_cannot_write
+    body = "<!-- shaka:merge-warning:begin -->\n~~~\n<!-- shaka:merge-warning:end -->\n~~~"
+    status, files = attempt_with_comment({ 'EXISTING_BODY' => body, 'PR_COMMENTS' => JSON.generate([own(40)]) })
+
+    refute_predicate status, :success?
+    refute_match(%r{repos/.*"(PATCH|POST|DELETE)"}, files['gh-log'])
+  end
+
+  def test_a_renderer_missing_verification_cannot_write
+    original = Shaka::Publication.method(:description)
+    Shaka::Publication.define_singleton_method(:description) { |*, **| "Missing verification.\n" }
+    status, files = attempt_with_comment({ 'PR_COMMENTS' => JSON.generate([own(40)]) })
+
+    refute_predicate status, :success?
+    refute_match(%r{repos/.*"(PATCH|POST|DELETE)"}, files['gh-log'])
+  ensure
+    Shaka::Publication.define_singleton_method(:description, original)
+  end
 
   def test_a_malformed_managed_region_leaves_the_comment_alone
     body = "<!-- shaka:begin -->\nold\n<!-- shaka:begin -->\nmore\n<!-- shaka:end -->"

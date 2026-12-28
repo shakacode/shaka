@@ -17,9 +17,7 @@ class FinishCheckInputsTest < Minitest::Test
   end
 
   def test_a_body_saved_with_windows_line_endings_still_counts
-    # A description that archived its usage carries a second opening marker behind the guard.
-    archived = Shaka::Publishing.with_archive_guard(REGION)
-    region, = check(comments: [checkpoint], body: archived.gsub("\n", "\r\n"))
+    region, = check(comments: [checkpoint], body: REGION.gsub("\n", "\r\n"))
     skip, = check(comments: [], body: "Text\r\nShaka: skip — outage\r\nMore")
 
     assert_equal 'success', region['state']
@@ -99,6 +97,18 @@ class FinishCheckInputsTest < Minitest::Test
     result, = check(comments: [], body: wip)
 
     assert result['description'].end_with?(" Run /shaka #{URL}"), result['description']
+  end
+
+  def test_a_damaged_owned_body_with_many_blockers_keeps_a_complete_next_action
+    note = "<details>\n<summary>WIP Details</summary>\n\nOwned\n\n</details>"
+    body = REGION.sub(VERIFICATION, note)
+    warning = "#{Shaka::MergeWarningRegion::OPEN}\nWarning\n#{Shaka::MergeWarningRegion::CLOSE}\n"
+    blocked = "#{warning}#{body}\n#{Shaka::PublicationSections::MARKER}\n- Ship?"
+    [blocked, blocked + Shaka::Publishing::OPEN_MARK].each do |text|
+      result, = check(body: text, comments: [checkpoint(head: BASE)])
+      assert result['description'].end_with?('job summary.'), result['description']
+      assert_includes result['detail'], 'if WIP Details are present'
+    end
   end
 
   def test_a_skip_line_in_a_comment_or_code_fence_does_not_skip

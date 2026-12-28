@@ -1,7 +1,9 @@
 # 0012: Load workflow phases as a task reaches them
 
 Status: deferred on 2026-11-25; not approved and not implemented. Read
-[Why this is deferred](#why-this-is-deferred) before reopening it.
+[Why this is deferred](#why-this-is-deferred) before reopening it. On 2026-12-26 the
+maintainer approved only the `--phase` command, with
+[no phase deferred](#reopened-on-2026-12-26-print-one-phase-defer-none).
 Date: 2026-11-25. Tracks [issue #1249](https://github.com/shakacode/shaka/issues/1249).
 
 ## Context
@@ -346,3 +348,86 @@ publication, and the branch was never pushed.
 
 A future attempt needs `description` itself to check or return the judgment guidance;
 a pointer alone is not enough.
+
+### Reopened on 2026-12-26: print one phase, defer none
+
+The maintainer reopened the issue to measure again. Startup had grown, but the stronger
+finding was that the full text often does not reach the agent, or does not stay.
+
+**Startup size** at `e96722d1`, on the report's normalized paths. The last two rows only
+drop phases; they leave out the index and the rules that would move to Always.
+
+| Startup text | Words | Claude (`claude-opus-5-5`) | Codex (`gpt-6.1-sol`) |
+| --- | ---: | ---: | ---: |
+| `c6bf518b` | 12,753 | 30,416 | 20,670 |
+| `e96722d1` | 14,338 | 34,378 | 23,292 |
+| Without Explain and Finish | 8,240 | 19,490 | 13,593 |
+| Intake, Plan, Always, and Code quality | 5,070 | 11,984 | 8,676 |
+
+`claude auth status` reported a claude.ai Max subscription and `codex login status` a
+ChatGPT login. Both API-key variables were unset.
+
+**Delivery and retention.** The sample is 82 Claude Code sessions on one maintainer
+machine that ran `shaka workflow` from 2026-11-08 to 2026-12-26.
+
+- Claude Code replaces command output over about 30,000 characters with a 2 KB preview
+  and a file path. The workflow is 99,000. In 66 sessions the first load returned the
+  preview. Most agents then read the file, but 7 of the 66 never saw every phase heading.
+- Codex cuts the middle out of output over about 40,000 characters. Asking the shell
+  command for more did not help; only a separate limit on the outer call did. The sample
+  had too few Codex deliveries for a miss rate.
+- 32 sessions were summarized after loading the workflow. A summary was followed by an
+  Explain or Finish command 47 times. In 37 of those, neither phase's opening text had
+  returned to context. The summary may still have carried some rules.
+- No defect in a PR was traced to any of this.
+
+**Why deferral stays on hold.** 77 of the 82 sessions reached a push, publication, or
+handoff command, so most tasks would load the later phases anyway. None of them counts for
+`handoff` alone. The 53% above comes from an older sample and leaves out pushes. Deferring Explain and
+Finish would save about 14,900 Claude tokens until then, or $0.16 a session in cache
+reads at Opus 5.5 rates. Of the 42 audited rules in those two phases, only the agent
+enforces 36. Pointers remain weak: 7 of 16 sessions read `guidance pr_evidence` before
+their first `description` on this repository.
+
+**What changed instead.** `shaka workflow --phase ID` prints one phase whole, and
+`always` prints the standing rules. Bare `shaka workflow` still prints everything.
+`SKILL.md` tells the agent to load every part separately when the host shortens the
+output, and again after each summary. The rule sits in `SKILL.md` because Claude Code
+restored that file after at least 19 of 26 summaries, while a rule in Always would be
+lost with the workflow. A test keeps every phase under 30,000 characters. Explain has
+about 2,900 to spare. Antigravity cuts output near 9,800 characters, which six of the eight
+parts exceed, so there the agent falls back to the saved file.
+
+A host that keeps part of a cut output pays for that part twice. For Codex that is up to
+about 10,000 tokens a task, estimated from its limit rather than measured. Antigravity also
+pays again for the kept part of each phase it cuts.
+
+**Trials.** The first wording told the agent to run `workflow --phase ID` for every part.
+A fresh Codex session ran all eight commands, printed only headings and matching lines
+into its context, and reported the workflow loaded. The wording now says to print each
+part unfiltered and read it in full. With it, one fresh Claude Code session and one fresh
+Codex session each got a shortened first load and then printed every line of all eight
+parts. Two more sessions, one per host, loaded the workflow, were summarized, and were
+told only to continue after Verify. Claude Code used `/compact`; Codex was given a low
+automatic limit. Each reread `always` and then `explain` in full before taking an Explain
+step. Codex first reread `SKILL.md`, which its summary had dropped.
+
+**Why a summary reloads everything.** Those trials used a narrower rule: reread `always` and
+the current phase, then each other phase before using it. Review found steps whose rules sit
+in another phase: a push, a local review, and GitHub comments. Naming those in `SKILL.md`
+worked in two more Claude Code trials, but the next review found three more: staging a
+repair, merging, and publishing during Finish. These are the same cross-phase rules that keep
+deferral on hold. Reloading all eight parts leaves none to list and makes `SKILL.md` shorter.
+It costs about 33,000 Claude tokens a summary; the narrower rule already reread four or five
+parts in those two trials.
+
+With the final rule, three more sessions reread every part after a summary. One Claude Code
+and one Codex session, each holding an unstaged repair, put `evidence guard` before staging.
+A Claude Code session about to merge compared the PR base with the planned one, which only
+Plan spells out. Each case is one session, and a full delivery is untested.
+
+**Evidence for the next attempt.** The local call log records the phase each
+successful `workflow --phase` call printed as `workflow_phase`. Once a phase is deferred,
+a command from it with no earlier load is a miss, and step 5 of [If this reopens](#if-this-reopens) says why
+that count is a lower bound. The log does not record summaries, so checking reloads after one
+also needs the session transcript.

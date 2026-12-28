@@ -37,6 +37,10 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          # Tests do not ship, and every alert raised in them was dismissed. Skipping them cut analysis from 94s to 67s.
+          config: |
+            paths-ignore:
+              - test
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"

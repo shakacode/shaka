@@ -3,6 +3,7 @@
 require 'open3'
 require 'shaka/branch_head/command'
 require 'tmpdir'
+require_relative 'support/git_template_fixture'
 
 # Real Git for branch-head tests: a bare origin, this task's clone, and a teammate's clone of the same branch.
 module BranchHeadFixture
@@ -13,16 +14,26 @@ module BranchHeadFixture
     @origin = File.join(@dir, 'origin.git')
     @task = File.join(@dir, 'task')
     @teammate = File.join(@dir, 'teammate')
-    git(@dir, 'init', '--quiet', '--bare', '--initial-branch=main', @origin)
-    git(@dir, 'clone', '--quiet', @origin, @task)
-    commit(@task, 'base')
-    git(@task, 'push', '--quiet', 'origin', 'HEAD:main')
-    git(@task, 'switch', '--quiet', '-c', BRANCH)
+    template = GitTemplateFixture.fetch(:branch_head) { |dir| build_branch_template(dir) }
+    origin = File.join(template, 'origin.git')
+    GitTemplateFixture.copy(origin, @origin)
+    GitTemplateFixture.copy(File.join(template, 'task'), @task)
+    GitTemplateFixture.rewrite_git_config(@task, origin => @origin)
   end
 
   def teardown = FileUtils.remove_entry(@dir)
 
   private
+
+  def build_branch_template(dir)
+    origin = File.join(dir, 'origin.git')
+    task = File.join(dir, 'task')
+    git(dir, 'init', '--quiet', '--bare', '--initial-branch=main', origin)
+    git(dir, 'clone', '--quiet', origin, task)
+    commit(task, 'base')
+    git(task, 'push', '--quiet', 'origin', 'HEAD:main')
+    git(task, 'switch', '--quiet', '-c', BRANCH)
+  end
 
   def branch_head = Shaka::BranchHead.new(root: @task)
 

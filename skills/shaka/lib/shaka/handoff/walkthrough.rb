@@ -79,7 +79,7 @@ module Shaka
         return true if walkthrough_reader.pending?
 
         body = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")['body'].to_s
-        DecisionLabels.asks_for_decisions?(Publishing.managed_region(body.gsub("\r\n", "\n")).to_s)
+        DecisionLabels.asks_for_decisions?(body, managed_only: true)
       end
 
       def walkthrough_reader = @walkthrough_reader ||= Walkthrough.new(@github)

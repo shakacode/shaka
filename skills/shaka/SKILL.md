@@ -50,3 +50,9 @@ For a task, continue below.
 Run the trusted helper's `workflow` command now and follow the complete validated procedure it
 prints. If loading or validation fails, stop and report the error instead of
 reconstructing the workflow from memory.
+
+When the host shortens that output, such as to a preview or with its middle cut out, and each
+time it summarizes this chat, read every part in full before continuing: print
+`workflow --phase ID` in a separate call, unfiltered, for each of `intake`, `plan`, `implement`,
+`verify`, `explain`, `review`, `finish`, and `always`. If the host shortens one of those too,
+read the file it saved or print that part in pieces.

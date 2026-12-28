@@ -80,7 +80,7 @@ module Shaka
        *progress, *@assessment_view.unavailable, coverage, usage_link,
        *LocalReviewSetupNotices.lines(final_rounds, @provider_coverage), *fallback_notice,
        *settings_notice, *@bound.lines,
-       *LocalReviewBudget.notice(@task_budget, completed: @rounds.size, describe_slots: !progress.empty?)]
+       *LocalReviewBudget.notice(@task_budget, completed: @rounds.size, style: progress.empty? ? :compact : :progress)]
     end
 
     # Helper-written right under the title, where the hosted review reads which reviewers Shaka launched

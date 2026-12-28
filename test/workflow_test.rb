@@ -79,6 +79,35 @@ class WorkflowConfigTest < Minitest::Test
   end
 end
 
+class WorkflowCallLogTest < Minitest::Test
+  COMMAND = SHAKA_COMMAND
+
+  def test_call_log_names_the_phase_a_call_printed
+    Dir.mktmpdir do |directory|
+      log = File.join(directory, 'calls.jsonl')
+      [[], %w[--phase explain]].each do |arguments|
+        Open3.capture2e({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', *arguments)
+      end
+
+      assert_equal([nil, 'explain'], File.readlines(log).map { |line| JSON.parse(line)['workflow_phase'] })
+    end
+  end
+
+  # Implement fits in Ruby's output buffer, so only the flush can find the closed pipe.
+  def test_call_log_names_no_phase_when_the_output_was_never_delivered
+    Dir.mktmpdir do |directory|
+      log = File.join(directory, 'calls.jsonl')
+      reader, writer = IO.pipe
+      reader.close
+      refute system({ 'SHAKA_CALL_LOG' => log }, *COMMAND, 'workflow', '--phase', 'implement', out: writer, err: File::NULL)
+
+      refute_includes JSON.parse(File.read(log)), 'workflow_phase'
+    ensure
+      writer&.close
+    end
+  end
+end
+
 class WorkflowCommandTest < Minitest::Test
   COMMAND = SHAKA_COMMAND
   GUIDE_LINK = /\]\(<([^>]+\.md)(?:#([\w-]+))?>\)/
@@ -111,6 +140,44 @@ class WorkflowCommandTest < Minitest::Test
     assert_includes output, 'Usage: shaka workflow'
   end
 
+  def test_phases_loaded_one_by_one_hold_the_same_text_as_the_full_workflow
+    full = workflow
+    parts = Shaka::Workflow::PARTS.map { |id| workflow('--phase', id) }
+
+    assert_equal full[/^## 1\. Intake.*/m], parts.join("\n")
+  end
+
+  # Claude Code shows a preview of longer command output instead of the text, so a longer phase never
+  # arrives whole. The path stands in for an installed package, so the checkout's location cannot matter.
+  def test_each_phase_fits_claude_codes_output_limit
+    Shaka::Workflow::PARTS.each do |id|
+      text = workflow('--phase', id).gsub(Shaka::Workflow::PACKAGE_ROOT, '/Users/username/.local/share/shaka/source')
+
+      assert_operator text.length, :<, 30_000, "#{id} is too long to arrive whole"
+    end
+  end
+
+  def test_a_second_phase_is_refused_instead_of_dropped
+    output, status = Open3.capture2e(*COMMAND, 'workflow', '--phase', 'review', '--phase', 'finish')
+
+    refute_predicate status, :success?
+    assert_includes output, 'one phase per call'
+  end
+
+  def test_unknown_phase_fails_with_the_accepted_names
+    output, status = Open3.capture2e(*COMMAND, 'workflow', '--phase', 'deploy')
+
+    refute_predicate status, :success?
+    assert_includes output, Shaka::Workflow::PARTS.join(', ')
+  end
+
+  def test_broken_template_in_another_phase_still_fails_one_phase
+    config = Shaka::WorkflowConfig.load
+    config.fetch('phases').last['body'] = '{{config_missing}}'
+
+    assert_raises(Shaka::Error) { Shaka::Workflow.new([]).render(config, part: 'intake') }
+  end
+
   def test_rendered_guide_links_resolve_to_existing_headings
     output, status = Open3.capture2e(*COMMAND, 'workflow')
     links = output.scan(GUIDE_LINK)
@@ -141,6 +208,12 @@ class WorkflowCommandTest < Minitest::Test
   end
 
   private
+
+  def workflow(*)
+    output, status = Open3.capture2e(*COMMAND, 'workflow', *)
+    assert_predicate status, :success?, output
+    output
+  end
 
   def heading_slugs(file)
     File.readlines(file, encoding: 'UTF-8').grep(/\A#+ /).map do |line|

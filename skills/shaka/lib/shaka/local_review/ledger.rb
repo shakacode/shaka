@@ -9,6 +9,7 @@ require_relative 'ledger_batch'
 require_relative 'ledger_host_rounds'
 require_relative 'ledger_running'
 require_relative 'budget'
+require_relative 'budget_file'
 require_relative 'timing'
 require_relative 'triage_history'
 require_relative '../repository_config/review_schema'
@@ -85,14 +86,13 @@ module Shaka
     include LocalReviewTriageHistory
     include LocalReviewAttemptHistory
 
-    class RoundCap < Error; end
-
     attr_reader :path
 
     # Only `review run` can start a ledger, so only it needs the checkout to keep the ledger out of.
     # The path resolves its directory's links, so every spelling of one ledger, such as `/tmp` and
     # `/private/tmp` on macOS, names the same running marks.
     def initialize(path, root: nil, directory: nil)
+      LocalReviewBudgetFile.check_ledger_name!(path)
       directory = File.realpath(directory || File.dirname(File.expand_path(path)))
       @path = File.join(directory, File.basename(path))
       raise Error, '--ledger must be outside the candidate checkout' if

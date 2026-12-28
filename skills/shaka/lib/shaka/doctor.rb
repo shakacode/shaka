@@ -52,7 +52,7 @@ module Shaka
       root = File.realpath(options.fetch(:root, '.'))
       return ReviewerProbe.run(root:, **probe_options(options)) if options[:startup_review]
 
-      subject = new(root:, host: options[:host], probe: probe_options(options))
+      subject = new(root:, **options.slice(:host, :base), probe: probe_options(options))
       puts subject.report
       StartupNotice::Marks.doctor_ran
       subject.blocked? ? 1 : 0
@@ -69,19 +69,19 @@ module Shaka
     end
 
     def self.help(parser)
-      puts parser
-      0
+      puts(parser) || 0
     end
 
     private_class_method :report, :report_installation, :help
 
-    def initialize(root:, host: nil, environment: ENV, system: System.default, probe: nil)
+    def initialize(root:, host: nil, environment: ENV, system: System.default, **options)
+      probe = options.delete(:probe)
       @root = root
       @stated = !host.nil?
       @host = host || Usage.detected_host
       @t3_code = T3Code.active?(environment)
       @source = Checks.new(root: root, host: @host, environment: environment, system: system,
-                           probe_reviewers: !probe.nil?)
+                           probe_reviewers: !probe.nil?, **options)
       @probe = ReviewerProbe.new(root:, path: environment.fetch('PATH', ''), **probe) if probe
     end
 

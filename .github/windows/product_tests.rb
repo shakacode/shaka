@@ -17,7 +17,8 @@ module WindowsProductTests
   GROUPS = {
     'start-tests' => START,
     'review-tests' => REVIEW,
-    'install-tests' => (SESSION_HOOK + UPDATE).freeze,
+    'install-tests' => SESSION_HOOK,
+    'update-tests' => UPDATE,
     'repair-tests' => REPAIR,
     'antigravity-tests' => %w[test/antigravity_install_test.rb].freeze
   }.freeze

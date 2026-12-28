@@ -75,7 +75,7 @@ module Shaka
     # and the decisions clear next.
     def refuse_merge_over_decisions!(github, head)
       body = github.api("repos/#{github.repository}/pulls/#{github.number}")['body'].to_s
-      return unless DecisionLabels.asks_for_decisions?(Publishing.managed_region(body.gsub("\r\n", "\n")).to_s)
+      return unless DecisionLabels.asks_for_decisions?(body, managed_only: true)
       return if MergeWarningRegion.awaiting?(body, github.repository, head)
 
       raise Error, 'The description still lists decisions. Publish an empty list once they are answered, or ' \

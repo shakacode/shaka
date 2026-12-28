@@ -111,7 +111,7 @@ class RunTestsChangedTest < Minitest::Test
   end
 
   def run_runner(log, managed: true, selection: %w[--changed main])
-    command = ['bundle', 'exec', RbConfig.ruby, File.join(@root, 'bin/run-tests'), *selection]
+    command = [RbConfig.ruby, '-rbundler/setup', File.join(@root, 'bin/run-tests'), *selection]
     environment = runner_environment(log)
     environment['SHAKA_MANAGED_PHASE_LOG'] = log if managed
     Open3.capture2e(environment, *command, chdir: @root)

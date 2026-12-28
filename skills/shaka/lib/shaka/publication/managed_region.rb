@@ -11,7 +11,9 @@ module Shaka
     ARCHIVE_GUARD = "#{CLOSE_MARK}\n<!-- shaka:usage-archive:v2; update Shaka; " \
                     "do not remove this guard or archive references -->\n#{OPEN_MARK}".freeze
 
-    def self.without_archive_guard(body) = body.sub(ARCHIVE_GUARD, CLOSE_MARK)
+    GUARD_PATTERN = Regexp.union(ARCHIVE_GUARD, ARCHIVE_GUARD.gsub("\n", "\r\n"))
+
+    def self.without_archive_guard(body) = body.sub(GUARD_PATTERN, CLOSE_MARK)
     def self.with_archive_guard(body) = body.sub(CLOSE_MARK, ARCHIVE_GUARD)
 
     # Only text between one opening and one later closing marker is the helper's own.

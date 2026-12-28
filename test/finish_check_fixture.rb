@@ -8,7 +8,8 @@ module FinishCheckFixture
   HEAD = 'a' * 40
   BASE = 'b' * 40
   URL = 'https://github.com/owner/repo/pull/7'
-  REGION = "Author text\n<!-- shaka:begin -->\nShaka description\n<!-- shaka:end -->\n"
+  VERIFICATION = "<!-- shaka:verification-line -->\n**Validation and review:** UNKNOWN"
+  REGION = "Author text\n<!-- shaka:begin -->\n#{VERIFICATION}\nShaka description\n<!-- shaka:end -->\n".freeze
   # Current repository permissions; anyone else reads.
   WRITERS = { 'dev' => 'write', 'maintainer' => 'admin' }.freeze
   # The template's exempt authors.

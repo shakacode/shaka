@@ -40,7 +40,8 @@ module Shaka
     # share one number space per repository, so `number` names either.
     TAGS = { 'repository' => %r{\A[A-Za-z0-9][\w.-]*/[\w.-]+\z}, 'number' => /\A[1-9]\d{0,9}\z/,
              'head' => /\A[0-9a-f]{40}\z/, 'tree' => /\A[0-9a-f]{40}\z/, 'provider' => /\A[a-z][a-z0-9-]*\z/,
-             'model' => %r{\A[A-Za-z0-9][\w.:+/-]*\z}, 'effort' => /\A[a-z][a-z-]*\z/ }.freeze
+             'model' => %r{\A[A-Za-z0-9][\w.:+/-]*\z}, 'effort' => /\A[a-z][a-z-]*\z/,
+             'workflow_phase' => /\A[a-z]+\z/ }.freeze
     MAX_TAG_LENGTH = 100
     # The host's own session ID, so a retrospective can match each line to its chat. It stays in this
     # local file; nothing that publishes steps copies it.

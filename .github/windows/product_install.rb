@@ -30,13 +30,14 @@ module WindowsProductInstall
   end
 
   # The home's global config asks Git to convert line endings, as a user's own setting can. Before the
-  # scenario runs, Git must report reading true from that file, and a plain clone under the home must
+  # scenario runs, Git must report reading true from that file, and a control checkout must
   # give the launcher a carriage return, so a launcher that keeps LF afterwards shows the override worked.
   def install_home(home, branch)
     File.write(File.join(home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
     check_inherited(home, branch)
     output, success, source = yield
-    stored = !carriage_return?(File.join(home, '.local/share/shaka/source'))
+    launcher = File.join(home, '.local/share/shaka/source', HELPER)
+    stored = File.file?(launcher) && !File.binread(launcher).include?("\r")
     puts "  installed #{HELPER} keeps stored line endings: #{stored}"
     [output, success && stored, source]
   end
@@ -46,13 +47,19 @@ module WindowsProductInstall
   def check_inherited(home, branch)
     environment = home_environment(home)
     origin, status = Open3.capture2(environment, *%w[git config --show-origin -z core.autocrlf], chdir: home)
-    puts "  inherited core.autocrlf: #{origin.split("\0").join(' ')}"
     raise 'Git did not read core.autocrlf=true from the fresh home' unless status.success? && from_home?(origin, home)
 
-    cloned = system(environment, 'git', 'clone', '--quiet', '--branch', branch, root, 'control', chdir: home)
-    raise 'a plain clone under this home kept LF' unless cloned && launcher(File.join(home, 'control'))&.include?("\r")
+    check_control_checkout(environment, home, branch)
+  end
 
-    puts "  plain clone converts #{HELPER}: true"
+  def check_control_checkout(environment, home, branch)
+    control = File.join(home, 'control')
+    # Only the launcher is inspected. Leave the actual installer clones complete.
+    system(environment, 'git', 'clone', '-q', '-n', '--branch', branch, root, control, chdir: home, exception: true)
+    # Populate the index first so checkout honors committed .gitattributes.
+    system(environment, 'git', 'read-tree', 'HEAD', chdir: control, exception: true)
+    system(environment, 'git', 'checkout-index', '--', HELPER, chdir: control, exception: true)
+    raise 'control checkout kept LF' unless File.binread(File.join(control, HELPER)).include?("\r")
   end
 
   # Git's NUL-separated output leaves the path unquoted. Compares files rather than spellings, since
@@ -61,14 +68,6 @@ module WindowsProductInstall
     path, value = origin.dup.force_encoding(Encoding::UTF_8).match(/\Afile:([^\0]+)\0([^\0]*)\0\z/)&.captures
     value == 'true' && File.identical?(path.to_s, File.join(home, '.gitconfig'))
   end
-
-  def launcher(checkout)
-    path = File.join(checkout, HELPER)
-    File.binread(path) if File.file?(path)
-  end
-
-  # A missing launcher counts as converted, so a failed install cannot pass the byte check.
-  def carriage_return?(checkout) = launcher(checkout)&.include?("\r") != false
 
   # The fresh home's Git settings, with none of the runner's GIT_* variables pointing elsewhere,
   # and the PATH a PowerShell user's installer gets.

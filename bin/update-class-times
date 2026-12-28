@@ -1,0 +1,54 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Rewrites test/support/class_times.json, which splits the tests among the hosted shards, from the times
+# the newest Validate run on main with eight passing shards measured. Shards slowly grow uneven as tests
+# change; run this when the slowest one takes much longer than the others. Times from a developer's machine
+# split worse.
+require 'json'
+require 'open3'
+require 'tmpdir'
+require_relative '../test/support/worker_plan'
+
+# Classes left out count as an average one, so leaving out the shortest barely moves the split.
+SHORTEST = 0.2
+SHARDS = 8
+TARGET = File.expand_path('../test/support/class_times.json', __dir__)
+
+def gh(*) = Open3.capture3('gh', *, chdir: File.expand_path('..', __dir__))
+
+# A fork's pull request can upload files under any name from a branch it calls main.
+def from_main?(run) = run['head_branch'] == 'main' && run.fetch('head_repository_id') == run.fetch('repository_id')
+
+# Found through the files the first shard uploaded, newest first. GitHub's list of workflow runs sometimes
+# leaves out the newest weeks.
+def recent_runs
+  output, error, status = gh('api', 'repos/{owner}/{repo}/actions/artifacts?name=test-durations-shard-1&per_page=20')
+  abort "Could not list the measured class times: #{error}" unless status.success?
+
+  JSON.parse(output).fetch('artifacts').reject { it['expired'] }.map { it.fetch('workflow_run') }
+      .select { from_main?(it) }.map { it.fetch('id').to_s }.uniq
+end
+
+# The files of one run, in a folder of their own, so a download that stopped partway never mixes with
+# another run's. Empty unless every shard's file arrived.
+def shard_files(run, directory)
+  folder = File.join(directory, run)
+  _, error, status = gh('run', 'download', run, '--pattern', 'test-durations-shard-*', '--dir', folder)
+  files = Dir.glob(File.join(folder, '*/shard-*-durations.json'))
+  return files if status.success? && files.size == SHARDS
+
+  warn "Skipped run #{run}: #{files.size} of #{SHARDS} files. #{error}".strip
+  []
+end
+
+Dir.mktmpdir('class-times') do |directory|
+  run, files = recent_runs.lazy.map { [it, shard_files(it, directory)] }.find { it.last.any? }
+  abort 'No recent Validate run on main has the class times of every shard.' unless run
+
+  merged = File.join(directory, 'merged.json')
+  WorkerPlan.merge(files, merged, expected: SHARDS)
+  times = WorkerPlan.read(merged).select { |_, seconds| seconds >= SHORTEST }.transform_values { it.round(1) }
+  File.write(TARGET, "#{JSON.pretty_generate(times)}\n")
+  puts "Wrote #{times.size} class times from run #{run}"
+end

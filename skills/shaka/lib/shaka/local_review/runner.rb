@@ -9,6 +9,7 @@ require_relative '../usage/command'
 require_relative '../defaults'
 require_relative '../reviewer_selection'
 require_relative '../reviewer_settings'
+require_relative 'cap_status'
 require_relative 'cli'
 require_relative 'commit_export'
 require_relative 'codex_confinement'
@@ -272,8 +273,7 @@ module Shaka
     end
 
     def start_ledger
-      budget = { limit: @options[:max_review_executions].to_i, reason: @options[:budget_reason] } if
-        @options[:max_review_executions]
+      budget = LocalReviewBudget.selection(@options)
       prompt = nil
       @ledger.start!(base: @options[:base], head:, reviewer: reviewer_identity.to_h, max_rounds: @max_rounds,
                      budget:) do
@@ -305,7 +305,7 @@ module Shaka
       raise unless e.exit_status == 1
 
       raise Shaka::Error, "#{descendant} does not build on #{commit}, which the ledger reviewed or records as " \
-                          'a fix; fix the history or use a new ledger.'
+                          'a fix; fix the history or use a new ledger beside it.'
     end
 
     # A run that ended without appending its round stops holding up the batch's record.
@@ -437,6 +437,7 @@ module Shaka
     include LocalReviewPromptSections
     include LocalReviewRounds
     include LocalReviewCheckout
+    include LocalReviewCapStatus
     include LocalReviewTiming
     include LocalReviewCommitExport
     include LocalReviewCodexConfinement
@@ -476,7 +477,7 @@ module Shaka
     def setup_failure(error)
       { 'status' => 'not_completed', 'head' => head, 'reviewer' => @requested_reviewer&.to_h || @options[:reviewer],
         'attempted' => @attempted || false, 'failure_stage' => failure_stage(error),
-        'skip_evidence' => 'not_eligible', 'reason' => error.message }
+        'skip_evidence' => 'not_eligible', 'reason' => error.message }.merge(cap_status(error))
     end
 
     def launch_neutral(prompt, report)

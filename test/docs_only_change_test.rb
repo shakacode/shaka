@@ -102,6 +102,39 @@ class DocsOnlyChangeTestSupport < Minitest::Test
   end
 end
 
+class DocsOnlyBatchTest < DocsOnlyChangeTestSupport
+  def test_replacing_an_image_directory_with_a_file_requires_full_validation
+    path = 'docs/img/album'
+    commit_change("#{path}/photo.png", 'image', 'Add album')
+    base = git('rev-parse', 'HEAD').strip
+    FileUtils.remove_entry(File.join(@root, path))
+    commit_change(path, 'replacement', 'Replace album')
+    refute_predicate classify(base).last, :success?
+  end
+
+  def test_checks_every_mode_in_a_batch_of_documents
+    420.times { |i| write("docs/another-#{i}-long-guide-name.md", "Another\n") }
+    git('add', 'docs')
+    assert_predicate classify.last, :success?
+    write('docs/guide.md', "Edited\n")
+    git('add', '--chmod=+x', '--', 'docs/guide.md')
+    refute_predicate classify.last, :success?
+  end
+
+  def test_accepts_a_document_with_whitespace_and_brackets
+    write('docs/a g.md', 'Executable sibling')
+    set_document_mode('docs/a g.md', executable: true)
+    git('add', '--chmod=+x', '--', 'docs/a g.md')
+    git('commit', '-qm', 'Add executable sibling')
+    @base = git('rev-parse', 'HEAD').strip
+    write('docs/a [guide].md', 'Hello')
+    git('add', '--', 'docs/a [guide].md')
+    git('commit', '-qm', 'Add a guide')
+    output, status = classify
+    assert_predicate status, :success?, output
+  end
+end
+
 class DocsOnlyChangeTest < DocsOnlyChangeTestSupport
   def test_accepts_declarative_sidebar_data
     write('docs/sidebars.json', '{"docsSidebar":["guide"]}')

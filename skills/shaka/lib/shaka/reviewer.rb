@@ -6,6 +6,7 @@ require_relative 'error'
 require_relative 'repository_config'
 require_relative 'review_attestation'
 require_relative 'reviewer_selection'
+require_relative 'reviewer_launch_settings'
 require_relative 'review_coverage'
 require_relative 'selection_hint'
 require_relative 'configuration'
@@ -40,17 +41,22 @@ module Shaka
     private
 
     def selection
-      review = config.review
+      review = resolved_source.first.review
       machine, inventory = Doctor::CliInventory.new(root:, environment: ENV).with_machine(review)
       result = select_with_fallbacks(review, machine, inventory)
-      result.merge('considered' => SelectionHint.attach(result, **SelectionHint.source(resolved_source)),
-                   **ReviewerShortfall.fields(result, count(review), inventory))
+      result.merge!('considered' => SelectionHint.attach(result, **SelectionHint.source(resolved_source)),
+                    **ReviewerShortfall.fields(result, count(review), inventory, @refusals))
+      ReviewerLaunchSettings.guard_host(result, root:, source: resolved_source)
     end
 
     def select_with_fallbacks(review, machine, inventory)
+      entries = repository_entries(review)
+      fallbacks = machine&.fallbacks(entries, covered: Configuration::MachineReviewers.covered(review))
+      @refusals = {}
+      if count(review) > 1 && covered(review).empty?
+        @refusals = ReviewerLaunchSettings.refusals(entries, machine, fallbacks, root:, source: resolved_source)
+      end
       result = select(review, inventory, [])
-      fallbacks = machine&.fallbacks(repository_entries(review),
-                                     covered: Configuration::MachineReviewers.covered(review))
       fallbacks&.any? && short?(review, result) ? with_fallbacks(review, inventory, fallbacks) : result
     end
 
@@ -76,7 +82,7 @@ module Shaka
                                        unavailable: identities(:unavailable),
                                        not_set_up: Doctor::CliInventory.not_set_up(inventory),
                                        count: count(review))
-      result = selector.call(coverage: covered(review).any?,
+      result = selector.call(coverage: covered(review).any?, fallbacks:, refusals: @refusals,
                              preferred: SelectionHint.preferences(identities(:prefer), candidates))
       result.merge('provider_coverage' => coverage(review, result))
     end
@@ -111,8 +117,6 @@ module Shaka
 
     def worktree_source = [Configuration.worktree(root:), {}, 'worktree/local']
 
-    def config = resolved_source.first
-
     def option_parser
       OptionParser.new do |flags|
         flags.banner = 'Usage: shaka reviewer --implementer CLI[/MODEL] [options]'
@@ -136,10 +140,7 @@ module Shaka
       end
     end
 
-    def help(parser)
-      puts parser
-      0
-    end
+    def help(parser) = puts(parser) || 0
 
     def root = File.realpath(@options.fetch(:root, Dir.pwd))
   end

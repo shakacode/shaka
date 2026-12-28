@@ -22,6 +22,7 @@ module Shaka
       end
 
       def mode_flags(flags, options)
+        flags.on('--base BRANCH', 'Check evidence coverage for this target branch') { |value| options[:base] = value }
         flags.on('--brief', 'Task-start check: installation, settings source, Ruby, gh, repository access') do
           options[:brief] = true
         end

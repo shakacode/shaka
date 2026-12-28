@@ -42,10 +42,22 @@ class ReleasePreflightIntegrityTest < Minitest::Test
     assert_refused 'index flags'
   end
 
-  def test_accepts_a_gem_built_with_restrictive_checkout_modes
+  def test_rejects_an_owner_only_skill_file
+    File.chmod(0o600, File.join(@root, 'skills/shaka/SKILL.md'))
+    execute('gem', 'build', 'shaka.gemspec', '--output', @gem)
+    assert_refused 'shared installation: skills/shaka/SKILL.md'
+  end
+
+  def test_rejects_an_owner_only_executable
     File.chmod(0o700, File.join(@root, 'exe/shaka'))
     execute('gem', 'build', 'shaka.gemspec', '--output', @gem)
-    assert_equal 'ready_for_approval', preflight.fetch('status')
+    assert_refused 'shared installation: exe/shaka'
+  end
+
+  def test_rejects_a_helper_only_the_owner_can_execute
+    File.chmod(0o744, File.join(@root, 'skills/shaka/scripts/shaka'))
+    execute('gem', 'build', 'shaka.gemspec', '--output', @gem)
+    assert_refused 'shared installation: skills/shaka/scripts/shaka'
   end
 
   def test_rejects_an_executable_without_owner_execution_permission

@@ -58,7 +58,7 @@ class ChangedTests
       return full_suite('foundation', path, &on_fallback) if FOUNDATIONS.include?(path)
       return full_suite('unsupported', path, &on_fallback) unless %w[M A D].include?(status)
 
-      found = listed_readers(path) || tests_for_path(status, path, base)
+      found = listed_readers(status, path) || tests_for_path(status, path, base)
       return full_suite('unmapped', path, &on_fallback) unless found
 
       selected.concat(found)
@@ -94,7 +94,7 @@ class ChangedTests
     found && (found & map.keys)
   end
 
-  def listed_readers(path) = TextReaders.for(path) { namers(it) }&.intersection(map.keys)
+  def listed_readers(status, path) = TextReaders.for(status, path) { namers(it) }&.intersection(map.keys)
 
   # A file names a data file by its last two path segments, such as docs/settings.md. Only files
   # under test/ count: library and bin files name these pages in links and comments, and the
@@ -105,7 +105,7 @@ class ChangedTests
 
   # Tests whose own file, or a test file they load, matches NAME.
   def namers(name)
-    reads = Hash.new { |known, file| known[file] = file.start_with?('test/') && names?(file, name) }
+    reads = Hash.new { |known, file| known[file] = file.start_with?('test/') && @files.names?(file, name) }
     map.select { |_, files| files.any? { reads[it] } }.keys
   end
 
@@ -113,8 +113,6 @@ class ChangedTests
     (path.match?(DATA) || path.start_with?(FIGURES)) &&
       DATA_PLACES.any? { it.end_with?('/') ? path.start_with?(it) : path == it }
   end
-
-  def names?(file, name) = @files.file?(file) && @files.read(file).match?(name)
 
   def map
     @map ||= @files.tests.to_h { |test| [test, reach(test)] }
@@ -132,9 +130,10 @@ class ChangedTests
 
   def loads(path)
     @loads[path] ||= begin
-      seen = [path]
-      seen.each { |file| requires(file).each { seen << it unless seen.include?(it) } }
-      seen
+      visited = Set[path]
+      queue = [path]
+      queue.each { |file| requires(file).each { queue << it if visited.add?(it) } }
+      queue
     end
   end
 
@@ -169,14 +168,18 @@ class ChangedTests
       @root = root
       @revision = revision
       @entry_points = entry_points
+      @sources = {}
     end
 
     def tests = @revision ? paths.grep(%r{\Atest/.*_test\.rb\z}) : Dir.glob('test/**/*_test.rb', base: @root)
 
     def file?(path) = @revision ? paths.include?(path) : File.file?(File.join(@root, path))
 
+    def names?(file, name) = file?(file) && read(file).match?(name)
+
+    # A selector builds one dependency map. Shared helpers appear in hundreds of tests.
     def read(path)
-      return File.read(File.join(@root, path), encoding: 'UTF-8') unless @revision
+      return @sources[path] ||= File.read(File.join(@root, path), encoding: 'UTF-8') unless @revision
 
       blobs.fetch(path) { git('cat-file', 'blob', "#{@revision}:#{path}") }
     end

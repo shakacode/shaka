@@ -10,8 +10,7 @@ module Shaka
   # produce the change reviews it honestly, even when it runs the model that wrote it. So there is
   # no disqualifying identity here and no blocker. A different provider is preferred because
   # different providers notice different things, and the implementation model in a fresh context is
-  # an ordinary answer when no other is available. When a round runs several reviewers, the first
-  # still prefers a different provider and the rest follow the supplied preference order.
+  # an ordinary answer when no other is available.
   class ReviewerSelection
     IDENTITY = %w[provider model_family].freeze
     SUPPORTED_REVIEWERS = %w[openai/codex anthropic/claude xai/grok deepseek/openrouter google/gemini].freeze
@@ -48,45 +47,38 @@ module Shaka
       @count = count
     end
 
-    def call(coverage: false, preferred: [])
+    def call(coverage: false, preferred: [], fallbacks: [], refusals: {})
       raise Error, 'At least one implementer identity is required.' if @implementers.empty?
       raise Error, 'The reviewer count must be at least 1.' unless @count.is_a?(Integer) && @count.positive?
 
       # Rank the run, but keep coverage diagnostics in configuration order.
       ranked = (preferred & @hints.keys) | @hints.keys
-      reasons = ranked.map { |entry| [entry, reason(entry)] }
-      selected = pick(reasons)
-      verdict(selected, reasons, coverage)
+      refusals = {} if coverage || @count == 1
+      reasons = ranked.to_h { |entry| [entry, reason(entry, refusals[entry])] }
+      order = run_order(reasons, coverage, fallbacks)
+      verdict(order, reasons)
     end
 
     private
 
-    # Prefer a provider that did not implement the change; otherwise any available entry will do.
-    def pick(reasons)
-      [AVAILABLE, SAME_PROVIDER].each do |wanted|
-        found = reasons.find { |_, why| why == wanted }
-        return found.first if found
-      end
-      nil
-    end
-
-    def reason(entry)
+    def reason(entry, refusal)
       return UNAVAILABLE if unavailable?(entry)
       return NOT_SET_UP if @not_set_up.any? { |family| family.casecmp?(ReviewAttestation.family(entry)) }
+      return refusal if refusal
       return SAME_PROVIDER if providers.include?(fold(entry.provider))
 
       AVAILABLE
     end
 
-    def verdict(selected, reasons, coverage)
-      outcome = outcome_for(selected, reasons)
-      order = run_order(selected, reasons, coverage)
+    def verdict(entries, reasons)
+      outcome = outcome_for(entries.first, reasons)
+      order = entries.empty? ? [implementer] : entries.first(@count).map(&:to_s)
       {
         'outcome' => outcome,
-        'reviewer' => reviewer_for(outcome, selected),
+        'reviewer' => order.first,
         'reviewers' => order,
         'implementation_providers' => providers,
-        'considered' => considered(reasons.to_h),
+        'considered' => considered(reasons),
         'note' => note(outcome, order)
       }
     end
@@ -98,27 +90,32 @@ module Shaka
     end
 
     def outcome_for(selected, reasons)
-      return reasons.assoc(selected).last == AVAILABLE ? 'different_provider' : 'same_provider' if selected
+      return reasons.fetch(selected) == AVAILABLE ? 'different_provider' : 'same_provider' if selected
 
       # A failed implementation-model CLI does not rule out a fresh host context.
       'same_model'
     end
 
-    # The preferred reviewer first, then other available entries in list order up to the count.
-    def run_order(selected, reasons, coverage)
-      return [implementer] unless selected
+    def run_order(reasons, coverage, fallbacks)
+      available = reasons.select { |_, why| [AVAILABLE, SAME_PROVIDER].include?(why) }.keys
+      others, same = available.partition { |entry| reasons[entry] == AVAILABLE }
+      # Named coverage keeps list order after the first choice.
+      ranked = coverage ? (others.take(1) | available) : others + same
+      distinct = distinct_providers(ranked)
+      return distinct if coverage
 
-      available = reasons.filter_map { |entry, why| entry if [AVAILABLE, SAME_PROVIDER].include?(why) }
-      order = [selected, *(available - [selected])]
-      order = order.uniq { |entry| fold(entry.provider) } if coverage
-      order.first(@count).map(&:to_s)
+      fill_slots(distinct + (ranked - distinct), fallbacks)
     end
 
-    def reviewer_for(outcome, selected)
-      return identity(selected) if selected
-      return implementer if outcome == 'same_model'
+    def distinct_providers(ranked) = ranked.uniq { |entry| fold(entry.provider) }
 
-      nil
+    # Machine fallbacks fill vacancies without displacing a runnable repository reviewer.
+    def fill_slots(order, fallbacks)
+      return order if fallbacks.empty?
+
+      machine = fallbacks.map { |entry| ReviewAttestation.reviewer(entry) }
+      slots = @count - (order - machine).size
+      order - (order & machine).drop([slots, 0].max)
     end
 
     # Prefer an implementer with a working CLI; any implementer can still review in a fresh host context.

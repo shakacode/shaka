@@ -19,7 +19,7 @@ module LocalReviewArguments
     default_effort = reviewer.downcase == 'codex' ? nil : 'medium'
     arguments.push('--effort', options.fetch(:effort, default_effort)) if options.fetch(:effort, default_effort)
     %w[model criteria-ref settings-ref repository description-file timeout-seconds ledger
-       max-review-executions budget-reason].each do |key|
+       max-review-executions budget-reason restart-after since-restart].each do |key|
       value = options[key.tr('-', '_').to_sym]
       arguments.push("--#{key}", value.to_s) if value
     end

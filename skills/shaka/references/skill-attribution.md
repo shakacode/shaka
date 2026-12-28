@@ -15,7 +15,7 @@ other skills. Use the resolved name, public source and available revision
 ```json
 {
   "name": "to-spec",
-  "source": "AI Hero",
+  "source": "mattpocock/skills",
   "revision": "UNKNOWN",
   "phase": "planning",
   "contribution": "Prepared acceptance criteria",
@@ -23,6 +23,11 @@ other skills. Use the resolved name, public source and available revision
   "corroboration": null
 }
 ```
+
+For a GitHub checkout, use `OWNER/REPO` as `source`. If `description` returns
+`skill_revisions`, compare the advice with what you loaded. Republish for a skill
+correction only if the recorded source or revision was wrong. Keep accurate
+records even if the installed copy has changed. Shaka skips `UNKNOWN` revisions.
 
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as

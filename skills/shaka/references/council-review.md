@@ -27,6 +27,11 @@ continue with the configured reviewers. Mixing the two histories can hide an ope
 
 ## Review a head
 
+Record each attempted commit, missing or failed providers and unpublished reports
+in the task record. [Summarize the council](council-summary.md) on the live PR,
+even after switching reviewers. If the PR isn't open or writes are blocked,
+carry the disclosure to the next permitted description update.
+
 Before each council, check the user's and provider limits, which no command enforces here; a failed
 delegate counts as a review start. When the whole council does not fit, start no delegate and tell
 the user. Otherwise [decide whether to continue](local-review.md#decide-whether-to-continue).
@@ -77,15 +82,25 @@ the user. Otherwise [decide whether to continue](local-review.md#decide-whether-
    A nonzero exit recorded nothing. When `reason` rejects the attestation, the delegate failed. For any
    other `reason`, resolve it and record the report before triage. If a recorded report's result was lost, rerun
    without `--base`, `--ledger`, and `--coverage`. Give every recorded report's result to
-   `evidence verify` as `--review` and to `description` as `--review-result`, or the PR can report a
-   provider as missing. A failed delegate's result would block both.
+   `evidence verify` as `--review`. After successful publication in step 9, give each to
+   `description` as `--review-result` or the PR can report a provider as missing.
+   A failed delegate's result would block both.
 8. Confirm that every delegate's report is recorded or its failure noted; no command checks this, and
    a report cannot join after triage. Then triage them together with
    `review record --ledger "$ROUNDS" --content-file TRIAGE`, as for
    [several reviewers](local-review.md#run-the-review-loop-with-a-ledger). Commit fixes, validate, then
    repeat this section for the new head in the same `$ROUNDS`.
-9. After the push, run `review publish OWNER/REPO NUMBER --content-file "$ROUNDS"`. If it refuses
-   the reports' size or markup, leave them unchanged, stop, and tell the user.
+9. After the push, run `review publish OWNER/REPO NUMBER --content-file "$ROUNDS"`.
+   If publication fails, leave the reports unchanged. The main comment may be live
+   even if a continuation failed. Check [trusted comments](public-comments-safety.md)
+   for published attestations and missing parts. Mark uncertain coverage unverified.
+
+If publication fails or no delegate returns a valid report, stop the review and
+tell the user. On a writable PR, update only the description. Omit both
+`--validation-result` and `--review-result` for the failed attempt. State the
+validation outcome and failure in the summary. Distinguish published coverage
+and any retained earlier results from unpublished reports, which earn no credit.
+Offer the configured reviewers only if this task has recorded no council report.
 
 When a rebase or update changes trusted settings, keep this route: choose providers again and resolve
 consent for any new one before the next council.
@@ -96,9 +111,6 @@ attention, including one a later assessment reopened. Then start a fresh `rounds
 findings and what became of them in the goal file, and publish. When the head changed, fold the old
 comment as [publishing](local-review.md#publish-content) describes. On the same head, leave it visible,
 because `review collapse` refuses it, and say on the PR which comment is current.
-
-Name each failed or missing provider on the PR. When no delegate returns a valid report, stop and tell
-the user. Offer the configured reviewers only if this task has recorded no council report.
 
 ## Report usage
 

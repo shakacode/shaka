@@ -11,6 +11,7 @@ require_relative '../../test/support/worker_plan'
 class WindowsSuite < WindowsSession
   KNOWN_FAILURES = '.github/windows/known-failures.txt'
   FILE_SECONDS = 90
+  OWN_TESTS = '.github/windows/own_tests.rb'
 
   def call
     puts "suite shard=#{shard.join('/')} files=#{suite_files.size}"
@@ -19,9 +20,9 @@ class WindowsSuite < WindowsSession
     self
   end
 
-  def suite_child_env = { 'BUNDLE_GEMFILE' => File.join(root, 'Gemfile') }
+  def suite_child_env = test_env
 
-  def suite_file_command(file) = [bundle_command, 'exec', RbConfig.ruby, '-Itest', file]
+  def suite_file_command(file) = [*test_command(OWN_TESTS), file]
 
   private
 

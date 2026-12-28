@@ -5,6 +5,8 @@ name: Windows
 # each later step runs even when an earlier one failed, so one Windows bug does not hide the
 # others. The full test suite runs in the `suite` job, nightly in upstream Shaka or when someone
 # starts this workflow by hand, and fails when a file that is not a known Windows failure breaks.
+# All repositories in the organization share 20 job slots, so a manual run works on four suite
+# shards at a time, and the nightly run starts at a quiet hour.
 # Every pull request reports the `windows` check, so main can require it. A change the shared
 # classifier admits as documentation only skips every step after detection.
 on:
@@ -13,7 +15,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 7 * * *'
+    - cron: '17 14 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -45,10 +47,21 @@ jobs:
       - name: Remove the folder that crashes Ruby
         run: rm -rf "/c/Program Files (x86)/pipx_bin"
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      # The same files and history as actions/checkout, without the sign-in and submodule steps that take
+      # it several more seconds on Windows. This public repository needs neither.
+      - name: Check out the full history
+        id: checkout
+        run: |
+          git init -q .
+          git config gc.auto 0
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          for attempt in 1 2 3; do
+            if git fetch -q --no-tags origin '+refs/heads/*:refs/remotes/origin/*' "$GITHUB_SHA"; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
+          git checkout -q --force "$GITHUB_SHA"
+          git log -1 --format=%H
 
       - name: Detect documentation-only changes
         id: changes
@@ -68,6 +81,8 @@ jobs:
           fi
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
 
+      # Naming only the minor version picks the Ruby already on the runner, which saves unpacking the exact
+      # one in .ruby-version. The nightly suite below still uses that one.
       # The tests need Ruby and prebuilt gems, not the compiler tools setup-ruby unpacks by default. When
       # the gem cache is empty, as after a Gemfile.lock change, some gems must compile and this step fails;
       # the next step then sets up again with the tools and saves the cache.
@@ -76,14 +91,14 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         continue-on-error: true
         with:
-          ruby-version: .ruby-version
+          ruby-version: '3.4'
           bundler-cache: true
           windows-toolchain: none
 
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: steps.quick-ruby.outcome == 'failure'
         with:
-          ruby-version: .ruby-version
+          ruby-version: '3.4'
           bundler-cache: true
 
       - name: Check Ruby and its gems
@@ -98,7 +113,7 @@ jobs:
       # Sections named together run side by side, each in its own process.
       - name: Repository commands, shaka doctor, and Cursor usage hook
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'checkout' }}
-        run: ruby bin/windows-exercise commands doctor cursor
+        run: ruby bin/windows-exercise commands setup-tests doctor cursor
 
       # PowerShell, as a native Windows user starts Shaka; the exercise also drops Git's Unix tools from PATH.
       - name: Product command starts and install repair
@@ -109,7 +124,7 @@ jobs:
       - name: Product installs
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}
         shell: pwsh
-        run: ruby bin/windows-exercise product install-tests
+        run: ruby bin/windows-exercise product installs install-tests update-tests
 
       - name: Shaka helper starts from PowerShell
         if: ${{ !cancelled() && steps.ruby.outcome == 'success' && matrix.part == 'install' }}
@@ -124,6 +139,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: ${{ github.event_name == 'workflow_dispatch' && 4 || 8 }}
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
@@ -142,10 +158,21 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - id: quick-ruby
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        continue-on-error: true
         with:
           ruby-version: .ruby-version
           bundler-cache: true
+          windows-toolchain: none
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        if: steps.quick-ruby.outcome == 'failure'
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - run: bundle check
 
       # Each test file runs on its own, and one still running after 90s is stopped and counts as failed.
       # Files that often fail on Windows are in .github/windows/known-failures.txt (issue 799), so this step

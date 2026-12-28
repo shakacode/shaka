@@ -514,6 +514,22 @@ PR, including PRs written with other coding agents, add the
 [evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
 and require the `shaka/evidence` status it sets on each PR's newest commit.
 
+Run `shaka doctor` to check the default branch or `shaka doctor --base release`
+to check `release`. **Evidence coverage** reports the registered workflow and
+the branch rule separately. An active workflow with an optional status lets
+people merge without waiting. If either read is unknown, check access before
+changing settings. Registration alone cannot confirm a run or its pinned version.
+
+If the status reports **Malformed description**, save the original body first.
+Remove only delimiters you added by hand, keeping the author’s text. For a
+damaged Shaka description, restore the last intact region from edit history,
+including usage records and archive references. Keep later edits outside it.
+Use the full workflow for WIP Details and Shaka settings changes. For other
+PRs, follow [the polish instructions](#when-the-status-fails).
+Shaka recognizes the verification line in current and older descriptions.
+For a WIP from before verification lines, ask the owning task to refresh the
+description with its usage records. Formatting cannot prove authorship.
+
 Any one of these conditions can make the status pass.
 
 - The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
@@ -525,10 +541,17 @@ Any one of these conditions can make the status pass.
   has a visible line `Shaka: skip — REASON`. The status repeats the reason.
 - The author is exempt. The template exempts `dependabot[bot]`.
 
+If you see **Open decisions**, check the raw PR description for a
+`shaka:decisions` comment on its own line. To show one as an example, use a
+closed code fence at the top level. In a numbered list, start the item
+with `1. Example` at the left margin. Leave a blank line after the title.
+Indent the opening fence, the single comment line and the closing fence
+by four spaces. An unclosed fence still leaves decisions open.
+
 If `shaka/evidence` reports **Merge warning** but you see no banner, check
-the raw PR description. Even a code block can contain Shaka’s hidden warning
-markers. Quote only the visible text in examples. Keep any real warning
-until you resolve it.
+the raw PR description. Even a code block can contain reserved `shaka:merge-warning`
+comments. Shaka uses them to replace the banner. Quote only the visible text in examples.
+Keep any real warning until you resolve it.
 
 Checkpoints count from users listed under `trusted_users` in
 `.agents/shaka/trusted-github-actors.yml` on the default branch, and from the PR's
@@ -558,7 +581,8 @@ Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
 3. Edit each open PR’s description to recheck its latest commit. Repeat this
    after updating `SHAKA_REVISION`. Changing the pin leaves existing statuses
    in place until the workflow runs again.
-4. In the default branch's ruleset, require `shaka/evidence` with
+4. In the ruleset for each target branch you want to protect, require
+   `shaka/evidence` with
    **GitHub Actions** as its source. Skip this on a branch with a merge queue,
    because the workflow does not report on queued commits.
 
@@ -584,16 +608,19 @@ author can write here and the branch is in this repository.
 
 ### What the check does not prove
 
-The check proves that a checkpoint covers the commit and that the PR body has
-Shaka's marked description region, which may be empty or date from an earlier
-commit. It does not prove
-that the checkpoint was careful. The author or a listed user could post a
+On the normal path, the check requires a checkpoint for the commit and a
+description with a recognizable verification line. The description can date
+from an earlier commit. The check cannot tell how carefully someone reviewed it. The author or a listed user could post a
 checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
 stays visible. It also has these limits:
 
 - Shaka looks for a hidden marker to identify open decisions. Read handwritten
-  questions yourself. A heading alone can pass. In examples, quote only the
-  visible text. A marker inside a list’s code block can still block the PR.
+  questions yourself. A heading alone can pass. The numbered example can
+  appear alongside Shaka’s one-line chat name in a separate `text` fence.
+  Other surrounding fences, multiline HTML comments, declarations, processing
+  instructions and raw blocks such as `<pre>` can disable the numbered
+  example. In those descriptions, put examples at the top level or quote
+  only the visible text.
 - If two PRs have the same latest commit, the last result applies to both. Give each PR a
   distinct commit before relying on the status.
 - After a description edit, the previous result stays visible until a new run
@@ -631,6 +658,24 @@ and two revisions. All reviewers of a commit count together. For a
 If your settings already say `local_max_rounds: 8`, that limit still applies. Remove the
 key to let the agent decide when to continue without a round cap. Shaka sets no default
 spending limit. Your instructions and provider limits still apply.
+
+To limit one task instead, give your agent a total, such as "at most 16 reviewer starts for this
+task". Shaka counts each launch through `review run --ledger`, including failed launches.
+Your agent accounts separately for starts missing from the shared count, including reviews
+started before an upgrade or without a ledger.
+[T3 Code council](t3-review-council.md#what-you-give-up) reviewers do not count. The count carries over
+when a rebase or a new base needs a new ledger, which your agent keeps in the same directory. At
+the limit, the agent tells you the starts used and which commit GitHub still shows.
+
+If you change direction, you can give the new approach a fresh allowance. For example, tell your agent
+
+> Drop the migration and keep the smaller fix. Restart the count with four reviewer starts
+
+Your agent records your reason and the lifetime count with `--restart-after`. The limit
+(`--max-review-executions`) now counts starts since that decision. After 12 earlier starts
+and four more, Shaka reports four of four, 16 lifetime starts and the reason. Only the four
+count toward this limit. Raising the limit alone keeps the count, as does a change of strategy
+the agent makes on its own.
 
 Older examples marked eight as the default. An existing review ledger can also
 record eight without showing whether you chose it. Shaka keeps that limit until
@@ -690,9 +735,8 @@ review:
       effort: medium
 ```
 
-Shaka prefers a different provider from the one that implemented the change,
-then uses list order unless a hint fits the change. These settings choose
-the available choices; [`local_review_count`](#reviewlocal_review_count) chooses how
+Shaka prefers distinct providers that did not implement the change. Matching hints
+break ties, followed by list order. [`local_review_count`](#reviewlocal_review_count) chooses how
 many run, or [`provider_coverage`](#reviewprovider_coverage) names which providers do. Listing three does not require all three to review every change.
 Each developer reviews with the listed reviewers their machine has: Shaka skips one
 whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set. A
@@ -974,7 +1018,7 @@ those reviews concurrently.
 The helper refuses to record findings while a started review is still running.
 The agent combines their findings so a problem two reviewers found is fixed once.
 
-Claude implements, and Codex and a fresh Claude session both review:
+Ask for two reviewers from a pool of three providers.
 
 ```yaml
 review:
@@ -984,13 +1028,23 @@ review:
   local_review_agents:
     - cli: claude
     - cli: codex
+    - cli: agy
+      model: gemini-4-neon
 ```
 
-The first reviewer comes from a provider that did not write the change whenever one
-can run, here Codex. The others follow any matching [hint](#reviewlocal_review_agents) and
-then list order, so without hints the second is Claude in a fresh session, without the
-implementation conversation. If Codex had written the
-change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
+When Claude writes the change, Codex and Gemini review it if both can run. If Gemini is
+unavailable, Codex and a fresh Claude session review it. Among eligible reviewers, Shaka picks
+one per provider before repeating a provider. In each group it prefers providers that did
+not write the change, then matching [hints](#reviewlocal_review_agents), then list order.
+
+For multiple reviews by count, Shaka skips reviewers that cannot honor excluded paths.
+With startup checks enabled, set required models such as Grok's in repository or machine
+settings so the probe can run. With startup checks disabled, a task can supply a repository
+reviewer's model and effort at launch, subject to its model pin.
+[Machine fallbacks](#choose-reviewers-for-your-machine) only fill vacancies and must have
+valid settings of their own, even when startup checks are disabled.
+
+When the agent finds a reviewer's CLI
 missing or signed out, fewer reviewers read that commit unless a
 [fallback](#choose-reviewers-for-your-machine) takes its place, and from the next commit the next
 listed reviewer takes its place. **Code Review** says how many of the configured

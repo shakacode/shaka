@@ -21,7 +21,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
-      durations_gz: ${{ steps.durations-snapshot.outputs.durations_gz }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,32 +45,6 @@ jobs:
           fi
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
 
-      - name: Restore test class durations
-        if: steps.changes.outputs.docs_only != 'true'
-        continue-on-error: true
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/shaka-test-durations.json
-          key: test-durations-v1-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            test-durations-v1-${{ runner.os }}-
-
-      - name: Package test durations snapshot
-        id: durations-snapshot
-        if: steps.changes.outputs.docs_only != 'true'
-        run: |
-          set -euo pipefail
-          file="$RUNNER_TEMP/shaka-test-durations.json"
-          if [ -s "$file" ]; then
-            encoded=$(gzip -9 -c "$file" | base64 | tr -d '\n')
-            if [ "${#encoded}" -le 65536 ]; then
-              echo "durations_gz=$encoded" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "Duration snapshot exceeded 64 KiB encoded (${#encoded} bytes); falling back to class-name split." >&2
-          fi
-          echo "durations_gz=" >> "$GITHUB_OUTPUT"
-
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: steps.changes.outputs.docs_only == 'true'
         with:
@@ -87,10 +60,12 @@ jobs:
           bundle exec ruby bin/run-tests --changed "$SHAKA_BASE_REF"
           echo "Documentation-only change; RuboCop skipped."
 
+  # Waiting for the changes job would hold every shard back about 15 seconds, so each one checks for itself
+  # whether only documentation changed.
   test:
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
-    runs-on: ubuntu-24.04
+    # GitHub gives standard runners CPUs of very different speeds, and a pull request waits for its slowest
+    # shard. ARM runners finish sooner. Pushes to main use x86-64, so every merged commit is tested there too.
+    runs-on: ${{ github.event_name == 'push' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     strategy:
       fail-fast: false
       matrix:
@@ -101,33 +76,49 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Detect documentation-only changes
+        id: changes
+        run: |
+          if ! comparison=$(git merge-base "$SHAKA_BASE_REF" HEAD 2>/dev/null); then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          trusted_classifier="$RUNNER_TEMP/docs-only-change"
+          if git show "${SHAKA_BASE_REF}:bin/docs-only-change" > "$trusted_classifier"; then
+            chmod +x "$trusted_classifier"
+            if "$trusted_classifier" "$SHAKA_BASE_REF"; then
+              git diff --check "$comparison" --
+              echo "docs_only=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "docs_only=false" >> "$GITHUB_OUTPUT"
+
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           ruby-version: .ruby-version
           bundler-cache: true
 
-      - name: Unpack test durations snapshot
-        if: needs.changes.outputs.durations_gz != ''
-        env:
-          DURATIONS_GZ: ${{ needs.changes.outputs.durations_gz }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$DURATIONS_GZ" | base64 --decode | gzip -dc > "$RUNNER_TEMP/shaka-test-durations.json"
-
+      # Tests mostly wait for the programs they start, so six workers beat one for each of the four processors.
+      # Every shard splits the tests by the committed class times, so together they run each test once.
       - name: Run test shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        if: steps.changes.outputs.docs_only != 'true'
         env:
-          SHAKA_TEST_DURATIONS: ${{ runner.temp }}/shaka-test-durations.json
+          SHAKA_TEST_WORKERS: "6"
+          SHAKA_TEST_DURATIONS: test/support/class_times.json
           SHAKA_TEST_DURATIONS_OUT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}/shard-{1}-durations.json', runner.temp, matrix.shard) || '' }}
         run: bundle exec ruby bin/run-tests --shard "${{ matrix.shard }}/${{ strategy.job-total }}"
 
+      # bin/update-class-times reads these to refresh the committed class times.
       - name: Upload shard durations
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.changes.outputs.docs_only != 'true'
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-durations-shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/shard-${{ matrix.shard }}-durations.json
-          retention-days: 1
+          retention-days: 14
           if-no-files-found: error
           overwrite: true
 
@@ -174,10 +165,11 @@ jobs:
           path: ${{ runner.temp }}/rubocop-cache
           key: rubocop-v1-${{ runner.os }}-${{ hashFiles('.ruby-version', 'Gemfile.lock', '.rubocop.yml') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-  cache-durations:
-    needs: [changes, test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.docs_only != 'true'
-    runs-on: ubuntu-24.04
+  arm-gems:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Pull requests can reuse only gem caches saved on main, where the shards run on x86-64. So this job runs
+    # on ARM and saves the gems the pull request shards need.
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,25 +179,7 @@ jobs:
       - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         with:
           ruby-version: .ruby-version
-
-      - name: Download shard durations
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: test-durations-shard-*
-          path: ${{ runner.temp }}/shard-durations
-          merge-multiple: true
-
-      - name: Merge shard durations
-        run: >-
-          ruby -r./test/support/worker_plan
-          -e 'WorkerPlan.merge(Dir.glob(File.join(ARGV.fetch(0), "shard-*-durations.json")).sort, ARGV.fetch(1), expected: 8)'
-          "$RUNNER_TEMP/shard-durations" "$RUNNER_TEMP/shaka-test-durations.json"
-
-      - name: Save merged test durations
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/shaka-test-durations.json
-          key: test-durations-v1-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          bundler-cache: true
 
   validate:
     needs: [changes, test, rubocop]
@@ -225,7 +199,7 @@ jobs:
             exit 1
           fi
           if [ "$DOCS_ONLY" = "true" ]; then
-            if [ "$TEST_RESULT" != "skipped" ] || [ "$RUBOCOP_RESULT" != "skipped" ]; then
+            if [ "$TEST_RESULT" != "success" ] || [ "$RUBOCOP_RESULT" != "skipped" ]; then
               echo "Unexpected job state on docs-only change: test=$TEST_RESULT rubocop=$RUBOCOP_RESULT" >&2
               exit 1
             fi

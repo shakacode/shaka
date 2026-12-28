@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'usage_test'
+require_relative 'usage_fixture'
 require 'shaka/usage/usage'
 
 class UsageFormatTest < Minitest::Test

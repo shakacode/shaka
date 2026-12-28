@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-require_relative 'usage_test'
+require_relative 'usage_fixture'
 require 'shaka/usage/cost_estimate'
+require 'shaka/publication/publication'
 
 # Issue #1448: Codex usage sent through a custom provider showed no implementation cost, and the
 # PR headline then showed only the review cost as if it were the total.

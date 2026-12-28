@@ -95,7 +95,7 @@ class CliDescriptionDecisionsTest < Minitest::Test
   end
 
   def test_an_empty_decisions_list_removes_the_section_and_the_label
-    prior = "<!-- shaka:begin -->\n<!-- shaka:decisions -->\n<!-- shaka:end -->\n"
+    prior = prior_description('<!-- shaka:decisions -->')
     env = { 'EXISTING_BODY' => prior, 'PR_LABEL' => 'awaiting-answer' }
     with_repository do |root|
       commit(root)
@@ -229,7 +229,7 @@ class CliDescriptionMergedDecisionsTest < Minitest::Test
     "#{region::OPEN}\n#{region::AWAITING_MARKER}\n> **#{region::AWAITING.first}**\n>\n> Reason.\n>\n" \
       '> [Final review report](https://github.com/owner/repo/pull/1#issuecomment-1) · ' \
       "Head [`#{head[0, 7]}`](https://github.com/owner/repo/commit/#{head}). Passing checks.\n" \
-      "#{region::CLOSE}\n\n<!-- shaka:begin -->\n<!-- shaka:decisions -->\n<!-- shaka:end -->\n"
+      "#{region::CLOSE}\n\n#{prior_description('<!-- shaka:decisions -->')}"
   end
 
   def fake_gh = DESCRIPTION_GH

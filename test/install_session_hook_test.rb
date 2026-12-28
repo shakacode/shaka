@@ -6,6 +6,9 @@ require 'shaka/install/session_hook'
 class InstallSessionHookTest < Minitest::Test
   include OfficialInstallSupport
 
+  # Only the standalone Windows exercise opts in. Each case has its own checkout and home.
+  parallelize_me! if ENV['SHAKA_PARALLEL_INSTALL_TESTS'] == '1' && $PROGRAM_NAME == __FILE__
+
   UNRELATED = { 'model' => 'opus',
                 'hooks' => { 'SessionStart' => [{ 'matcher' => 'startup',
                                                   'hooks' => [{ 'type' => 'command', 'command' => 'mine' }] }],
@@ -110,9 +113,7 @@ class InstallSessionHookTest < Minitest::Test
     output
   end
 
-  def helper_command
-    "#{File.join(@home, '.claude/skills/shaka/scripts/shaka')} update-check --session-start"
-  end
+  def helper_command = "#{File.join(@home, '.claude/skills/shaka/scripts/shaka')} update-check --session-start"
 
   def shaka_commands
     settings.dig('hooks', 'SessionStart').flat_map { it['hooks'] }

@@ -5,6 +5,11 @@ require_relative 'handoff_helper'
 class HandoffTest < Minitest::Test
   include HandoffHarness
 
+  def test_the_live_description_must_still_have_its_verification_line
+    edited = description.sub(Shaka::VerificationLine::MARKER, '')
+    assert_includes handoff(body: edited).fetch('owed'), Shaka::DescriptionState::RECOVERY
+  end
+
   def test_a_labeled_current_pr_owes_nothing
     result = handoff
 

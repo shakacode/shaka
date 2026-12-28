@@ -18,7 +18,10 @@ you can use one in two ways:
 | **What reviewers get** | Shaka's review prompt, your trusted `AGENTS.md` criteria, the PR description, earlier findings, and the diff | Whatever the council skill sends |
 | **What you get** | Defects, risks, and nits that your agent checks and resolves | Feedback and a score out of 10 |
 | **Counts toward merge** | Yes, for the reviewed commit | No |
-| **Where results appear** | The `# Local Adversarial Review` comment, labeled as reviews Shaka did not launch | A `## Council review` section outside Shaka's part of the description |
+| **Where to find the original results** | The `# Local Adversarial Review` comment, labeled as reviews Shaka did not launch | The `## Council review` score table stays outside Shaka's part of the description |
+
+For either route, your agent summarizes feedback on the diff under **Verification** when
+writing the PR description. For a formal council, the review link shows which reports count toward merge.
 
 For what an agent merge checks, see [review settings](settings.md#reviewrequired). A person who
 clicks **Merge** on GitHub skips those checks unless you
@@ -130,8 +133,15 @@ Reviewers disagreed about whether retries can still send two emails.
 Check both on the current commit
 ```
 
-Shaka summarizes the evidence and any open questions in the PR description.
-You can use the feedback without running another council round.
+You can use the feedback without running another council round. In **Verification**,
+look below **Validation and review** for a summary like this one.
+
+> **Advisory council on `abc1234`.** The council caught duplicate emails.
+> A guard against double-clicks passed its test on `def5678`. The council hasn't reviewed that commit.
+> We declined a second warning because the form already shows one. We still need to test retries.
+> Cost is partial because Claude usage is missing.
+
+Scores alone tell you neither what changed nor whether a reviewer checked the latest commit.
 
 <a id="2-use-council-on-a-plan-or-as-a-tie-breaker"></a>
 

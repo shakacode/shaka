@@ -35,9 +35,9 @@ class CliDescriptionUsageTest < Minitest::Test
   end
 
   def fake_gh
-    existing = "<!-- shaka:begin -->\n<details>\n<summary>Usage</summary>\n\n" \
-               "#{RenderedUsage.body("| Metric | Value |\n| --- | --- |\n| Total | 1 |")}\n\n" \
-               "</details>\n<!-- shaka:end -->"
+    existing = prior_description("<details>\n<summary>Usage</summary>\n\n" \
+                                 "#{RenderedUsage.body("| Metric | Value |\n| --- | --- |\n| Total | 1 |")}\n\n" \
+                                 '</details>')
     pull = { 'body' => existing, 'head' => REPO.merge('sha' => 'c' * 40), 'base' => REPO, 'changed_files' => 0 }
     encoded = JSON.generate(pull).unpack1('H*')
     replaced = super.sub("puts JSON.generate('body' => '', 'head' => { 'sha' => 'c' * 40 }, 'changed_files' => 0)",

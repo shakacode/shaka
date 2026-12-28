@@ -54,14 +54,22 @@ module Shaka
     # never accounting evidence. Reading is restricted to this PR's API comments.
     def expand(body)
       @read = {}
-      region = archive_region(body)
+      body = body.gsub("\r\n", "\n") if body.include?("\r\n")
+      region = checked_region(body)
       return body unless region&.include?(PREFIX)
 
-      check_references(region)
       expanded = expand_region(region)
       Publishing.without_archive_guard(replace_region(body, region, expanded))
     rescue IndexError, JSON::ParserError, ArgumentError
       raise Error, 'Usage archive is missing or malformed; restore it before publishing.'
+    end
+
+    # Status and polish can check the inventory without fetching the archived comments.
+    def checked_region(body)
+      region = Publishing.managed_region(body)
+      check_archive_format(body, region)
+      check_references(region) if region&.include?(PREFIX)
+      region
     end
 
     private
@@ -69,12 +77,6 @@ module Shaka
     def expand_region(region)
       expanded = region.gsub(REFERENCES) { restore(Regexp.last_match[1], Regexp.last_match[2]) }
       expanded.sub(UsageArchiveReferences::INVENTORY, '')
-    end
-
-    def archive_region(body)
-      region = Publishing.managed_region(body)
-      check_archive_format(body, region)
-      region
     end
 
     def check_preview(preview)

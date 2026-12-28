@@ -5,7 +5,7 @@ require_relative 'labels'
 require_relative 'handoff/wip_note'
 require_relative 'publication/managed_region'
 require_relative 'publication/merge_warning_region'
-require_relative 'publication/verification_line'
+require_relative 'description_state'
 
 module Shaka
   # Plans a finish: Shaka's description region and checkpoint on an open PR written without Shaka,
@@ -90,23 +90,19 @@ module Shaka
       return 'has WIP Details, so a Shaka task owns it; resume that task or take it over.' if
         Handoff::WipNote.extract(body)
       return "changes Shaka's settings, which a polish cannot describe; use the full workflow." if @settings_change
-      return "quotes Shaka's markers in the author's text; ask the author to remove them first." if
-        foreign_markers?(body)
+      return "has unrecognized markers. #{DescriptionState::RECOVERY} Retry polish." if foreign_markers?(body)
 
       # Nothing in the body proves who made a draft, so every draft waits for a person to mark it ready.
       'is a draft, and a ready checkpoint would mark it ready; ask its author to mark it ready first.' if
         @pull['isDraft'] && !@reread
     end
 
-    # Publication replaces whatever sits between Shaka's markers and refuses a body whose markers do not pair.
-    # A description region must be one Shaka wrote, and a merge warning is Shaka's only as the one pair that opens
-    # a body holding such a region, where publication puts it.
     def foreign_markers?(body)
-      warned = marked?(body, MergeWarningRegion::OPEN, MergeWarningRegion::CLOSE)
-      return false unless warned || marked?(body, Publishing::OPEN_MARK, Publishing::CLOSE_MARK)
-      return true unless Publishing.managed_region(body)&.include?(VerificationLine::MARKER)
+      state = DescriptionState.read(body)
+      return true if state == :malformed
+      return false unless marked?(body, MergeWarningRegion::OPEN, MergeWarningRegion::CLOSE)
 
-      warned && !leading_warning?(body)
+      state != :recognized || !leading_warning?(body)
     end
 
     def marked?(body, *marks) = marks.any? { |mark| body.include?(mark) }

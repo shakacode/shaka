@@ -97,7 +97,7 @@ module Shaka
         flags.banner = 'Usage: shaka review run --root DIR --base SHA --head SHA --reviewer ID'
         flags.separator '  --settings-ref requires --repository and --root.'
         %w[root base head reviewer effort model criteria-ref settings-ref repository description-file timeout-seconds
-           ledger max-review-executions budget-reason].each do |key|
+           ledger max-review-executions budget-reason restart-after since-restart].each do |key|
           flags.on("--#{key} VALUE") { |value| CallLog.tag(key => @options[key.tr('-', '_').to_sym] = value) }
         end
         flags.on('--used-hint REF', 'Record the hint_ref from shaka reviewer') { |value| @options[:used_hint] = value }

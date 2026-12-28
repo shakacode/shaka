@@ -1,0 +1,69 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require_relative '../.github/windows/suite'
+
+# The Windows suite runs each file alone, so a file loaded only for its helpers must not run its tests again.
+class WindowsOwnTestsTest < Minitest::Test
+  include WithRubyGems
+
+  LOADED = <<~RUBY
+    require 'minitest/autorun'
+    module Steps; def step = :shared; end
+    class LoadedTest < Minitest::Test
+      def test_loaded = puts('ran loaded')
+    end
+  RUBY
+
+  def test_leaves_out_the_tests_of_a_loaded_test_file_and_keeps_its_helpers
+    output, status = run_file(<<~RUBY)
+      class OwnTest < Minitest::Test
+        include Steps
+        def test_own = puts("ran own \#{step}")
+      end
+    RUBY
+
+    assert_predicate status, :success?, output
+    assert_includes output, 'ran own shared'
+    refute_includes output, 'ran loaded'
+  end
+
+  def test_keeps_inherited_tests
+    output, status = run_file("class OwnTest < LoadedTest; end\n")
+
+    assert_predicate status, :success?, output
+    assert_equal 1, output.scan('ran loaded').size
+  end
+
+  def test_reports_a_failing_test
+    output, status = run_file("class OwnTest < Minitest::Test\n  def test_own = flunk('broken')\nend\n")
+
+    refute_predicate status, :success?
+    assert_includes output, 'broken'
+  end
+
+  def test_fails_when_the_file_defines_no_test_class
+    output, status = run_file('')
+
+    refute_predicate status, :success?
+    assert_includes output, 'own_test.rb defines no test class'
+    refute_includes output, 'ran loaded'
+  end
+
+  def test_the_suite_runs_files_this_way
+    command = WindowsSuite.new(File.expand_path('..', __dir__)).suite_file_command('test/a_test.rb')
+
+    assert_equal ['.github/windows/own_tests.rb', 'test/a_test.rb'], command.last(2)
+  end
+
+  private
+
+  def run_file(body)
+    Dir.mktmpdir do |root|
+      File.write(File.join(root, 'loaded_test.rb'), LOADED)
+      File.write(File.join(root, 'own_test.rb'), "require_relative 'loaded_test'\n#{body}")
+      script = File.expand_path('../.github/windows/own_tests.rb', __dir__)
+      return Open3.capture2e(RbConfig.ruby, script, 'own_test.rb', chdir: root)
+    end
+  end
+end
