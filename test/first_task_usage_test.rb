@@ -11,8 +11,10 @@ class FirstTaskUsageTest < Minitest::Test
   end
 
   def opened(time, code: 0)
+    result = JSON.generate(repository: 'private/name', number: 1, url: 'https://github.com/private/name/pull/1',
+                           openedOver: 'graphql')
     item = { type: 'commandExecution', command: '$helper pr open private/name', exitCode: code,
-             aggregatedOutput: 'https://github.com/private/name/pull/1' }
+             aggregatedOutput: result }
     JSON.generate(method: 'item/completed', emittedAtMs: time, params: { item: })
   end
 
@@ -42,6 +44,18 @@ class FirstTaskUsageTest < Minitest::Test
     assert_raises(ArgumentError) { report(first, opened(20), opened(30), last) }
   end
 
+  def test_readback_is_not_an_open_and_eof_is_not_handoff_evidence
+    readback = { type: 'commandExecution', exitCode: 0, command: 'shaka pr open --help; gh pr view 1',
+                 aggregatedOutput: 'https://github.com/private/name/pull/1' }
+    read = JSON.generate(method: 'item/completed', emittedAtMs: 25, params: { item: readback })
+    counters = [usage(10, 100, 80, 2), read, usage(50, 150, 120, 5)]
+    assert_raises(ArgumentError) { report(*counters) }
+    counters.insert(1, opened(20))
+    refute report(*counters)[:ended_at_completed_turn]
+    counters << JSON.generate(method: 'turn/completed', emittedAtMs: 55, params: { turn: { status: 'completed' } })
+    assert report(*counters)[:ended_at_completed_turn]
+  end
+
   def test_invalid_counters_and_timestamps
     first = usage(10, 100, 80, 2)
     assert_raises(ArgumentError) { report(first, opened(20), usage(30, 90, 85, 3)) }
@@ -51,11 +65,17 @@ class FirstTaskUsageTest < Minitest::Test
 end
 
 class FirstTaskUsageCommandTest < Minitest::Test
+  def open_item
+    output = JSON.generate(repository: 'example/fixture', number: 1, url: 'https://github.com/example/fixture/pull/1',
+                           openedOver: 'graphql')
+    { type: 'commandExecution', command: '$s pr open "$r" --head topic', exitCode: 0,
+      aggregatedOutput: output }
+  end
+
   def measure(extra_open: false)
     first = { inputTokens: 2_156_857, cachedInputTokens: 2_078_346, outputTokens: 4788 }
     last = { inputTokens: 7_316_659, cachedInputTokens: 7_212_673, outputTokens: 11_155 }
-    item = { type: 'commandExecution', command: '$s pr open "$r" --head topic', exitCode: 0,
-             aggregatedOutput: 'https://github.com/example/fixture/pull/1' }
+    item = open_item
     events = [counter(0, first), { method: 'item/completed', emittedAtMs: 274_025, params: { item: } }]
     events << events.last if extra_open
     events << counter(714_046, last)

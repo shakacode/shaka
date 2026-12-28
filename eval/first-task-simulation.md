@@ -79,7 +79,11 @@ pass does not substitute for participant feedback or authorize a release.
 ## Measure the handoff
 
 For a single standard-rate Codex app-server session, keep the JSONL event
-stream private. Run this outside the trial with the model used throughout the run.
+stream private. Select the last event of the verified handoff turn with
+`head -n LINE` before piping the stream into the report. Exclude later tasks.
+For a stopped run, report the partial cost through the cutoff instead.
+`ended_at_completed_turn` flags the final event type. It cannot prove delivery.
+Run this outside the trial with the model used throughout the run.
 
 ```sh
 eval/bin/first-task-usage gpt-6.3-astra < events.jsonl

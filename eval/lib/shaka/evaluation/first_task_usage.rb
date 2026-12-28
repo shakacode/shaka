@@ -19,7 +19,7 @@ module Shaka
         lines.each { |line| observe(JSON.parse(line)) }
         raise ArgumentError unless @opened && @latest && @updates > @opening_updates
 
-        { through_open: stage(@opened, @opening_time - @start),
+        { ended_at_completed_turn: @ended, through_open: stage(@opened, @opening_time - @start),
           after_open: stage(@latest.zip(@opened).map { |a, b| a - b }, @finish - @opening_time) }
       end
 
@@ -29,6 +29,7 @@ module Shaka
         time = event['emittedAtMs']
         clock(time) if time
         params = event.fetch('params', {})
+        @ended = event['method'] == 'turn/completed' && params.dig('turn', 'status') == 'completed'
         case event['method']
         when 'thread/tokenUsage/updated' then usage(params.fetch('tokenUsage').fetch('total'))
         when 'item/completed' then completed(params.fetch('item'), time)
@@ -43,9 +44,19 @@ module Shaka
       end
 
       def opening?(item)
-        item['type'] == 'commandExecution' && item['exitCode']&.zero? &&
-          item.fetch('command').match?(/\bpr\s+open\s/) &&
-          item['aggregatedOutput'].to_s.match?(%r{https://github\.com/[\w.-]+/[\w.-]+/pull/\d+})
+        return false unless item['type'] == 'commandExecution' && item['exitCode']&.zero?
+        return false unless item.fetch('command').match?(/\bpr\s+open\s/)
+
+        item['aggregatedOutput'].to_s.each_line.any? { |line| open_result?(line) }
+      end
+
+      def open_result?(line)
+        data = JSON.parse(line)
+        return false unless data.is_a?(Hash) && %w[graphql rest].include?(data['openedOver'])
+
+        data.fetch('url') == "https://github.com/#{data.fetch('repository')}/pull/#{data.fetch('number')}"
+      rescue JSON::ParserError
+        false
       end
 
       def completed(item, time)
