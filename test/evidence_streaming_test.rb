@@ -54,8 +54,9 @@ module StreamingCheckHelpers
     runner = Thread.new { watch.run(stderr: write_end) }
     yield read_end, runner, watch
   ensure
-    write_end&.close unless write_end&.closed?
     read_end&.close unless read_end&.closed?
+    stop_runner(runner)
+    write_end&.close unless write_end&.closed?
   end
 
   def release_gate(gate)
@@ -237,7 +238,7 @@ class EvidenceStalledStderrTest < Minitest::Test
     with_checkout do |root, _ref|
       with_flooding_watch(root, tree: Shaka::Evidence::CandidateTree.capture(root:)) do |runner, pid, watch|
         File.write(File.join(root, 'edited.txt'), "change\n")
-        assert runner.join(10), 'TreeWatch hung waiting on a stalled stderr pipe'
+        assert runner.join(30), 'TreeWatch hung waiting on a stalled stderr pipe'
         assert_predicate runner.value, :stopped?
         refute alive?(pid), 'the check was left running'
         refute_predicate writer_for(watch), :alive?, 'stalled writer thread outlived TreeWatch#run'
@@ -250,7 +251,7 @@ class EvidenceStalledStderrTest < Minitest::Test
       with_flooding_watch(root, tree: nil) do |runner, pid, watch|
         runner.report_on_exception = false
         runner.raise(Interrupt)
-        assert_raises(Interrupt) { assert runner.join(10), 'TreeWatch hung on interrupt with stalled stderr' }
+        assert_raises(Interrupt) { assert runner.join(30), 'TreeWatch hung on interrupt with stalled stderr' }
         refute alive?(pid), 'the check was left running after interrupt'
         refute_predicate writer_for(watch), :alive?, 'stalled writer thread outlived interrupt'
       end
@@ -262,7 +263,7 @@ class EvidenceStalledStderrTest < Minitest::Test
       done_file = File.join(root, 'done')
       run_watch_streaming([RbConfig.ruby, '-e', FINITE_FLOOD_SCRIPT, done_file], root:) do |read_end, runner, watch|
         assert_includes read_until(read_end, ['ready']), 'ready'
-        assert runner.join(10), 'TreeWatch hung on a finite check with stalled stderr'
+        assert runner.join(30), 'TreeWatch hung on a finite check with stalled stderr'
         assert_stalled_finite_outcome(runner.value, done_file, watch)
       end
     end

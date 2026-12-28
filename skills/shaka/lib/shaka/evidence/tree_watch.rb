@@ -28,7 +28,8 @@ module Shaka
         @notices = []
         @lock = Mutex.new
         @ready = ConditionVariable.new
-        @writer = Thread.new { drain_queue }
+        # Explicit :immediate prevents inheriting a caller's deferred-interrupt mask, so #kill works.
+        @writer = Thread.new { Thread.handle_interrupt(Object => :immediate) { drain_queue } }
       end
 
       def warn(message)
