@@ -274,6 +274,15 @@ class CompactCliSafetyTest < Minitest::Test
     refute result.key?('ready')
   end
 
+  def test_risk_disagreement_beyond_the_sample_links_to_the_source
+    posts = (1..6).map do |id|
+      post(id, checkpoint.sub('risk medium', id == 1 ? 'risk high' : 'risk low'), "writer#{id}")
+    end
+    reports = read_cli(posts).fetch('checkpoints')
+    assert_equal 1, reports['omitted']
+    assert_includes reports.dig('liveHeadSources', 'reviewerRisk', 'high'), '#issuecomment-1'
+  end
+
   def test_expected_head_mismatch_is_refused
     github = client(snapshot_response, snapshot_response)
     assert_raises(Shaka::Error) { Shaka::CompactPr.read(github, expected_head: BASE) }

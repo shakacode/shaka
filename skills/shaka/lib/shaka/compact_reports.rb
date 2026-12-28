@@ -39,9 +39,18 @@ module Shaka
       recommendations = representatives(live, 'recommendation')
       # A report with a recommendation can represent its state in the same slot.
       states = representatives(recommendations | live, 'state')
-      sample((states | recommendations | live) + rest, &:itself)
-        .merge('liveHeadStates' => states.map { it['state'] },
-               'liveHeadRecommendations' => recommendations.map { it['recommendation'] })
+      result = sample((states | recommendations | live) + rest, &:itself)
+      link_claims(result, live)
+      result.merge('liveHeadStates' => states.map { it['state'] },
+                   'liveHeadRecommendations' => recommendations.map { it['recommendation'] })
+    end
+
+    def link_claims(result, live)
+      return if live.size <= result['items'].size
+
+      result['liveHeadSources'] = %w[recommendation reviewerRisk verification].to_h do |key|
+        [key, representatives(live, key).to_h { |row| [row[key], row['url']] }]
+      end
     end
 
     def ordered_checks(rows)
