@@ -6,8 +6,10 @@ supply the separate new-user evidence for [#277][acceptance].
 
 ## Check chat privacy in isolation first
 
-Keep public rehearsals on hold pending a recorded agent trial and review of
-its result. A renderer test cannot show what an agent puts in its first draft.
+Keep public rehearsals on hold until an isolated trial passes and you
+review the recorded result. Reuse a pass only for the same agent, model,
+installed revision, prompt and execution environment. Repeat the trial if
+any of these change. A renderer test cannot show what an agent puts in its first draft.
 
 For that trial, use an isolated copy of the seed from step 1 below with
 Shaka installed. Use a synthetic chat locator and a recording GitHub
