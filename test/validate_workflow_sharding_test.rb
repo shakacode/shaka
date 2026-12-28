@@ -4,6 +4,7 @@ require_relative 'test_helper'
 require_relative 'support/worker_plan'
 require 'open3'
 require 'yaml'
+require 'json'
 
 class ValidateWorkflowShardingTest < Minitest::Test
   MAIN_PUSH_GATE = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
@@ -53,12 +54,20 @@ class ValidateWorkflowShardingTest < Minitest::Test
     assert(times.values.all?(&:positive?))
   end
 
-  def test_runs_eight_test_shards_with_non_blocking_main_only_duration_uploads
+  def test_arm_uses_twelve_shards_and_main_keeps_eight
+    job = @jobs.fetch('test')
+    push = (1..8).to_a.to_json
+    arm = (1..12).to_a.to_json
+    assert_equal "${{ fromJSON(github.event_name == 'push' && '#{push}' || '#{arm}') }}",
+                 job.dig('strategy', 'matrix', 'shard')
+    refute job.fetch('strategy').fetch('fail-fast')
+  end
+
+  def test_duration_uploads_are_non_blocking_and_main_only
     job = @jobs.fetch('test')
     upload = step_using(job, 'actions/upload-artifact@')
     run_env = step_running(job, 'bin/run-tests').fetch('env')
 
-    assert_equal [(1..8).to_a, false], [job.dig('strategy', 'matrix', 'shard'), job.dig('strategy', 'fail-fast')]
     refute run_env.key?('SHAKA_TEST_SHARD')
     assert_includes run_env.fetch('SHAKA_TEST_DURATIONS_OUT'), MAIN_PUSH_GATE
     assert_equal ["#{MAIN_PUSH_GATE} && steps.changes.outputs.docs_only != 'true'", true, true],
