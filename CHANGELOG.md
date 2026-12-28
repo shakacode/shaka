@@ -10,6 +10,17 @@ from working is a major version.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-28
+
+### Fixed
+- When you request multiple local reviews by count, Shaka prefers distinct
+  providers that did not write the change. Machine settings fill vacancies
+  only. Projects that require specific providers keep that coverage.
+
+### Added
+- Read [how Shaka 1.0 was built](https://shaka.shakacode.com/docs/articles/building-shaka)
+  and [how we counted model usage](https://shaka.shakacode.com/docs/articles/shaka-usage).
+
 ## [1.1.0] - 2026-12-28
 
 ### Added
@@ -335,7 +346,8 @@ Reserved the `shaka` name on RubyGems. This prerelease does not include the
 current workflow; install from source as described in
 [getting started](https://shaka.shakacode.com/docs/getting-started).
 
-[Unreleased]: https://github.com/shakacode/shaka/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/shakacode/shaka/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/shakacode/shaka/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/shakacode/shaka/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/shakacode/shaka/compare/v0.1.0.pre.1...v1.0.0
 [0.1.0.pre.1]: https://github.com/shakacode/shaka/releases/tag/v0.1.0.pre.1
