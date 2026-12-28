@@ -65,8 +65,8 @@ from working is a major version.
 
 - Shaka now recognizes an isolated decision marker under `1. Example` when you
   [follow the numbered example format](https://shaka.shakacode.com/docs/settings#require-a-shaka-checkpoint-before-merge).
-  If the description has other fences or raw HTML blocks, use a
-  closed top-level code fence for the example instead.
+  If the description has other fences or raw HTML blocks, show the example
+  marker as inline code instead of putting it on a line by itself.
 - PR polish and evidence checks flag malformed descriptions and explain how
   to repair them. Use `shaka doctor --base BRANCH` to check evidence coverage.
 - If you use another host’s tower command in T3 Code, Shaka names the
