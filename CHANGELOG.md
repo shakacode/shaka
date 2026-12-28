@@ -61,7 +61,8 @@ from working is a major version.
 
 ### Fixed
 
-- Shaka now recognizes an isolated, fenced decision example under `1. Example`.
+- Shaka now recognizes an isolated decision marker under `1. Example` when you
+  [follow the numbered example format](https://shaka.shakacode.com/docs/settings#require-a-shaka-checkpoint-before-merge).
   If the PR description has another code fence, put the marker example in a
   closed top-level code fence instead.
 - PR polish and evidence checks agree on which malformed descriptions Shaka
