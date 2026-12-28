@@ -278,3 +278,47 @@ class WindowsControlCheckoutTest < Minitest::Test
     end
   end
 end
+
+class WindowsParallelInstallTest < Minitest::Test
+  def test_installs_overlap_and_one_failure_does_not_hide_the_others
+    product = WindowsProduct.new(Dir.pwd)
+    stub_scenarios(product)
+    output, = capture_io { check_overlap(product) }
+
+    refute_predicate product, :ok?
+    assert_includes output, 'fixture failed'
+    assert_equal 2, output.scan(/^PASS /).size
+  end
+
+  private
+
+  def check_overlap(product)
+    arrivals = Queue.new
+    release = Queue.new
+    block_installs(product, arrivals, release)
+    run = Thread.new { product.installs }
+    homes = Array.new(3) { arrivals.pop(timeout: 2) }
+    3.times { release << true }
+    run.value
+    assert_equal 3, homes.compact.uniq.size
+  end
+
+  def block_installs(product, arrivals, release)
+    product.define_singleton_method(:install_home) do |home, _branch, &scenario|
+      arrivals << home
+      raise 'installs did not overlap' unless release.pop(timeout: 5)
+
+      scenario.call
+    end
+  end
+
+  def stub_scenarios(product)
+    product.define_singleton_method(:git_output) { |*| 'candidate' }
+    product.define_singleton_method(:check_install) { |*| nil }
+    WindowsInstallScenarios::INSTALLS.each_value do |scenario|
+      product.define_singleton_method(scenario) do |*|
+        raise 'fixture failed' if scenario == :documented_install
+      end
+    end
+  end
+end
