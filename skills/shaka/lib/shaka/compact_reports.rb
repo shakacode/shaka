@@ -71,12 +71,21 @@ module Shaka
       verdicts = lines.each_index.select { |i| lines[i].match?(VERDICT) }
       result = excerpts(lines, checkpoint_order(lines, verdicts.last(1) | verdicts.first(1)), 16)
       result['ambiguousVerdict'] = true if verdicts.size > 1
+      result['ambiguousConcerns'] = true if lines.count { it.start_with?('**Unresolved concerns:**') } > 1
       result
     end
 
     def findings(rows)
       other, unassessed = rows.partition { |line| line.split(' | ', 3)[1] != 'Unassessed' }
       sample(other + unassessed) { |line| line.split(' | ', 3).map { |cell| excerpt(cell) }.join(' | ') }
+    end
+
+    # The gate reader also returns zero for unknown outcome text. Only expose an explicit zero.
+    def pending_count(body)
+      count = LocalReviewEvidence.pending_count(body)
+      return count if count&.positive?
+
+      0 if body[LocalReviewEvidence::OUTCOME, 1] == 'No open findings; closed and optional findings are in history.'
     end
 
     def notice_sample(lines)
@@ -191,7 +200,7 @@ module Shaka
       header = header_head(body)
       facts = source(row, head).merge('headerHead' => header)
       facts['matchesHead'] = nil if head != header
-      facts.merge(review_prose(body), 'pending' => LocalReviewEvidence.pending_count(body),
+      facts.merge(review_prose(body), 'pending' => pending_count(body),
                                       'findings' => LocalReviewTally.read(body)&.fetch('findings'))
     end
 

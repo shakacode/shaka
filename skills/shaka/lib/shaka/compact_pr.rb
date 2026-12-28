@@ -71,18 +71,18 @@ module Shaka
       return facts unless shape == :recognized
 
       region = DescriptionState.visible_region(body.gsub("\r\n", "\n"))
-      facts.merge(prose(body, visible: region, url:) { |text| description_claims(text) })
+      facts.merge(description_claims(body, region, url))
     end
 
-    def description_claims(region)
+    def description_claims(body, region, url)
       wip = Handoff::WipNote
-      body = Publishing::OPEN_MARK + region + Publishing::CLOSE_MARK
-      gaps = verification_gaps(body)
-      body = '' unless region.scan(wip::NOTE).one?
-      head = wip.head(wip.revision(body))[LocalReviewEvidence::SHA]
-      { 'wipHead' => head, 'wipMatchesHead' => head && head == @head,
-        'wipNextAction' => excerpt(wip.value(body, 'next_action')), 'notVerified' => gaps,
-        'unboundExcerpts' => sample(region.lines.grep(DESCRIPTION)) { |line| excerpt(line) } }
+      note = "#{Publishing::OPEN_MARK}#{region}#{Publishing::CLOSE_MARK}" if region.scan(wip::NOTE).one?
+      head = wip.head(wip.revision(note))[LocalReviewEvidence::SHA]
+      claims = prose(body, visible: region, url:) do |text|
+        { 'wipNextAction' => excerpt(wip.value(note, 'next_action')), 'notVerified' => verification_gaps(text),
+          'unboundExcerpts' => sample(text.lines.grep(DESCRIPTION)) { |line| excerpt(line) } }
+      end
+      claims.merge('wipHead' => head, 'wipMatchesHead' => head && head == @head)
     end
 
     def same_repository?(repo)
@@ -91,8 +91,8 @@ module Shaka
       end
     end
 
-    def verification_gaps(body)
-      claims = PrRecordReport::NotVerified.read(body)
+    def verification_gaps(text)
+      claims = PrRecordReport::NotVerified.read(Publishing::OPEN_MARK + text + Publishing::CLOSE_MARK)
       return if claims['status'] == 'UNKNOWN'
 
       sample(Array(claims['not_verified']).reject(&:empty?)) { |text| excerpt(text) }

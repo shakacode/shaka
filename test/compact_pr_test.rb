@@ -133,7 +133,8 @@ class CompactPrCommandTest < Minitest::Test
   def test_ambiguous_description_keeps_raw_gate_flags_and_source
     facts = read_cli([], { 'COMPACT_DESCRIPTION' => description_with_blockers }).fetch('description')
     assert_equal [true, true], facts.values_at('mergeWarning', 'decisionsListed')
-    assert facts['ambiguousExcerpts']
+    assert_equal [HEAD, true, true], facts.values_at('wipHead', 'wipMatchesHead', 'ambiguousExcerpts')
+    refute facts.key?('wipNextAction')
     assert_equal 'https://github.com/owner/repo/pull/42', facts['url']
     refute facts.key?('unboundExcerpts')
     refute facts.key?('notVerified')
@@ -175,7 +176,7 @@ class CompactPrCommandTest < Minitest::Test
       concern = 'Parsing fails on invalid input.'
       change_report(result, 'conclusion' => 'Simplify/reframe', 'concerns' => [concern])
       sample = read_cli([owner_checkpoint(result)]).dig('checkpoints', 'items', 0, 'excerpts')
-      assert sample['ambiguousVerdict']
+      assert_equal [true, true], sample.values_at('ambiguousVerdict', 'ambiguousConcerns')
       assert_includes sample['items'], '- Parsing fails on invalid input.'
       assert_equal ['**Next:** Inspect `two  spaces.json`'], sample['items'].grep(/^\*\*Next:/)
     end
@@ -201,6 +202,34 @@ class CompactPrCommandTest < Minitest::Test
     end
   end
 
+  def test_unrecognized_outcome_is_not_a_clean_review
+    body = local_review.sub('1 finding needs attention.', 'UNKNOWN').sub('R1 ', 'R1 `<!--` ')
+    assert_nil read_cli([post(1, body)]).dig('localReviews', 'items', 0, 'pending')
+  end
+
+  private
+
+  def assert_blocked(result)
+    data = result.fetch('checkpoints')
+    assert_empty data['liveHeadRecommendations']
+    assert_equal ['blocked'], data['liveHeadStates']
+    assert_operator data.dig('items', 0, 'excerpts', 'omitted'), :>, 0
+    assert_excerpts(data.dig('items', 0, 'excerpts', 'items'))
+  end
+
+  def assert_excerpts(excerpts)
+    assert_includes excerpts, '**Excluded files:** 2 files'
+    assert_match(/Reviewer recommendation: Do not merge/, excerpts.first)
+    assert_includes excerpts, '- second continued'
+    assert(excerpts.any? { it.start_with?('**Risk:** High.') })
+    assert(excerpts.any? { it.start_with?('- Next check:') })
+    refute_match(/hidden|Compatibility/, excerpts.join)
+  end
+end
+
+class CompactCliSafetyTest < Minitest::Test
+  include CompactPrFixtures
+
   def test_expected_head_mismatch_is_refused
     github = client(snapshot_response, snapshot_response)
     assert_raises(Shaka::Error) { Shaka::CompactPr.read(github, expected_head: BASE) }
@@ -221,25 +250,6 @@ class CompactPrCommandTest < Minitest::Test
       Dir.chdir(home) { InProcessCli.run(*%w[reply owner/repo 42 --key pr --content-file --compact], env:) }
       assert_equal 'reply', JSON.parse(File.read(env.fetch('SHAKA_CALL_LOG')))['command']
     end
-  end
-
-  private
-
-  def assert_blocked(result)
-    data = result.fetch('checkpoints')
-    assert_empty data['liveHeadRecommendations']
-    assert_equal ['blocked'], data['liveHeadStates']
-    assert_operator data.dig('items', 0, 'excerpts', 'omitted'), :>, 0
-    assert_excerpts(data.dig('items', 0, 'excerpts', 'items'))
-  end
-
-  def assert_excerpts(excerpts)
-    assert_includes excerpts, '**Excluded files:** 2 files'
-    assert_match(/Reviewer recommendation: Do not merge/, excerpts.first)
-    assert_includes excerpts, '- second continued'
-    assert(excerpts.any? { it.start_with?('**Risk:** High.') })
-    assert(excerpts.any? { it.start_with?('- Next check:') })
-    refute_match(/hidden|Compatibility/, excerpts.join)
   end
 end
 
