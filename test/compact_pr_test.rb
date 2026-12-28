@@ -63,13 +63,7 @@ module CompactPrFixtures
 
   def description_with_blockers
     warning = Shaka::MergeWarningRegion
-    hidden = "Reminder <!--\n**Next:** hidden\n**Not verified:** hidden\n-->\n"
-    hidden += "<div>\n<!--\n- note\n**Next:** hidden\n-->\n</div>\n\n"
-    hidden += "<div>\nNote \\<!--\n**Next:** hidden\n-->\n</div>\n\n"
-    hidden += "<div>\n<!--\n**Next:** hidden\nnote about <!-- inside\n-->\n</div>\n\n"
-    hidden += "<span>\nNote <!--\n- note\n**Next:** hidden\n-->\n</span>\n\n"
-    hidden += "> <div>\n> quoted\n> </div>\nCheck `<!--` handling\n\n"
-    hidden += "> <!--\n> quoted note\n\nCheck `\n<span>\n` and `<!--` handling\n\n**Next:** visible\n\n"
+    hidden = "Note <!-- draft\n**Next:** hidden\n**Not verified:** hidden\nExample `<!--` inside\n-->\n"
     body = description.sub('**Not verified:**') { "#{hidden}**Not verified:**" }.sub('untested', "untested\n\nA --> B")
     "#{body}\n\n~~~\n#{warning::OPEN}\nblock\n#{warning::CLOSE}\n~~~\n\n#{Shaka::PublicationSections::MARKER}"
   end
@@ -86,9 +80,7 @@ module CompactPrFixtures
   end
 
   def owner_recap
-    example = "| Escape \\` before `<!--\n| --- | literal\n**Next:** placeholder`\n\nBare <!-- opener"
-    example += "\n\n- <div>\n  listed\n  </div>\n- Check `<!--` handling"
-    example += "\n\n**Reviewer verdict:** Do not merge.\n\n**Concerns recorded as accepted:**"
+    example = "\n\n**Reviewer verdict:** Do not merge.\n\n**Concerns recorded as accepted:**"
     example + ("\n\n**Unresolved concerns:**\n\n- context\n- more" * 6)
   end
 
@@ -101,7 +93,7 @@ module CompactPrFixtures
 
   def long_concerns
     example = "~~~html\n<details>\n~~~\n\n<details>\nexample\n</details>\n\n<!--\n**Next:** hidden\n-->"
-    first = "Check `<details>` and `<!--` #{'Long ' * 70}\n\n**Verification:** detail\n\n#{example}"
+    first = "Check `<details>` #{'Long ' * 70}\n\n**Verification:** detail\n\n#{example}"
     [first, "second\ncontinued", *Array.new(15, "more\n\n**Context:** example")]
   end
 
@@ -126,13 +118,24 @@ class CompactPrCommandTest < Minitest::Test
   include CompactPrFixtures
   include PostImplementationSummaryFixture
 
-  def test_description_uses_raw_gate_markers_and_only_visible_claims
+  def test_ambiguous_description_keeps_raw_gate_flags_and_source
     facts = read_cli([], { 'COMPACT_DESCRIPTION' => description_with_blockers }).fetch('description')
-    assert_equal 'Wait for approval', facts['wipNextAction']
     assert_equal [true, true], facts.values_at('mergeWarning', 'decisionsListed')
-    refute_includes facts.to_s, 'hidden'
-    assert_includes facts.dig('unboundExcerpts', 'items'), '**Next:** visible'
-    assert_equal ['Mobile untested'], facts.dig('notVerified', 'items')
+    assert facts['ambiguousExcerpts']
+    assert_equal 'https://github.com/owner/repo/pull/42', facts['url']
+    refute facts.key?('unboundExcerpts')
+    refute facts.key?('notVerified')
+  end
+
+  def test_ordinary_reply_does_not_displace_a_blocked_checkpoint
+    body = checkpoint(HEAD, 'Revise before merge', 'blocked').sub('**Next:**', "> <!--\n> example\n**Next:**")
+    reply = "<!-- shaka:reply:post-implementation-notes -->\nNotes"
+    result = read_cli([post(1, body), post(2, reply)])
+    assert_equal ['blocked'], result.dig('checkpoints', 'liveHeadStates')
+    row = result.dig('checkpoints', 'items', 0)
+    assert row['ambiguousExcerpts']
+    assert_includes row['url'], '#issuecomment-1'
+    refute row.key?('excerpts')
   end
 
   def test_compact_reads_live_checks_and_decision_without_publishing
@@ -157,21 +160,22 @@ class CompactPrCommandTest < Minitest::Test
 
   def test_long_owner_reason_preserves_the_actual_blocker
     with_result do |result, _|
-      concern = "Parsing `<!--` fails. Only `-->` works. <!--\n**Next:** hidden\n-->"
+      concern = 'Parsing fails on invalid input.'
       change_report(result, 'conclusion' => 'Simplify/reframe', 'concerns' => [concern])
       sample = read_cli([owner_checkpoint(result)]).dig('checkpoints', 'items', 0, 'excerpts')
       assert sample['ambiguousVerdict']
-      assert_includes sample['items'], '- Parsing `<!--` fails. Only `-->` works.'
+      assert_includes sample['items'], '- Parsing fails on invalid input.'
       assert_equal ['**Next:** Inspect `two  spaces.json`'], sample['items'].grep(/^\*\*Next:/)
     end
   end
 
-  def test_inline_delimiters_cannot_join_findings
+  def test_ambiguous_review_links_to_findings
     rows = ['Unclosed <!--', 'Data loss', 'Stray -->'].map { |text| "| #{text} | Open | reviewer |" }
     body = local_review.sub(/^\| R1 .*$/, rows.join("\n"))
-    findings = read_cli([post(1, body)]).dig('localReviews', 'items', 0, 'attention')
-    assert_equal 3, findings['total']
-    assert_includes findings['items'][1], 'Data loss'
+    review = read_cli([post(1, body)]).dig('localReviews', 'items', 0)
+    assert review['ambiguousExcerpts']
+    assert_includes review['url'], '#issuecomment-1'
+    refute review.key?('attention')
   end
 
   def test_expected_head_mismatch_is_refused
@@ -192,13 +196,8 @@ class CompactPrCommandTest < Minitest::Test
       read_cli([], env)
       read_cli([], env, args: %w[--compact pr owner/repo 42])
       assert_empty Dir.children(home)
-    end
-  end
-
-  def test_retarget_after_screening_refuses_the_combined_result
-    pull = { 'headRefOid' => HEAD, 'state' => 'OPEN', 'baseRefName' => 'main' }
-    assert_raises(Shaka::Error) do
-      Shaka::CompactPr.verify_read(pull, pull.merge('baseRefName' => 'other'), { 'head' => HEAD })
+      Dir.chdir(home) { InProcessCli.run(*%w[reply owner/repo 42 --key pr --content-file --compact], env:) }
+      assert_equal 'reply', JSON.parse(File.read(log))['command']
     end
   end
 
@@ -234,6 +233,11 @@ end
 
 class CompactPrTest < Minitest::Test
   include CompactPrFixtures
+
+  def test_retarget_after_screening_refuses_the_combined_result
+    pull = { 'headRefOid' => HEAD, 'state' => 'OPEN', 'baseRefName' => 'main' }
+    assert_raises(Shaka::Error) { Shaka::CompactPr.verify_read(pull, pull.merge('baseRefName' => 'other'), { 'head' => HEAD }) }
+  end
 
   def test_large_packet_keeps_the_action_and_findings_without_changing_full_history
     result = large_report

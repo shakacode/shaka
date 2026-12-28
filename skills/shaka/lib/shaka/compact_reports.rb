@@ -8,11 +8,7 @@ require_relative 'status'
 module Shaka
   # Bound long lists without losing their source counts.
   module CompactSamples
-    # Preserve literal delimiters in code. Remove comments before splitting report lines.
-    COMMENT = /<!--(?:(?!<!--).)*?-->/m
-    CODE_OR_COMMENT = /#{RawHtml::InlineScanner::ESCAPE}|(`++).*?(?<!`)\1(?!`)|`++|#{COMMENT}/m
-    TAG_LINE = /\A {0,3}(?:#{RawHtml::OPEN_TAG}|#{RawHtml::CLOSE_TAG})\s*\z/
-    OPENER = /\A {0,3}(?:>[ \t]*|(?:[-+*]|\d{1,9}[.)])[ \t]+)*<!--/
+    CODE = /#{RawHtml::InlineScanner::ESCAPE}|(`++).*?(?<!`)\1(?!`)|`++/m
     VERDICT = /\A\*\*Reviewer verdict:\*\* #{Regexp.union(PostImplementationReport::CONCLUSIONS)}[.,]/
     TABLES = ["| Finding | Status | Reported by |\n| --- | --- | --- |\n", "| Field | Value |\n| --- | --- |\n"].freeze
     CUE = /\A(?:\#\#\ |\*\*(?:Next:|Reviewer\ verdict:|Unresolved\ concerns:|Verification:|Risk:|
@@ -27,67 +23,32 @@ module Shaka
     def excerpt(text)
       return unless text.is_a?(String) && !text.strip.empty?
 
-      line = visible_text(text).lines.map(&:strip).reject(&:empty?).join(' ')
+      line = text.lines.map(&:strip).reject(&:empty?).join(' ')
       line.size > 240 ? "#{line[0, 240]}…" : line
     end
 
-    def visible_text(text) = without_comments(DescriptionState::VisibleText.call(text.gsub(/\r\n?/, "\n")))
+    # The existing reader removes fenced examples and standalone multiline comments.
+    # Don't guess where a remaining delimiter ends, even if it looks like a code example.
+    def prose(text, &)
+      visible_prose(DescriptionState::VisibleText.call(text.to_s.gsub(/\r\n?/, "\n")), &)
+    end
 
-    def without_comments(text)
-      return text unless text.include?('<!--') || text.include?('`')
+    def visible_prose(visible, url: nil)
+      visible.gsub!(/^<!-- .*? -->$/, '')
+      if visible.include?('<!--') || visible.include?('-->')
+        return { 'ambiguousExcerpts' => true, 'url' => url }.compact
+      end
 
-      text = remove_block_comments(text) if text.include?('<!--')
+      yield flatten_code(visible)
+    end
+
+    def flatten_code(text)
+      return text unless text.include?('`')
+
       RawHtml::Chunker.call(text).map do |block|
         parts = block.start_with?(*TABLES) ? block.lines : [block]
-        parts.map { |part| strip_comments(part) }
+        parts.map { |part| part.gsub(CODE) { |span| span.tr("\n", ' ') } }
       end.join
-    end
-
-    # Keep container comments in their own paragraph. A top-level comment can include blank lines.
-    def remove_block_comments(text)
-      continued = false
-      paragraphs = text.each_line.slice_after do |line|
-        continued = true if line.match?(/\A {0,3}<!--/)
-        continued = false if line.include?('-->')
-        !continued && line.strip.empty?
-      end
-      paragraphs.map { |lines| strip_html(lines) }.join
-    end
-
-    def strip_html(lines)
-      return strip_run(lines) if lines.first.match?(TAG_LINE)
-
-      first = lines.index { |line| block_start?(line) }
-      return lines.join unless first
-
-      lines.take(first).join + strip_run(lines.drop(first))
-    end
-
-    def block_start?(line)
-      return false if line.start_with?('    ', "\t")
-
-      line.match?(RawHtml::BLOCK_START) || (line.match?(OPENER) && !line.rstrip.end_with?('-->'))
-    end
-
-    # A list or quote can contain HTML without changing how subsequent siblings render code.
-    def strip_run(lines)
-      first = lines.first
-      closed = first.match?(OPENER) && lines.any?(/\A\s*-->\s*\z/)
-      return lines.join.gsub(/<!--.*?-->/m, ' ') if closed || first.match?(/\A {0,3}</)
-
-      groups = lines.slice_when do |before, after|
-        before.match?(/\A {0,3}>/) ? !after.match?(/\A {0,3}>/) : after.match?(/\A\S/)
-      end
-      groups.map { |group| strip_container(group) }.join
-    end
-
-    def strip_container(group)
-      text = group.join
-      block_start?(group.first) ? text.gsub(/<!--.*?-->/m, ' ') : text
-    end
-
-    def strip_comments(text)
-      text.gsub(CODE_OR_COMMENT) { |part| part.start_with?('<!--') ? ' ' : part.tr("\n", ' ') }
     end
 
     # Prefer the action before the verdict and the concerns that follow it.
@@ -162,7 +123,7 @@ module Shaka
     def partition_reports(rows)
       normalized = rows.reverse.map { |row| row.merge('body' => row['body'].to_s.gsub("\r\n", "\n")) }
       # Count even a truncated newer reply here. Only the evidence reader can recognize its contents.
-      normalized.partition { |row| row['body'].start_with?('<!-- shaka:reply:post-implementation-') }
+      normalized.partition { |row| PostImplementationHistory::KEY.match?("#{row['body']}\n") }
     end
 
     def ledger?(body)
@@ -192,15 +153,19 @@ module Shaka
     end
 
     # Use the checkpoint reader on each author's newest admitted post. Never fall back past a broken one.
-    def checkpoint(row)
+    def checkpoint_evidence(row)
       post = row.merge('user' => { 'login' => row['author'] }, 'html_url' => row['url'])
-      evidence = PostImplementationEvidence.new(Screened.new([post]), accounts: [row['author']])
+      PostImplementationEvidence.new(Screened.new([post]), accounts: [row['author']])
+    end
+
+    def checkpoint(row)
+      evidence = checkpoint_evidence(row)
       attested = evidence.attested
       head = attested&.fetch('head')
       return source(row, nil) unless head
 
-      source(row, head).merge(verdict(evidence, head), 'state' => attested['state'],
-                                                       'excerpts' => checkpoint_lines(row['body']))
+      quotes = prose(row['body']) { |text| { 'excerpts' => checkpoint_lines(text) } }
+      source(row, head).merge(verdict(evidence, head), quotes, 'state' => attested['state'])
     end
 
     def verdict(evidence, head)
@@ -208,9 +173,8 @@ module Shaka
         'reviewerRisk' => evidence.published_risk(head)&.fetch('rating') }
     end
 
-    def checkpoint_lines(body)
+    def checkpoint_lines(visible)
       # Only standalone tags delimit published folds. Inline examples can name either tag.
-      visible = visible_text(body)
       visible.gsub!(%r{^<details>\n(?:(?!</?details>$).*\n)*</details>$}, "\n")
       # Keep the order and continuation lines. A heading inside a finding is not a reliable section boundary.
       blocks = visible.lines.drop_while { |line| !line.match?(REPORT_LINE) }.slice_before(REPORT_LINE)
@@ -223,9 +187,13 @@ module Shaka
       header = header_head(body)
       facts = source(row, head).merge('headerHead' => header)
       facts['matchesHead'] = nil if head != header
-      facts.merge(attention(body),
-                  'outcome' => excerpt(body[LocalReviewEvidence::OUTCOME, 1]),
-                  'findings' => LocalReviewTally.read(body)&.fetch('findings'))
+      facts.merge(review_prose(body), 'findings' => LocalReviewTally.read(body)&.fetch('findings'))
+    end
+
+    def review_prose(body)
+      prose(body.partition("\n<details>").first) do |text|
+        attention(text).merge('outcome' => excerpt(body[LocalReviewEvidence::OUTCOME, 1]))
+      end
     end
 
     def header_head(body)
@@ -242,7 +210,6 @@ module Shaka
     end
 
     def attention(body)
-      body = visible_text(body.partition("\n<details>").first)
       notices = body.lines.grep(/^(?:## |\*\*)/).grep_v(/^\*\*(?:Reviewed revision|Outcome|Reviewed commits):/)
       table = body.split("| Finding | Status | Reported by |\n", 2)[1]
       rows = table.lines.drop(1).take_while { |line| line.start_with?('|') } if table

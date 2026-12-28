@@ -44,10 +44,11 @@ module Shaka
     end
 
     def report(repo, number, checks)
+      url = "https://github.com/#{repo}/pull/#{number}"
       status.merge(discussion, reports(@packet.fetch('issue_comments')),
-                   'url' => "https://github.com/#{repo}/pull/#{number}",
+                   'url' => url,
                    'fullDiscussion' => "shaka comments #{repo} #{number} --head #{@head}",
-                   'description' => description(repo), 'checks' => check_list(checks),
+                   'description' => description(repo, url), 'checks' => check_list(checks),
                    'scope' => 'Published claims only. Inspect full evidence before acting. No merge authority.')
     end
 
@@ -59,7 +60,7 @@ module Shaka
            .merge('requiredChecks' => check_list(@pull['requiredChecks']))
     end
 
-    def description(repo)
+    def description(repo, url)
       return { 'status' => 'withheld' } unless same_repository?(repo)
 
       body = @pull['body'].to_s
@@ -70,7 +71,7 @@ module Shaka
       return facts unless shape == :recognized
 
       region = DescriptionState.visible_region(body.gsub("\r\n", "\n"))
-      description_claims(without_comments(region)).merge(facts)
+      facts.merge(visible_prose(region, url:) { |text| description_claims(text) })
     end
 
     def description_claims(region)
@@ -114,8 +115,8 @@ module Shaka
 
     def thread(row, comments)
       first = comments&.first.to_h
-      row.merge(first.slice('url', 'author', 'path', 'line', 'commit_id'),
-                'admitted' => Array(comments).size, 'firstAdmitted' => excerpt(first['body']))
+      summary = prose(first['body']) { |text| { 'firstAdmitted' => excerpt(text) } }
+      row.merge(first.slice('url', 'author', 'path', 'line', 'commit_id'), summary, 'admitted' => Array(comments).size)
     end
 
     def reviews
@@ -124,7 +125,8 @@ module Shaka
     end
 
     def review(row)
-      row.slice('url', 'author', 'state', 'commit_id', 'created_at').merge('excerpt' => excerpt(row['body']))
+      summary = prose(row['body']) { |text| { 'excerpt' => excerpt(text) } }
+      row.slice('url', 'author', 'state', 'commit_id', 'created_at').merge(summary)
     end
   end
 end

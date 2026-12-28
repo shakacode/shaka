@@ -5,9 +5,11 @@ require_relative '../lib/shaka/ruby_requirement'
 require 'json'
 require_relative '../lib/shaka/call_log'
 
-# Both startup hooks can write local files before option parsing.
-compact_read = ARGV.include?('pr') && ARGV.any? { |arg| arg.length >= 6 && '--compact'.start_with?(arg.downcase) }
-Shaka::CallLog.start(ARGV.dup) unless compact_read
+# Delay file-writing hooks until the parser can distinguish a compact read from an option value.
+possible_compact = ARGV.any? { |arg| arg.downcase.start_with?('--comp') }
+defer_hooks = possible_compact && ARGV.include?('pr') && (ARGV.first&.start_with?('-') ||
+              (ARGV.first == 'pr' && !%w[watch stats open].include?(ARGV[1])))
+Shaka::CallLog.start(ARGV.dup) unless defer_hooks
 
 require_relative '../lib/shaka/configuration/git_memo'
 
@@ -15,7 +17,7 @@ Shaka::Configuration::GitMemo.enable
 
 require_relative '../lib/shaka/startup_notice'
 
-Shaka::StartupNotice.call(ARGV) unless compact_read
+Shaka::StartupNotice.call(ARGV) unless defer_hooks
 
 require_relative '../lib/shaka/subcommands'
 
@@ -549,6 +551,10 @@ end
 begin
   parser.parse!(ARGV)
   command, repository, number = ARGV
+  if defer_hooks && !(command == 'pr' && options[:compact])
+    Shaka::CallLog.start(invoked)
+    Shaka::StartupNotice.call(invoked)
+  end
   unless ARGV.length == 3 && COMMANDS.include?(command)
     parser.banner = usage_banner
     raise OptionParser::InvalidArgument, parser.to_s

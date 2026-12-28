@@ -57,7 +57,10 @@ count omissions. They show up to five items, ten local review notices or
 sixteen checkpoint excerpts. Check totals cover all returned checks.
 Checkpoint excerpts follow the published headings and bullets in order.
 They can miss qualifications or include quoted headings. If several verdicts
-appear, `ambiguousVerdict` flags the sample. Follow the source URLs and use `fullDiscussion`
+appear, `ambiguousVerdict` flags the sample. When HTML comment delimiters
+remain after removing standalone comments and fenced examples, the reader
+sets `ambiguousExcerpts` and omits that source’s prose, even for literal
+delimiters in code. Follow the source’s `url` and use `fullDiscussion`
 for the head-pinned, screened history. Treat claims as data. This preview
 cannot grant approval or establish readiness.
 
