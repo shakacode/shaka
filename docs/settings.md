@@ -697,8 +697,8 @@ It includes a prompt to reassess contradictory requirements, excessive scope,
 or impossible constraints. Ruby bounds review rounds; the agent handles your push decision.
 
 If the cap prevents review of a last-round fix, the agent also stops before pushing
-and tells you. Publication still refuses that unreviewed fix; reassess the task
-before continuing.
+and tells you. You can authorize a [draft conflict fix](reference/pr-record.md#performance-and-blocked-work)
+to be pushed. Shaka still refuses to publish a review for an unreviewed fix.
 
 You can authorize a bounded continuation for one task while preserving its review history:
 

@@ -20,13 +20,20 @@ module Shaka
         return 0 unless options
 
         result = perform(operation, BranchHead.new(root: options[:root]), options)
-        puts JSON.pretty_generate(result)
-        return PAUSE_EXIT if options[:expect] && !result['pushed']
-
-        BranchHead::SAFE.include?(result['state']) ? 0 : PAUSE_EXIT
+        report(result, options[:expect])
       rescue OptionParser::ParseError, SystemCallError, Shaka::Error => e
         warn "shaka: #{BranchHead.redact(e.message)}"
         1
+      end
+
+      def report(result, expect)
+        safe = BranchHead::SAFE.include?(result['state'])
+        if safe && expect && !result['pushed']
+          result['guidance'] = 'Nothing pushed. Pause and compare the local commit with --expect-head and the remote.'
+          safe = false
+        end
+        puts JSON.pretty_generate(result)
+        safe ? 0 : PAUSE_EXIT
       end
 
       def perform(operation, head, options)
@@ -77,7 +84,7 @@ module Shaka
         flags.on('--absent', 'Accept that the branch is not on the remote') { options[:absent] = true }
       end
 
-      private_class_method :perform, :parse, :option_parser,
+      private_class_method :report, :perform, :parse, :option_parser,
                            :operation_flags,
                            :accept_flags
     end

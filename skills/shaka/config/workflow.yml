@@ -375,7 +375,7 @@ phases:
         That verified comparison permits committing and publishing a blocked draft while the
         separate repair proceeds; it does not turn failed validation into passing evidence.
       - Commit after validation, the documentation-only checks, or the verified base-failure comparison,
-        then review. The reviewer reads `git diff BASE...HEAD`; the push waits for Explain.
+        then review. The reviewer reads `git diff BASE...HEAD`; the push waits for Explain except for the draft conflict fix below.
         Pass `--settings-ref TRUSTED_SHA --repository OWNER/REPO` to `review run`, and also
         `--root DIR` to `review check`. A `review check` from a dirty checkout stays provisional
         because the reviewer did not see those edits.
@@ -407,7 +407,8 @@ phases:
         apply this phase’s validation and review steps to the new one.
         Outside interactive mode, when an open draft conflicts with its base and a validated head
         with no known defect resolves it, [push the conflict fix](<{{package_root}}/skills/shaka/references/conflict-fix-draft.md>)
-        before review if required reviews can still run. At a limit, wait for explicit push permission.
+        before review using validation alone if required reviews can still run. At a limit, wait for
+        explicit push permission.
       - Run the loop locally and keep it in one ledger: pass `review run --ledger PATH` with a
         path outside the checkout. Pass every round the task's goal file as `--description-file
         PATH` and keep each fix inside its scope, as the
