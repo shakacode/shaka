@@ -30,11 +30,17 @@ class RehearsalDisclosureTest < Minitest::Test
 
   def test_malformed_inputs_fail_closed
     environment = codex_env.merge('SHAKA_WITHHOLD_CHAT_LINK' => '1')
-    [WIP.except('thread'), LOCATOR].each do |spec|
+    [WIP.except('thread'), LOCATOR, WIP.merge('thread' => nil)].each do |spec|
       error = assert_raises(Shaka::Error) { render(spec, environment:) }
       refute_includes error.message, UUID
     end
     assert_raises(Shaka::Error) { render(WIP, environment:, disclosure: 'invalid') }
+  end
+
+  def test_switch_does_not_mask_invalid_disclosure_or_share_links
+    environment = codex_env.merge('SHAKA_WITHHOLD_CHAT_LINK' => '1')
+    assert_raises(Shaka::Error) { render(WIP, environment:, disclosure: { 'thread' => 'publish' }) }
+    assert_raises(Shaka::Error) { render(WIP.merge('thread' => 'https://chatgpt.com/share/hidden'), environment:) }
   end
 
   private
