@@ -28,6 +28,11 @@ class RehearsalDisclosureTest < Minitest::Test
     assert_withheld(github.stored.fetch('body'))
   end
 
+  def test_stale_locator_with_an_existing_withholding_marker
+    environment = codex_env.merge('SHAKA_WITHHOLD_CHAT_LINK' => '1')
+    assert_withheld(render(WIP, environment:, disclosure: { 'thread' => 'withheld' }))
+  end
+
   def test_malformed_inputs_fail_closed
     environment = codex_env.merge('SHAKA_WITHHOLD_CHAT_LINK' => '1')
     [WIP.except('thread'), LOCATOR, WIP.merge('thread' => nil)].each do |spec|

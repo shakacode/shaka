@@ -62,22 +62,21 @@ module Shaka
       raise Error, 'Expected a local WIP locator or UNKNOWN.' unless local_thread?(spec['thread'])
 
       disclosure = info[:disclosure]
-      return spec unless undisclosed?(disclosure)
+      return spec unless withholdable?(disclosure)
 
       info[:disclosure] = (disclosure || {}).merge('thread' => 'withheld')
       spec.merge('thread' => 'UNKNOWN')
     end
 
-    def undisclosed?(disclosure)
-      disclosure.nil? || (disclosure.is_a?(Hash) && !disclosure.key?('thread'))
+    def withholdable?(disclosure)
+      disclosure.nil? || (disclosure.is_a?(Hash) && disclosure.fetch('thread', 'withheld') == 'withheld')
     end
 
     def local_thread?(value)
       return false unless value.is_a?(String) && !value.match?(/[\r\n]/)
 
       text = value.strip
-      text == 'UNKNOWN' || text.match?(WipDetails::CLAUDE_LINK) ||
-        text[WipDetails::CODEX_LINK, :id]&.match?(CodexWake::THREAD)
+      text == 'UNKNOWN' || WipDetails.local_link?(text)
     end
 
     def provenance_spec
