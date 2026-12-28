@@ -78,54 +78,31 @@ pass does not substitute for participant feedback or authorize a release.
 
 ## Measure the handoff
 
-Use a single standard-rate Codex app-server session. In the trial controller,
-record incoming JSON-RPC notifications from the app-server stdout reader,
-one JSON object per line in arrival order. Keep the normal approval handler
-and budget guard running. Use a fresh private file outside the checkout
-(mode 0600). Do not log outgoing requests. This is a different format from
-`codex exec --json`. If the controller lacks a recording hook, add this
-inside its existing read loop after parsing each message as `event`, with
-`events` opened once using `File.open(path, 'wx', 0o600)`:
+Use one fresh delivery session for a single model. Keep setup and reviewer
+sessions separate. In the Codex app-server controller, observe only the delivery
+thread's `thread/tokenUsage/updated` notifications. Keep the latest
+`params.tokenUsage.total` in memory. Leave approvals and the budget guard
+unchanged. Do not record command output, identifiers or transcripts for this report.
 
-```ruby
-if %w[turn/started thread/tokenUsage/updated item/completed turn/completed].include?(event['method'])
-  events.puts JSON.generate(event)
-  events.flush
-end
-```
+Start a monotonic timer at delivery start. Take two snapshots from that same
+timer and counter set. Take the first when you confirm the PR opened, checking
+the actual PR if a response was lost. Take the second at the verified Ask
+handoff or when the run stops. For handoff, reread the live head, body and
+checkpoint and confirm they agree. Mark interrupted or unverified runs
+`stopped`. Never combine threads, models or reset counters.
 
-Check for millisecond `emittedAtMs` timestamps, cumulative
-`params.tokenUsage.total` counters and successful command completions.
-Use the same stream to identify both line numbers. Stop if events are missing.
-Select the last event of the verified handoff turn with
-`head -n LINE` before piping the stream into the report. Exclude later tasks.
-For a stopped run, report the partial cost through the cutoff instead.
-`ended_at_completed_turn` flags the final event type. It cannot prove delivery.
-Run this outside the trial with the model used throughout the run.
+Each row holds elapsed milliseconds, inputTokens, cachedInputTokens and
+outputTokens in that order. The counts are cumulative. For example:
 
 ```sh
-head -n "$LAST_LINE" events.jsonl | eval/bin/first-task-usage gpt-6.3-astra "$OPEN_LINE"
+echo '{"open":[274025,2156857,2078346,4788],"end":[714046,7316659,7212673,11155],"outcome":"handoff"}' |
+  eval/bin/first-task-usage gpt-6.3-astra
 ```
 
-Set `OPEN_LINE` to the one-based JSONL line of the successful command completion
-that opened the PR. Confirm the result against GitHub. Inspect compound commands
-and retries for duplicate opens. If creation is ambiguous, do not report a split.
-Set `LAST_LINE` to the verified cutoff above. Ruby checks the completion type,
-exit code and counters. It does not interpret shell text or verify the PR.
-Elapsed time starts at the first timestamped event. The split measures
-notifications received by command completion. Later updates count toward
-handoff even if the model issued the opening command earlier. Do not infer
-the cost of an individual response from this split. Elapsed time includes approval and CI waits. Separate review sessions
-and setup attempts need their own accounting. Keep the original budget cap.
-When no new usage follows the open, `after_open` is null. Keep the known
-through-open cost. Both projections use flat standard API rates with and
-without cache discounts. Aggregate counters cannot establish per-response
-long-context surcharges. Never use these projections for budget enforcement
-or as subscription charges.
-
-## Avoid repeating completed work
-
-Choose disclosure once before drafting. Keep the prepared fields for retries
-on the same head. If a publication response is lost, read the live PR before
-repeating work. Reuse only matching evidence. At handoff read the live head,
-body and checkpoint again, check they agree and leave the PR open for Ask.
+The tool subtracts the snapshots. It cannot verify their origin or the
+handoff. Later notifications count after opening even if the response
+began earlier. Time includes approval and CI waits. If counters do not
+advance, the report keeps elapsed time and marks later usage unknown.
+Both projections use flat API rates with and without cache discounts.
+They exclude per-response surcharges. Do not use them to enforce the
+budget or infer subscription charges.

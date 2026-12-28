@@ -1,12 +1,47 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-require_relative '../lib/shaka/evaluation/first_task_usage'
+require 'json'
+require 'yaml'
 
-abort 'Usage: eval/bin/first-task-usage MODEL OPEN_LINE < EVENTS.jsonl' unless ARGV.length == 2
+def snapshot(row)
+  raise ArgumentError unless row.is_a?(Array) && row.size == 4 && row.all? { |v| v.is_a?(Integer) && v >= 0 }
+
+  row
+end
+
+def projection(values, rates)
+  elapsed, input, cached, output = values
+  raise ArgumentError if cached > input || values.any?(&:negative?)
+
+  fresh, read, generated = rates
+  neutral = (input * fresh) + (output * generated)
+  { elapsed_ms: elapsed, uncached_input: input - cached, cached_input: cached, output: output,
+    base_rate_uncached_usd: neutral.fdiv(1_000_000),
+    base_rate_cached_usd: (neutral - (cached * (fresh - read))).fdiv(1_000_000) }
+end
+
+def remaining(opened, ending, rates)
+  delta = ending.zip(opened).map { |finish, start| finish - start }
+  raise ArgumentError if delta.first.negative?
+
+  delta.drop(1).all?(&:zero?) ? { elapsed_ms: delta.first, usage: nil } : projection(delta, rates)
+end
+
+def report(data, rates)
+  raise ArgumentError unless data.is_a?(Hash) && %w[handoff stopped].include?(data['outcome'])
+
+  opened = snapshot(data.fetch('open'))
+  ending = snapshot(data.fetch('end'))
+  { outcome: data.fetch('outcome'), through_open: projection(opened, rates),
+    after_open: remaining(opened, ending, rates) }
+end
+
+abort 'Usage: eval/bin/first-task-usage MODEL < snapshots.json' unless ARGV.one?
 begin
-  usage = Shaka::Evaluation::FirstTaskUsage.new(ARGV.first)
-  puts JSON.pretty_generate(usage.report($stdin, open_line: Integer(ARGV.last, 10)))
-rescue JSON::ParserError, KeyError, ArgumentError, TypeError, NoMethodError => e
-  abort "Cannot measure session (#{e.class}). Check model, event order, counters and the selected PR open line."
+  card = YAML.safe_load_file(File.expand_path('../../skills/shaka/config/model-rates.yml', __dir__))
+  rates = card.fetch('openai').fetch('models').fetch(ARGV.first).fetch('api')
+  puts JSON.pretty_generate(report(JSON.parse($stdin.read), rates.map { |price| Rational(price) }))
+rescue JSON::ParserError, KeyError, ArgumentError
+  abort 'Check the model, outcome and cumulative snapshots. No estimate produced.'
 end
