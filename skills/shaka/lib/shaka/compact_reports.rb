@@ -21,6 +21,20 @@ module Shaka
       { 'total' => rows.size, 'items' => selected.map(&), 'omitted' => rows.size - selected.size }
     end
 
+    def live_first(reports)
+      live, rest = reports.partition { it['matchesHead'] }
+      sample(live + rest, &:itself)
+    end
+
+    def sample_checkpoints(reports)
+      live, rest = reports.partition { it['matchesHead'] }
+      states = live.uniq { it['state'] }
+      recommendations = live.uniq { it['recommendation'] }
+      sample((states | recommendations | live) + rest, &:itself)
+        .merge('liveHeadStates' => states.map { it['state'] },
+               'liveHeadRecommendations' => recommendations.filter_map { it['recommendation'] })
+    end
+
     def ordered_checks(rows)
       passing, other = rows.partition { |row| RequiredChecks.passing?(row) }
       failed, remaining = other.partition { |row| row['bucket'] == 'fail' }
@@ -162,22 +176,11 @@ module Shaka
       row.slice('url', 'author', 'created_at').merge('head' => head, 'matchesHead' => head && head == @head)
     end
 
-    def live_first(reports)
-      live, rest = reports.partition { |row| row['matchesHead'] }
-      sample(live + rest, &:itself)
-    end
-
     def checkpoints(posts)
       ordered = posts.sort_by { |row| CommentHistory.order(row) }.reverse
       newest = ordered.uniq { |row| row['author'].to_s.downcase }
       reports = newest.map { |row| checkpoint(row) }
-      live_first(reports).merge(live_claims(reports), 'earlierPosts' => posts.size - newest.size)
-    end
-
-    def live_claims(reports)
-      live = reports.select { it['matchesHead'] }
-      { 'liveHeadStates' => live.map { it['state'] }.uniq,
-        'liveHeadRecommendations' => live.filter_map { it['recommendation'] }.uniq }
+      sample_checkpoints(reports).merge('earlierPosts' => posts.size - newest.size)
     end
 
     # Use the checkpoint reader on each author's newest admitted post. Never fall back past a broken one.

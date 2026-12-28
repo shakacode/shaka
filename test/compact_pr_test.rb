@@ -264,6 +264,16 @@ class CompactCliSafetyTest < Minitest::Test
     assert_includes rows.last['url'], '#issuecomment-2'
   end
 
+  def test_conflicting_claims_remain_separate
+    posts = [post(1, checkpoint(HEAD, 'Revise before merge', 'blocked'), 'other')]
+    (2..6).each { |id| posts << post(id, checkpoint, "writer#{id}") }
+    result = read_cli(posts)
+    assert_equal ['Merge', 'Revise before merge'], result.dig('checkpoints', 'liveHeadRecommendations')
+    assert_equal 1, result.dig('checkpoints', 'omitted')
+    assert_includes result.dig('checkpoints', 'items', 1, 'url'), '#issuecomment-1'
+    refute result.key?('ready')
+  end
+
   def test_expected_head_mismatch_is_refused
     github = client(snapshot_response, snapshot_response)
     assert_raises(Shaka::Error) { Shaka::CompactPr.read(github, expected_head: BASE) }
@@ -320,14 +330,6 @@ class CompactPrTest < Minitest::Test
     assert_equal BASE, result.dig('checkpoints', 'items', 0, 'head')
     refute result.dig('localReviews', 'items', 0, 'matchesHead')
     assert_equal [false, 'Wait for approval'], result['description'].values_at('wipMatchesHead', 'wipNextAction')
-  end
-
-  def test_conflicting_claims_remain_separate
-    posts = [post(1, checkpoint), post(2, checkpoint(HEAD, 'Revise before merge', 'blocked'), 'other')]
-    result = published(posts.reverse, '')
-    assert_equal ['Revise before merge', 'Merge'], result.dig('checkpoints', 'liveHeadRecommendations')
-    assert_equal(%w[other writer], result.dig('checkpoints', 'items').map { |row| row['author'] })
-    refute result.key?('ready')
   end
 
   def test_broken_or_inconsistent_reports_do_not_restore_an_earlier_merge
