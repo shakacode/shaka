@@ -51,7 +51,12 @@ cannot be replaced. A version change does not close pilot acceptance or qualify 
    first, and the published release notes then say so. 1.0.0 has no earlier release with
    this workflow, and the maintainer accepted that waiver for it on 2026-12-04, so prepare
    1.0.0 from the tip of `main` with `--skip-candidate-comparison`.
-3. Start from a clean checkout of the accepted candidate's commit and run `bundle install`:
+3. Start from a fresh checkout of the accepted candidate's commit and run `bundle install`.
+   Set `umask 022` in the release shell before cloning. RubyGems preserves file permissions.
+   Every packaged file needs read permission for everyone, and executable files also need
+   execute permission for everyone. If preparation reports a shared installation error,
+   clone again with that mask and rerun the behavior gate on the new checkout. Changing
+   the mask after checkout does not change existing files.
 
    ```bash
    git fetch origin main tag vVERSION.rc.N
