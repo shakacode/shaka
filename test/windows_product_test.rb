@@ -258,13 +258,14 @@ class WindowsControlCheckoutTest < Minitest::Test
   end
 
   def git(root, *)
-    output, status = Open3.capture2e(GIT_ENV_CLEARED, 'git', '-C', root, '-c', 'core.autocrlf=false', *)
+    environment = GIT_ENV_CLEARED.merge('GIT_CONFIG_GLOBAL' => File::NULL)
+    output, status = Open3.capture2e(environment, 'git', '-C', root, '-c', 'core.autocrlf=false', *)
     assert_predicate status, :success?, output
   end
 
   def commit(root)
     git(root, 'add', '.')
-    git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '--no-gpg-sign', '-qm', 'fixture')
+    git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture')
   end
 
   def check_control(root)
