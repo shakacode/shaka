@@ -27,7 +27,8 @@ class WindowsWorkflowPartsTest < Minitest::Test
     stub = 'ruby() { echo "$1"; test "$1" != "$FAIL"; }'
     ['none', *checks].each do |failure|
       output, status = Open3.capture2e({ 'FAIL' => failure }, 'bash', '-eo', 'pipefail', '-c', "#{stub}\n#{script}")
-      assert_equal checks, output.lines.map(&:strip).sort
+      assert_equal checks, output.lines.grep(%r{^bin/}).map(&:strip).sort
+      assert_includes output, "::error::#{failure} failed" unless failure == 'none'
       assert_equal failure == 'none', status.success?, failure
     end
   end

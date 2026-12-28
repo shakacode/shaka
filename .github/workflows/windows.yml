@@ -113,8 +113,14 @@ jobs:
           ruby bin/check-docs-navigation &
           docs=$!
           status=0
-          ruby bin/windows-exercise commands setup-tests doctor cursor || status=1
-          wait "$docs" || status=1
+          ruby bin/windows-exercise commands setup-tests doctor cursor || {
+            echo '::error::bin/windows-exercise failed'
+            status=1
+          }
+          wait "$docs" || {
+            echo '::error::bin/check-docs-navigation failed'
+            status=1
+          }
           exit "$status"
 
       # PowerShell, as a native Windows user starts Shaka; the exercise also drops Git's Unix tools from PATH.
