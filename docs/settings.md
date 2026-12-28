@@ -374,7 +374,7 @@ This controls when configured CI review reports are required. Options:
   must still match the current commit. Omit `ci_review_jobs` with this setting.
 
 Every value, `none` included, keeps a local review before push, apart from
-[a conflict fix to an existing draft](reference/pr-record.md). Only trivial prose
+[a conflict fix to an existing draft](reference/pr-record.md#performance-and-blocked-work). Only trivial prose
 and no-op changes may skip the review, and not under `always`:
 
 - Use a separate session without the implementation conversation.
@@ -697,8 +697,8 @@ It includes a prompt to reassess contradictory requirements, excessive scope,
 or impossible constraints. Ruby bounds review rounds; the agent handles your push decision.
 
 If the cap prevents review of a last-round fix, the agent also stops before pushing
-and tells you, unless the fix only [clears a conflict on a draft](reference/pr-record.md#performance-and-blocked-work).
-Review publication still refuses that unreviewed fix; reassess the task before continuing.
+and tells you. Publication still refuses that unreviewed fix; reassess the task
+before continuing.
 
 You can authorize a bounded continuation for one task while preserving its review history:
 

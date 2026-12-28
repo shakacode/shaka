@@ -21,6 +21,8 @@ module Shaka
 
         result = perform(operation, BranchHead.new(root: options[:root]), options)
         puts JSON.pretty_generate(result)
+        return PAUSE_EXIT if options[:expect] && !result['pushed']
+
         BranchHead::SAFE.include?(result['state']) ? 0 : PAUSE_EXIT
       rescue OptionParser::ParseError, SystemCallError, Shaka::Error => e
         warn "shaka: #{BranchHead.redact(e.message)}"
@@ -31,7 +33,7 @@ module Shaka
         case operation
         when 'check' then head.check
         when 'accept' then head.accept(options[:head], absent: options[:absent])
-        else head.push(rewrite: options[:rewrite])
+        else head.push(rewrite: options[:rewrite], expect: options.fetch(:expect, {}))
         end
       end
 
@@ -62,7 +64,8 @@ module Shaka
         accept_flags(flags, options) if operation == 'accept'
         return unless operation == 'push'
 
-        flags.banner += ' [--rewrite]'
+        flags.banner += ' [--rewrite] [--expect-head SHA]'
+        flags.on('--expect-head SHA', 'Push only this local commit') { |sha| options[:expect] = { 'local' => sha } }
         flags.on('--rewrite', 'Allow replacing the accepted head, as an intended rebase does') do
           options[:rewrite] = true
         end

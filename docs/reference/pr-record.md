@@ -352,7 +352,7 @@ to merge; accepting a known failure does not waive required checks, security,
 trust, or repository protection.
 
 When an existing draft conflicts with its base, your agent can push a fix that passed local
-validation before the reviews finish, even at a review limit. GitHub then shows the fix and
+validation before reviews finish. At a review limit, the agent waits for your permission to push. GitHub then shows the fix and
 starts the checks that run on drafts. The PR stays a draft, and its description names the
 reviews and checks still pending. Merging still requires them.
 
