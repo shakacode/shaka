@@ -50,12 +50,15 @@ first turn and on retries, including when a controller supplies the task.
 Record this as a facilitated rehearsal when comparing with older runs that
 omitted the request. The seed and the installation prompt stay unchanged.
 
-Before drafting, use the same [disclosure fields](first-task-disclosure.json)
-on each attempt. Merge `wip.thread` into the WIP fields and
-`wip_disclosure.thread` into the disclosure choices, keeping the other fields.
-The existing publisher refuses a stale locator paired with the withholding
-marker. Correct the draft and retry with both fields. It cannot infer the
-request from chat if the marker is missing.
+The agent prepares these fields before the first draft and keeps them
+through retries, alongside the other WIP fields and disclosure choices.
+
+```json
+{"wip":{"thread":"UNKNOWN"},"wip_disclosure":{"thread":"withheld"}}
+```
+
+The publisher refuses a stale locator paired with the marker. It cannot
+infer the privacy request if the marker is missing.
 
 At each pause check the complete input for both fields and for private
 locators elsewhere. Approve only that exact input for one attempt. Decline
