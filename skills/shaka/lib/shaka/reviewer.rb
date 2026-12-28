@@ -44,17 +44,17 @@ module Shaka
       review = resolved_source.first.review
       machine, inventory = Doctor::CliInventory.new(root:, environment: ENV).with_machine(review)
       result = select_with_fallbacks(review, machine, inventory)
-      result.merge('considered' => SelectionHint.attach(result, **SelectionHint.source(resolved_source)),
-                   **ReviewerShortfall.fields(result, count(review), inventory, @refusals))
+      result.merge!('considered' => SelectionHint.attach(result, **SelectionHint.source(resolved_source)),
+                    **ReviewerShortfall.fields(result, count(review), inventory, @refusals))
+      ReviewerLaunchSettings.guard_host(result, root:, source: resolved_source)
     end
 
     def select_with_fallbacks(review, machine, inventory)
-      fallbacks = machine&.fallbacks(repository_entries(review),
-                                     covered: Configuration::MachineReviewers.covered(review))
+      entries = repository_entries(review)
+      fallbacks = machine&.fallbacks(entries, covered: Configuration::MachineReviewers.covered(review))
       @refusals = {}
       if count(review) > 1 && covered(review).empty?
-        @refusals = ReviewerLaunchSettings.refusals(repository_entries(review), machine, fallbacks,
-                                                    root:, source: resolved_source)
+        @refusals = ReviewerLaunchSettings.refusals(entries, machine, fallbacks, root:, source: resolved_source)
       end
       result = select(review, inventory, [])
       fallbacks&.any? && short?(review, result) ? with_fallbacks(review, inventory, fallbacks) : result

@@ -27,10 +27,10 @@ class SettingsPreviewConsumersTest < Minitest::Test
       data['review']['local_excluded_paths'] = ['private']
       trusted = set_trusted_count(root, data)
       data['review'].delete('local_excluded_paths')
-      data['review']['local_review_agents'] = [{ 'cli' => 'claude' }, { 'cli' => 'codex' },
-                                               { 'cli' => 'grok', 'model' => 'grok-4.7' }]
+      data['review']['local_review_agents'] = preview_reviewers
       select_preview(root, write_settings(root, data))
       assert_equal %w[codex claude], reviewer(root, trusted)['reviewers']
+      assert_host_consent_required(root, trusted)
     end
   end
 
@@ -48,6 +48,18 @@ class SettingsPreviewConsumersTest < Minitest::Test
   end
 
   private
+
+  def preview_reviewers
+    [{ 'cli' => 'claude' }, { 'cli' => 'codex' }, { 'cli' => 'grok', 'model' => 'grok-4.7' }]
+  end
+
+  def assert_host_consent_required(root, trusted)
+    result = reviewer(root, trusted, '--unavailable', 'claude', '--unavailable', 'codex')
+    assert_equal 'same_model', result['outcome']
+    assert_includes result.fetch('note'), 'Ask the user'
+    assert_includes result.fetch('guidance'), '--not-run-reason'
+    refute_includes result.to_json, 'private'
+  end
 
   def set_trusted_count(root, data)
     data['review']['local_review_count'] = 2

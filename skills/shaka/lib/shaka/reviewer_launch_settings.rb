@@ -35,6 +35,18 @@ module Shaka
         (source[:preview_ref] && Configuration.team_excluded_paths(root:, ref: source[:trusted_ref]).any?)
     end
 
+    # A fresh host has no export boundary. Replace both the selection note and any
+    # missing-CLI guidance, without naming excluded files in the result.
+    def guard_host(result, root:, source:)
+      return result unless result['outcome'] == 'same_model' && exclusions?(root, source)
+
+      note = 'No listed reviewer can run. A fresh host can read excluded files. ' \
+             'Ask the user for approval before opening a fresh host or sharing the change.'
+      guidance = "#{note} Without approval or a fresh host, record " \
+                 '`shaka review check --head SHA --not-run-reason TEXT` and stop.'
+      result.merge('note' => note, 'guidance' => guidance)
+    end
+
     def selection_refusal(family, settings, confined)
       if confined && !LocalReviewExclusions::CONFINED.include?(family)
         return "cannot honor #{LocalReviewExclusions::LABEL}"
