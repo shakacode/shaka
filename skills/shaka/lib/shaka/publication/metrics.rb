@@ -52,7 +52,19 @@ module Shaka
       return unless (spec = @content['wip'])
 
       info = { environment: @environment, disclosure: @content['wip_disclosure'], pull: @pull, host_name: @host_name }
+      spec = private_thread(spec, info) if @environment&.[]('SHAKA_WITHHOLD_CHAT_LINK') == '1'
       @wip_note ||= WipDetails.new(spec, path_redaction: @settings.path_redaction, session: info)
+    end
+
+    # Both the table and copy block must see the same choice on a retried draft.
+    def private_thread(spec, info)
+      return spec unless spec.is_a?(Hash) && spec.key?('thread')
+
+      disclosure = info[:disclosure]
+      return spec unless disclosure.nil? || disclosure.is_a?(Hash)
+
+      info[:disclosure] = (disclosure || {}).merge('thread' => 'withheld')
+      spec.merge('thread' => 'UNKNOWN')
     end
 
     def provenance_spec

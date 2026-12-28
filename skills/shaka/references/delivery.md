@@ -162,7 +162,10 @@ that another checkout has no unpushed work. An interrupted note may be stale;
 its publication time does not prove subsequent activity. Keep private operational
 details, tracker links, prompts, credentials, and customer information out of it.
 
-**Session locators:** publish a raw URL, without Markdown or code formatting.
+**Session locators:** Before drafting, check `SHAKA_WITHHOLD_CHAT_LINK`. When it is
+`1`, use `thread: UNKNOWN` and `wip_disclosure.thread: withheld` from the first
+draft through retries. Omit the locator everywhere else too. Otherwise follow
+the host rules below. Publish a local locator as a raw URL without Markdown.
 `codex://threads/<thread-id>` identifies a local Codex chat. It is not a copy of
 the conversation, and it opens only in the owner's own app. A share or export link
 publishes conversation content. Do not create one to fill Chat link. If the host

@@ -1,0 +1,39 @@
+# frozen_string_literal: true
+
+require_relative 'wip_metadata_test'
+require_relative 'description_usage_archive_test'
+
+class RehearsalDisclosureTest < Minitest::Test
+  include WipMetadataFixture
+
+  def test_rehearsal_withholds_even_a_stale_locator_on_first_write_and_retry
+    github = DescriptionUsageArchiveTest::MemoryGitHub.new
+    environment = codex_env.merge('SHAKA_WITHHOLD_CHAT_LINK' => '1')
+    2.times do
+      draft = render(WIP, environment:, previous: github.stored['body'])
+      refute_includes draft, UUID
+      github.description(body: draft)
+      assert_withheld(github.stored.fetch('body'))
+    end
+    assert_empty github.comments
+    assert_equal LOCATOR, WIP.fetch('thread')
+  end
+
+  def test_refresh_removes_a_previously_authorized_link
+    github = DescriptionUsageArchiveTest::MemoryGitHub.new
+    github.description(body: render(WIP, environment: codex_env))
+    assert_includes github.stored['body'], LOCATOR
+    environment = codex_env.merge('SHAKA_WITHHOLD_CHAT_LINK' => '1')
+    github.description(body: render(WIP, environment:, previous: github.stored['body']))
+    assert_withheld(github.stored.fetch('body'))
+  end
+
+  private
+
+  def assert_withheld(body)
+    refute_includes body, UUID
+    assert_includes body, '| Chat link | UNKNOWN |'
+    assert_includes body, marker('alias' => 'available', 'host' => 'available', 'tag' => 'available',
+                                 'thread' => 'withheld')
+  end
+end

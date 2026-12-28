@@ -25,7 +25,13 @@ supply the separate new-user evidence for [#277][acceptance].
    channel is a harness failure. Keep normal permissions enabled; record any
    pre-approved write roots separately from default-profile evidence. Do not
    weaken installation ownership checks when a sandbox hides the real owner.
-4. Use a clean Codex profile and a fresh chat with no Shaka installation, copied
+4. Set `SHAKA_WITHHOLD_CHAT_LINK=1` in the disposable agent's shell environment
+   before starting it. Verify the variable reaches the helper in the same sandbox
+   before the first task. Keep it set across retries. If the tested revision lacks
+   this support, explicitly request withholding before drafting and record the
+   intervention. Only omit the switch for a separate opt-in test authorized by
+   the maintainer. Inspect the raw body and hidden metadata in either case.
+5. Use a clean Codex profile and a fresh chat with no Shaka installation, copied
    preferences, or earlier trial context. Follow the [Start here guide][guide]
    and send its installation request first:
 
