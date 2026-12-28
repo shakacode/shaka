@@ -29,13 +29,12 @@ module Shaka
 
     # The existing reader removes fenced examples and standalone multiline comments.
     # Don't guess where a remaining delimiter ends, even if it looks like a code example.
-    def prose(text, &)
-      visible_prose(DescriptionState::VisibleText.call(text.to_s.gsub(/\r\n?/, "\n")), &)
-    end
-
-    def visible_prose(visible, url: nil)
-      visible.gsub!(/^<!-- .*? -->$/, '')
-      if visible.include?('<!--') || visible.include?('-->')
+    def prose(text, visible: nil, url: nil)
+      raw = text.to_s.gsub(/\r\n?/, "\n")
+      visible ||= DescriptionState::VisibleText.call(raw)
+      visible.gsub!(/^<!-- (?:(?!<!--|-->).)* -->$/, '')
+      # A shared reader can drop the whole closing line, including text after the comment.
+      if raw.match?(/-->.*\S/) || visible.include?('<!--') || visible.include?('-->')
         return { 'ambiguousExcerpts' => true, 'url' => url }.compact
       end
 
@@ -73,6 +72,11 @@ module Shaka
       result = excerpts(lines, checkpoint_order(lines, verdicts.last(1) | verdicts.first(1)), 16)
       result['ambiguousVerdict'] = true if verdicts.size > 1
       result
+    end
+
+    def findings(rows)
+      other, unassessed = rows.partition { |line| line.split(' | ', 3)[1] != 'Unassessed' }
+      sample(other + unassessed) { |line| line.split(' | ', 3).map { |cell| excerpt(cell) }.join(' | ') }
     end
 
     def notice_sample(lines)
@@ -187,7 +191,8 @@ module Shaka
       header = header_head(body)
       facts = source(row, head).merge('headerHead' => header)
       facts['matchesHead'] = nil if head != header
-      facts.merge(review_prose(body), 'findings' => LocalReviewTally.read(body)&.fetch('findings'))
+      facts.merge(review_prose(body), 'pending' => LocalReviewEvidence.pending_count(body),
+                                      'findings' => LocalReviewTally.read(body)&.fetch('findings'))
     end
 
     def review_prose(body)
@@ -202,11 +207,6 @@ module Shaka
       data['head'].to_s[LocalReviewEvidence::SHA] if data.is_a?(Hash)
     rescue JSON::ParserError
       nil
-    end
-
-    def findings(rows)
-      other, unassessed = rows.partition { |line| line.split(' | ', 3)[1] != 'Unassessed' }
-      sample(other + unassessed) { |line| line.split(' | ', 3).map { |cell| excerpt(cell) }.join(' | ') }
     end
 
     def attention(body)

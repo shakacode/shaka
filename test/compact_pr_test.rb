@@ -112,6 +112,18 @@ module CompactPrFixtures
      "| R1 #{'long ' * 60} | Fixed; Needs decision: conflicting assessments | reviewer |", '',
      "REVIEWED #{head} BY codex PROVIDER openai EFFORT medium FINDINGS 0"].join("\n")
   end
+
+  private
+
+  def read_cli(posts, overrides = {}, args: %w[pr owner/repo 42 --compact])
+    Dir.mktmpdir do |bin|
+      FakeCommand.write(bin, 'gh', GH, interpreter: '/usr/bin/env ruby')
+      env = { 'PATH' => FakeCommand.path(bin), 'POSTS' => JSON.generate(posts) }
+      output, error, status = InProcessCli.run(*args, env: env.merge(overrides))
+      assert_predicate status, :success?, error
+      JSON.parse(output)
+    end
+  end
 end
 
 class CompactPrCommandTest < Minitest::Test
@@ -170,12 +182,23 @@ class CompactPrCommandTest < Minitest::Test
   end
 
   def test_ambiguous_review_links_to_findings
-    rows = ['Unclosed <!--', 'Data loss', 'Stray -->'].map { |text| "| #{text} | Open | reviewer |" }
-    body = local_review.sub(/^\| R1 .*$/, rows.join("\n"))
+    tally = { commits: 1, reviewers: 2, findings: { fixed: 1 }, nits: 0 }
+    body = local_review.sub('R1 ', 'R1 `<!--` ')
+    body = Shaka::LocalReviewTally.insert(body, "<!-- shaka:review-tally #{JSON.generate(tally)} -->")
     review = read_cli([post(1, body)]).dig('localReviews', 'items', 0)
+    assert_equal [true, { 'fixed' => 1 }, 1], review.values_at('matchesHead', 'findings', 'pending')
     assert review['ambiguousExcerpts']
     assert_includes review['url'], '#issuecomment-1'
     refute review.key?('attention')
+  end
+
+  def test_text_after_comment_closers_flags_the_source
+    ['<!-- a --> **Next:** stop <!-- b -->', "<!-- a\nb --> **Next:** stop"].each do |example|
+      body = checkpoint.sub('**Next:** Check the UI', example)
+      row = read_cli([post(1, body)]).dig('checkpoints', 'items', 0)
+      assert row['ambiguousExcerpts']
+      assert_includes row['url'], '#issuecomment-1'
+    end
   end
 
   def test_expected_head_mismatch_is_refused
@@ -191,13 +214,12 @@ class CompactPrCommandTest < Minitest::Test
 
   def test_compact_skips_local_logging_and_notice_files
     Dir.mktmpdir do |home|
-      log = File.join(home, 'calls')
-      env = { 'HOME' => home, 'SHAKA_CALL_LOG' => log, 'SHAKA_NOTICES' => 'on' }
+      env = { 'HOME' => home, 'SHAKA_CALL_LOG' => File.join(home, 'calls'), 'SHAKA_NOTICES' => 'on' }
       read_cli([], env)
       read_cli([], env, args: %w[--compact pr owner/repo 42])
       assert_empty Dir.children(home)
       Dir.chdir(home) { InProcessCli.run(*%w[reply owner/repo 42 --key pr --content-file --compact], env:) }
-      assert_equal 'reply', JSON.parse(File.read(log))['command']
+      assert_equal 'reply', JSON.parse(File.read(env.fetch('SHAKA_CALL_LOG')))['command']
     end
   end
 
@@ -218,16 +240,6 @@ class CompactPrCommandTest < Minitest::Test
     assert(excerpts.any? { it.start_with?('**Risk:** High.') })
     assert(excerpts.any? { it.start_with?('- Next check:') })
     refute_match(/hidden|Compatibility/, excerpts.join)
-  end
-
-  def read_cli(posts, overrides = {}, args: %w[pr owner/repo 42 --compact])
-    Dir.mktmpdir do |bin|
-      FakeCommand.write(bin, 'gh', GH, interpreter: '/usr/bin/env ruby')
-      env = { 'PATH' => FakeCommand.path(bin), 'POSTS' => JSON.generate(posts) }
-      output, error, status = InProcessCli.run(*args, env: env.merge(overrides))
-      assert_predicate status, :success?, error
-      JSON.parse(output)
-    end
   end
 end
 

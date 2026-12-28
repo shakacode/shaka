@@ -71,7 +71,7 @@ module Shaka
       return facts unless shape == :recognized
 
       region = DescriptionState.visible_region(body.gsub("\r\n", "\n"))
-      facts.merge(visible_prose(region, url:) { |text| description_claims(text) })
+      facts.merge(prose(body, visible: region, url:) { |text| description_claims(text) })
     end
 
     def description_claims(region)
