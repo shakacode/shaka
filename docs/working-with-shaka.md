@@ -199,8 +199,10 @@ block appears, read **WIP Details → Chat link** or **Chat name** inside the fo
 or below Shaka metrics on PRs published before this layout.
 
 Set `SHAKA_WITHHOLD_CHAT_LINK=1` in the shell that runs Shaka before drafting.
-The helper replaces the WIP chat link with `UNKNOWN` and records it as withheld,
-including when you reuse an older draft. This machine-level switch does not
+For a valid standalone description, Shaka replaces the WIP chat link with
+`UNKNOWN` and records it as withheld, even on retry. T3 Code already requires
+`UNKNOWN` and refuses a stale standalone link before writing. Correct the link
+and owner before resubmitting a draft in T3. This machine-level switch does not
 scan prose, change existing GitHub content by itself, or hide the chat name.
 Leave it unset to use the usual host and disclosure rules.
 
