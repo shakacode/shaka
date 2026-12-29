@@ -6,6 +6,8 @@ require_relative 'cli_opening_check_fakes'
 require_relative 'support/in_process_cli'
 require 'fileutils'
 require 'json'
+# Load the Windows dependency before capturing stderr so Bundler's first-load warning stays outside the CLI comparison.
+require 'fiddle' if Gem.win_platform?
 
 class InProcessCliTest < Minitest::Test
   def setup
