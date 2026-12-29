@@ -24,7 +24,7 @@ module CliAttentionFixture
       puts JSON.generate('number' => 1, 'node_id' => 'PR_1', 'state' => 'open', 'changed_files' => 1,
                          'draft' => ENV['PR_DRAFT'] == 'true',
                          'body' => body, 'merged' => false, 'mergeable_state' => 'clean',
-                         'head' => { 'sha' => 'a' * 40 }, 'base' => { 'ref' => 'main' })
+                         'head' => { 'sha' => 'a' * 40 }, 'base' => { 'ref' => 'main', 'sha' => 'b' * 40 })
     elsif path.start_with?("repos/owner/repo/commits/#{'a' * 40}/check-runs")
       runs = JSON.parse(ENV.fetch('PR_CHECKS', '[]')).map do |row|
         { 'name' => row['name'], 'head_sha' => 'a' * 40, 'status' => 'completed', 'conclusion' => row['state'] }

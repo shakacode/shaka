@@ -1,16 +1,83 @@
 # frozen_string_literal: true
 
 require_relative 'verification'
-require_relative 'base_freshness'
 require_relative '../status'
 require_relative '../opening_publication'
 require_relative '../required_checks'
-require_relative '../pull_changed_files'
+require_relative '../publication/feature_guard'
 require_relative '../merge_review_comparison'
 require_relative '../merge_tree_proof'
 
 module Shaka
   module Evidence
+    # Without a supplied commit, read the PR repository's policy directly, even outside a checkout.
+    class ValidationPolicy
+      def initialize(github)
+        @github = github
+        @repo = "repos/#{github.repository}"
+      end
+
+      def live_ref = @github.branch_tip(@github.api(@repo).fetch('default_branch'))
+
+      def at(sha)
+        object = config_blob(sha)
+        return {} unless object
+
+        blob = @github.api("#{@repo}/git/blobs/#{object}")
+        raise Error, 'Cannot read team settings.' unless blob['encoding'] == 'base64'
+
+        validation_policy(blob.fetch('content').delete("\n").unpack1('m0'))
+      rescue ArgumentError, KeyError
+        raise Error, 'Cannot read team validation policy from GitHub.'
+      end
+
+      def local(root, ref)
+        return {} unless Configuration.contract_at_commit?(root:, ref:)
+
+        Configuration::Layout.commit(root:, sha: ref)
+        validation_policy(Configuration.read_at_commit(root:, sha: ref))
+      end
+
+      private
+
+      def config_blob(sha)
+        parts = Configuration::Paths::CONTRACT.split('/')
+        parts.each do |name|
+          tree = @github.api("#{@repo}/git/trees/#{sha}")
+          raise Error, 'Incomplete team settings tree.' unless tree['truncated'] == false
+
+          entry = tree.fetch('tree').find { |item| item['path'] == name }
+          return nil unless entry
+
+          sha = object(entry, name == parts.last)
+        end
+        sha
+      end
+
+      # An unreadable advisory preview or review prompt cannot block a team that has not opted in.
+      def validation_policy(source)
+        RepositoryConfig::DuplicateKeys.check(source, filename: Configuration::Paths::CONTRACT)
+        settings = YAML.safe_load(source)
+        raise Error, 'Invalid team settings.' unless settings.is_a?(Hash) && settings['merge'].is_a?(Hash)
+
+        merge = settings['merge']
+        return {} if merge.fetch('require_full_validation', false) == false
+
+        RepositoryConfig::MergeSchema.new(merge).validate
+        merge
+      rescue Psych::Exception => e
+        raise Error, "Invalid team settings: #{e.message}"
+      end
+
+      def object(entry, file)
+        modes = file ? %w[100644 100755] : %w[040000]
+        sha = entry.fetch('sha')
+        return sha if modes.include?(entry['mode']) && sha.match?(Result::SHA)
+
+        raise Error, 'Team validation settings must be a regular file.'
+      end
+    end
+
     # The agent establishes workflow equivalence and documentation scope. Check the facts those judgments rely on.
     class FinalValidation
       def self.flags(flags, options)
@@ -32,15 +99,16 @@ module Shaka
         @options = options
         @root = File.expand_path(options[:root] || Dir.pwd)
         @ref = ref
-        @implicit = ref.nil?
+        @implicit = !ref.to_s.match?(Result::SHA)
         @paths = Array(options[:validation]).map { |path| File.expand_path(path) }
       end
 
       def verify!(head, checks = nil)
         return unless required?
 
-        checks = handoff_checks(head) if @implicit && checks
         return hosted!(head, checks) if @options[:equivalent_check]
+
+        RequiredChecks.verify_passing!(current_checks(head)) if @implicit && checks
 
         return if applicable?(head)
 
@@ -50,32 +118,23 @@ module Shaka
       private
 
       def required?
-        @ref ||= safe_read { live_ref }
-        raise Error, 'Readiness requires --ref with a trusted SHA.' unless @ref.to_s.match?(Result::SHA)
-
-        safe_read { Configuration.team_full_validation?(root: @root, ref: @ref) }
-      end
-
-      def live_ref
-        branch = @github.api("repos/#{@github.repository}").fetch('default_branch')
-        sha = @github.branch_tip(branch)
-        begin
-          Configuration.resolve_commit(root: @root, ref: sha, label: 'default branch')
-        rescue Error
-          BaseFreshness.check(root: @root, base: branch)
-          sha
+        @policy ||= safe_read do
+          reader = ValidationPolicy.new(@github)
+          @ref = reader.live_ref if @implicit
+          @implicit || !OpeningCheckout.root(@root) ? reader.at(@ref) : reader.local(@root, @ref)
         end
+        @policy['require_full_validation'] == true
       end
 
       # Without --ref the Ask snapshot contains only GitHub's checks. Include the team's checks too.
-      def handoff_checks(head)
+      def current_checks(head)
         snapshot = Status.new(@github, seam_required_checks: required_names, rest_fallback: true).call
         raise Error, 'PR head changed during validation.' unless snapshot['headRefOid'] == head
 
-        snapshot['requiredChecks'].tap { |rows| RequiredChecks.verify_passing!(rows) }
+        snapshot['requiredChecks']
       end
 
-      def safe_read(&) = OpeningPublication.with_safe_path(root: @root, select_gh: false, &)
+      def safe_read(&) = OpeningPublication.with_safe_path(root: @root, select_gh: false, allow_directory: true, &)
 
       def applicable?(head)
         prior = @options[:docs_since]
@@ -83,6 +142,8 @@ module Shaka
       end
 
       def full?(head)
+        return false if @paths.empty?
+
         safe_read do
           Verification.new(root: @root, ref: @ref, repository: @github.repository, head:,
                            paths: { validation: @paths }).full_validation?
@@ -101,15 +162,26 @@ module Shaka
       end
 
       def hosted!(head, checks)
-        unchanged_workflow!(head)
-        checks ||= RequiredChecks.new(@github, seam_names: required_names).call['checks']
-        return if successful?(checks) && @github.state_snapshot['headRefOid'] == head
+        pull = live_pull(head)
+        unchanged_workflow!(FeaturePublication.paths(@github, pull))
+        fresh = current_checks(head)
+        RequiredChecks.verify_passing!(fresh) if checks
+        raise Error, 'PR base changed during validation. Retry.' unless same_base?(pull, live_pull(head))
+        return if successful?(fresh) && (@implicit || !checks || successful?(checks))
 
         raise Error, 'Full validation needs a successful required check for this head.'
       end
 
-      def unchanged_workflow!(head)
-        paths = PullChangedFiles.new.paths(@github, head)
+      def same_base?(first, last) = first['base'].values_at('ref', 'sha') == last['base'].values_at('ref', 'sha')
+
+      def live_pull(head)
+        pull = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")
+        return pull if pull.dig('head', 'sha') == head && pull.dig('base', 'sha').to_s.match?(Result::SHA)
+
+        raise Error, 'Cannot confirm PR head and base for hosted validation.'
+      end
+
+      def unchanged_workflow!(paths)
         if paths.include?(Configuration::Paths::REQUIRED_COMMANDS.fetch('validate')) ||
            paths.any? { |path| path.start_with?('.github/workflows/') }
           raise Error, 'Full validation must run locally after a workflow or validation script change.'
@@ -121,10 +193,7 @@ module Shaka
         rows.one? && rows.first['state'] == 'SUCCESS' && RequiredChecks.passing?(rows.first)
       end
 
-      def required_names
-        config, = safe_read { Configuration.resolve_source(root: @root, ref: @ref) }
-        config.merge['required_checks']
-      end
+      def required_names = @policy['required_checks']
     end
   end
 end

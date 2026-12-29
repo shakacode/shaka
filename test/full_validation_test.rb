@@ -6,7 +6,10 @@ require_relative 'post_implementation_disposition_test'
 require 'shaka/publication_settings'
 
 class FullValidationClient < PostImplementationPublicationFixture::GitHub
-  attr_accessor :files, :tip
+  attr_accessor :files, :tip, :policy, :base_sha
+
+  def required_checks = [HostedValidationTest::CHECK]
+  def configured_required_checks = []
 
   def repository = 'shakacode/shaka'
   def branch_tip(*) = tip
@@ -14,7 +17,19 @@ class FullValidationClient < PostImplementationPublicationFixture::GitHub
   def api(path, **)
     return { 'default_branch' => 'main' } if path == "repos/#{repository}"
 
-    super.merge('changed_files' => files.size, 'head' => { 'sha' => @head, 'repo' => { 'full_name' => repository } })
+    return tree(path) if path.include?('/git/trees/')
+    return { 'encoding' => 'base64', 'content' => [YAML.dump('merge' => policy)].pack('m0') } if
+      path.include?('/git/blobs/')
+
+    super.merge('changed_files' => files.size, 'head' => { 'sha' => @head, 'repo' => { 'full_name' => repository } },
+                'base' => { 'sha' => base_sha || ('b' * 40), 'ref' => 'main' })
+  end
+
+  def tree(path)
+    entries = { tip => ['.agents', '040000', '1'], '1' * 40 => %w[shaka 040000 2],
+                '2' * 40 => ['config.yml', '100644', '3'] }
+    name, mode, sha = entries.fetch(path.split('/').last)
+    { 'truncated' => false, 'tree' => [{ 'path' => name, 'mode' => mode, 'sha' => sha * 40 }] }
   end
 
   def api_list(path)
@@ -137,7 +152,7 @@ class FullValidationCheckpointTest < Minitest::Test
     with_checkout do |root, ref|
       with_checkpoint(ref) do |result, path|
         github = checkpoint_client(ref)
-        github.tip = ref
+        github.policy = merge_policy
         result['settings_ref'] = non_strict_commit(root)
         git(root, 'update-ref', 'refs/remotes/origin/main', result['settings_ref'])
         assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
@@ -147,13 +162,23 @@ class FullValidationCheckpointTest < Minitest::Test
   end
 
   def test_live_default_branch_preserves_ready_publication_without_ref_for_non_strict_teams
-    with_checkout do |root, ref|
-      github = checkpoint_client(ref)
-      remote_default(root) do |tip|
-        github.tip = tip
-        with_checkpoint(ref) do |result, path|
-          assert_equal 0, publish(result, path, github:, flags: ['--root', root])[1]
-        end
+    Dir.mktmpdir do |root|
+      github = checkpoint_client('a' * 40)
+      github.policy = { 'preference' => 'ask' }
+      with_checkpoint('a' * 40) do |result, path|
+        assert_equal 0, publish(result, path, github:, flags: ['--root', root])[1]
+        github.policy = merge_policy
+        assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
+      end
+    end
+  end
+
+  def test_unrelated_unreadable_prompt_does_not_block_a_non_strict_team
+    review = review_policy.merge('custom_instructions_file' => '.agents/shaka/missing.md')
+    with_checkout('merge' => { 'preference' => 'ask' }, 'review' => review) do |root, ref|
+      with_checkpoint(ref) do |result, path|
+        flags = ['--root', root, '--ref', ref]
+        assert_equal 0, publish(result, path, github: checkpoint_client(ref), flags:)[1]
       end
     end
   end
@@ -183,15 +208,10 @@ class FullValidationCheckpointTest < Minitest::Test
     ENV['PATH'] = original
   end
 
-  def checkpoint_client(ref) = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
-
-  def remote_default(root)
-    with_checkout do |origin, _|
-      tip = non_strict_commit(origin)
-      git(origin, 'branch', '-M', 'main')
-      git(root, 'remote', 'add', 'origin', origin)
-      yield tip
-    end
+  def checkpoint_client(ref)
+    github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+    github.tip = ref
+    github
   end
 
   def non_strict_commit(root)
@@ -252,6 +272,19 @@ class HostedValidationTest < Minitest::Test
     end
   end
 
+  def test_hosted_evidence_cannot_cross_a_base_change
+    with_checkout do |root, ref|
+      github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+      def github.required_checks
+        self.base_sha = 'd' * 40
+        super
+      end
+      gate = Shaka::Evidence::FinalValidation.new(github, { root:, equivalent_check: 'ci' }, ref:)
+      error = assert_raises(Shaka::Error) { gate.verify!(ref) }
+      assert_includes error.message, 'base changed'
+    end
+  end
+
   def test_checkpoint_reads_the_live_required_checks
     with_checkout do |root, ref|
       github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
@@ -268,6 +301,7 @@ class HostedValidationTest < Minitest::Test
   def implicit_client(ref)
     github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
     github.tip = ref
+    github.policy = merge_policy.merge('required_checks' => ['ci'])
     github
   end
 

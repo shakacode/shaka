@@ -10,7 +10,8 @@ module Shaka
     # code only shows results, and most settings code reaches them through its fingerprinted output.
     # The settings code listed here is the exception: the review runner reads it directly,
     # configuration.rb and sources.rb produce the prompt text a reviewer receives, and paths.rb names
-    # the command directory whose absence makes a run use the trusted copy.
+    # the command directory whose absence makes a run use the trusted copy. The final validation gate
+    # reads the trusted layout and merge schema directly, independently of optional preview settings.
     # The built-in defaults count because the review runner reads its timeouts from them directly, and
     # the rate card because reviewer settings read their model names from it. The launcher picks the Ruby
     # that runs everything, and subcommands.rb routes `evidence` and `review` to their code. On Windows,
@@ -42,11 +43,11 @@ module Shaka
         lib/shaka/review_coverage.rb
         lib/shaka/selection_hint.rb
         lib/shaka/repository_config/{post_implementation_schema,prompt_files,review_limit,review_schema}.rb
-        lib/shaka/repository_config/{excluded_paths,reviewer_entry,validation}.rb
+        lib/shaka/repository_config/{excluded_paths,merge_schema,reviewer_entry,validation}.rb
         lib/shaka/configuration.rb
         lib/shaka/configuration/machine_reviewers.rb
         lib/shaka/configuration/checkout_path.rb
-        lib/shaka/configuration/paths.rb
+        lib/shaka/configuration/{layout,paths}.rb
         lib/shaka/configuration/sources.rb
         lib/shaka/doctor/{bounded_command,cli_inventory,windows_job}.rb
         lib/shaka/usage/google_rates.rb
