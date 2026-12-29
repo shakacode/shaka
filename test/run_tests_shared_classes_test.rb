@@ -75,6 +75,15 @@ class RunTestsSharedClassesTest < Minitest::Test
     assert_equal %w[twin#one twin#two], tests_ran
   end
 
+  # Break caught: passed on unchanged, 65536 was not the seed 1 that Minitest makes of it, and this fixture's
+  # test, which exists only under seed 1, did not run.
+  def test_seed_means_what_it_means_to_minitest
+    output, status = run_tests([custom_runnable_fixture(failing: true)], workers: 2, env: { 'SEED' => '65536' })
+
+    refute_predicate status, :success?, output
+    assert_equal %w[custom#check], tests_ran
+  end
+
   # Break caught: the workers rely on Minitest calling the class that hands out the others. An upgrade that
   # stopped calling it would run no tests and pass.
   def test_a_run_fails_when_minitest_never_asks_for_a_class

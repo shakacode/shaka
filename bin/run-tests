@@ -127,8 +127,8 @@ inputs.binmode.write(Marshal.dump([files, recorded]))
 inputs.flush
 # How many of the shard's classes the workers have taken so far.
 taken = Tempfile.new('run-tests-taken')
-# One seed for every worker, because they take their classes from the same order.
-seed = ENV.fetch('SEED') { rand(0xFFFF) }.to_s
+# One seed for every worker, because they take their classes from the same order. Read as Minitest reads it.
+seed = (ENV.fetch('SEED') { rand(0xFFFF) }.to_i % 0xFFFF).to_s
 
 utf8_locale = RUBY_PLATFORM.include?('darwin') ? 'en_US.UTF-8' : 'C.UTF-8'
 locale = %w[LC_ALL LC_CTYPE LANG].any? { !ENV.fetch(it, '').empty? } ? {} : { 'LANG' => utf8_locale }
@@ -200,8 +200,8 @@ results = runs.map do |run|
   status.success? && counts.size == 5
 end
 inputs.close!
-# Every worker asks until no class is left, so each asks at least once. Fewer means Minitest skipped the
-# stand-in, and with it every test, without failing.
+# Every worker asks until no class is left, so together they ask at least once each. Fewer means Minitest
+# skipped the stand-in, and with it the tests, without failing.
 if results.all? && File.read(taken.path).to_i < workers
   puts 'A worker finished without asking for a test class'
   results << false
