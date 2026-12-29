@@ -1085,12 +1085,10 @@ phases:
       unresolved, and the report was sent after merge, handoff to GitHub's
       merge control, or a verified QA wait with a resumption path.
 always: |-
-  Each model turn rereads the whole chat. When nothing between short helper commands needs your
-  judgment, join them into one command that stops at the first failure. Give each workflow part, and
-  each validation, review, or checkpoint result, its own call. After finishing independent work, wait
-  for a running command in one long call. In Codex, start validation, review, checkpoint, `description`,
-  and `handoff` commands with `yield_time_ms` 30000, then wait with an empty `write_stdin` at
-  `yield_time_ms` 300000, which returns when the command exits; repeat it while the command still runs.
+  Each model turn rereads the whole chat, so after finishing independent work, wait for a running
+  command in one long call. In Codex, start validation, review, checkpoint, `description`, and
+  `handoff` commands with `yield_time_ms` 30000. While one still runs, wait with an empty
+  `write_stdin` at `yield_time_ms` 300000, which returns when the command exits.
 
   Before implementing a material correction to the task plan, update its durable record
   through [keep the task plan recoverable](<{{package_root}}/skills/shaka/references/delivery.md#keep-the-task-plan-recoverable>).
