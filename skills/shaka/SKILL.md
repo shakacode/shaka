@@ -48,9 +48,9 @@ When the words are not a task and match no route above, follow the [guided start
 For a task, continue below.
 
 Load the complete validated workflow now, and again each time the host summarizes this chat: print
-`workflow --phase ID` with the trusted helper, unfiltered, in a separate call for each of `intake`,
-`plan`, `implement`, `verify`, `explain`, `review`, `finish`, and `always`. Start all eight calls in
-one step when the host keeps their outputs separate. Read every part in full before continuing: a
-new task starts at Intake, and a summarized one resumes the step it had reached. If the host shortens
-a part, read the file it saved or print that part in pieces. If loading or validation fails, stop
-and report the error instead of reconstructing the workflow from memory.
+`workflow --phase ID` with the trusted helper, unfiltered, for each of `intake`, `plan`,
+`implement`, `verify`, `explain`, `review`, `finish`, and `always`. Give each part its own tool call
+(in Codex, its own `exec`), because hosts cut the combined output. Read every part in full before
+continuing: a new task starts at Intake, and a summarized one resumes the step it had reached. If
+the host shortens a part, read the file it saved or print that part in pieces. If loading or
+validation fails, stop and report the error instead of reconstructing the workflow from memory.

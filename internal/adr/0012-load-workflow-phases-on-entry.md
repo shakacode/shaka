@@ -447,14 +447,24 @@ medium effort) all printed the cut copy and then loaded all eight parts, one per
 - At $8 per million new input tokens and $0.40 cached, that is about $0.25 a delivery. The
   deliveries cost $2.00 to $3.15 in total, reviewers included.
 
-`SKILL.md` now names `workflow --phase ID` as the only load and lets the agent start the eight
-calls together. Every part is still loaded before Intake, so nothing is deferred and the
-cross-phase rules that keep deferral on hold stay in context. Bare `shaka workflow` still
-prints everything for people and reports.
+`SKILL.md` now names `workflow --phase ID` as the only load, with each part in its own tool call.
+Every part is still loaded before Intake, so nothing is deferred and the cross-phase rules that
+keep deferral on hold stay in context. Bare `shaka workflow` still prints everything for people
+and reports.
 
-With the new wording, one fresh session each of Claude Code (`claude-opus-5-6`) and Codex
-received all eight parts whole, started them in one step, and printed no full copy. A third
-session, on Codex with a low automatic limit, was summarized twice while its task sat in
-Verify. It reloaded all eight parts whole both times and named `evidence guard` before staging
-as its next workflow step, not Intake. An earlier draft said to follow the procedure from
-Intake after every load; review caught that it would restart a summarized task.
+**Trials of the final wording.** Every session received all eight parts whole and printed no
+full copy:
+
+- One Claude Code session (`claude-opus-5-6`), which made the eight calls in one response.
+- Three Codex sessions that only loaded the workflow. Context after loading was about 33,900
+  tokens, against 42,800 to 44,600 in the four deliveries above.
+- One Codex session with a low automatic limit, summarized twice while its task sat in Verify. It
+  reloaded all eight parts whole both times and named `evidence guard` before staging as its next
+  workflow step, not Intake.
+- One full Codex delivery, which passed the same hidden checks as before for $2.02. The two earlier
+  deliveries of that task cost $2.00 and $2.11, so one run does not show the saving in the total.
+
+**Wordings that failed.** The first draft said to start all eight calls in one step. A live Codex
+delivery put the eight prints in one `exec` call, whose combined output was cut, and then reloaded
+parts: the waste this change removes. The first draft also said to follow the procedure from
+Intake after every load. Review caught that this would restart a summarized task.
