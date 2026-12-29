@@ -4,10 +4,11 @@ require 'fileutils'
 require 'json'
 require 'open3'
 
-# Splits test classes among bin/run-tests shards and workers. With class times recorded by an
-# earlier run, the longest class goes first to the least-loaded share, so shards and workers finish
-# close together. Without a record, share N keeps every Nth class by name. Every worker computes the
-# same split from the same snapshot, so each class runs in exactly one shard and one worker.
+# Splits test classes among bin/run-tests shards and hands a shard's classes to its workers. With class
+# times recorded by an earlier run, the longest class goes first to the least-loaded shard, so shards
+# finish close together. Without a record, shard N keeps every Nth class by name. Every worker computes
+# the same split and order from the same snapshot, and takes its classes from that order by number, so
+# each class runs in exactly one shard and one worker.
 module WorkerPlan
   SHARD = %r{\A([1-9]\d*)/([1-9]\d*)\z}
 
@@ -32,25 +33,47 @@ module WorkerPlan
     assign(names, total, seconds).fetch(index - 1)
   end
 
-  def assign(names, workers, seconds)
+  def assign(names, shards, seconds)
     names = names.sort
-    known = names.filter_map { seconds[it] }
-    return Array.new(workers) { |worker| names.select.with_index { |_, i| i % workers == worker } } if known.empty?
+    return Array.new(shards) { |shard| names.select.with_index { |_, i| i % shards == shard } } if
+      names.none? { seconds.key?(it) }
 
-    # A class the record lacks, such as a new one, counts as an average class.
-    estimate = known.sum / known.size
-    balance(names.to_h { [it, seconds.fetch(it, estimate)] }, workers)
+    balance(estimates(names, seconds), shards)
   end
 
-  def balance(estimates, workers)
-    loads = Array.new(workers, 0.0)
-    shares = Array.new(workers) { [] }
-    estimates.sort_by { |name, value| [-value, name] }.each do |name, value|
-      worker = loads.each_index.min_by { [loads[it], it] }
-      loads[worker] += value
-      shares[worker] << name
+  def longest_first(names, seconds)
+    return names.sort if names.none? { seconds.key?(it) }
+
+    estimates(names, seconds).map(&:first)
+  end
+
+  # Longest first. A class the record lacks, such as a new one, counts as an average class.
+  def estimates(names, seconds)
+    known = names.filter_map { seconds[it] }
+    average = known.sum / known.size
+    names.map { [it, seconds.fetch(it, average)] }.sort_by { |name, value| [-value, name] }
+  end
+
+  def balance(estimates, shards)
+    loads = Array.new(shards, 0.0)
+    shares = Array.new(shards) { [] }
+    estimates.each do |name, value|
+      shard = loads.each_index.min_by { [loads[it], it] }
+      loads[shard] += value
+      shares[shard] << name
     end
     shares
+  end
+
+  # The position of the next class nobody has taken. The lock keeps two workers from taking the same one.
+  def take(path)
+    File.open(path, 'r+') do |file|
+      file.flock(File::LOCK_EX)
+      position = file.read.to_i
+      file.rewind
+      file.write(position + 1)
+      position
+    end
   end
 
   # Kept in the repository's shared Git directory, so every worktree of a clone reuses it.

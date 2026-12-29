@@ -29,6 +29,19 @@ class WorkerPlanTest < Minitest::Test
     assert_equal [%w[A], %w[B], []], WorkerPlan.assign(%w[A B], 3, { 'A' => 1.0 })
   end
 
+  def test_workers_start_the_longest_class_first_and_count_an_unrecorded_one_as_average
+    assert_equal %w[B C A], WorkerPlan.longest_first(%w[A B C], { 'A' => 1.0, 'B' => 5.0 })
+    assert_equal %w[A B C], WorkerPlan.longest_first(%w[C A B], { 'Gone' => 5.0 })
+  end
+
+  def test_no_two_takers_get_the_same_position
+    Tempfile.create('taken') do |file|
+      positions = Array.new(4) { Thread.new { Array.new(50) { WorkerPlan.take(file.path) } } }.flat_map(&:value)
+
+      assert_equal (0...200).to_a, positions.sort
+    end
+  end
+
   def test_a_whole_suite_run_replaces_the_record_and_a_partial_run_updates_it
     Dir.mktmpdir('worker-plan') do |directory|
       path = File.join(directory, 'times.json')
