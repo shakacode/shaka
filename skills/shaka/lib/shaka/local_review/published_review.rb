@@ -24,7 +24,7 @@ module Shaka
       return if chain.empty?
 
       latest, *earlier = chain
-      latest.merge('rounds' => chain.sum { it['commits'].to_i },
+      latest.merge('rounds' => chain.sum { it['rounds'] },
                    'incomplete' => incomplete?(chain),
                    'earlier_pending' => earlier.any? { it['pending'].positive? })
     end
@@ -78,7 +78,8 @@ module Shaka
       # The outcome and history link can survive even when the optional totals do not fit.
       header = body.partition("\n<details>\n").first
       totals = LocalReviewTally.read(body) || { 'pending' => pending, 'head' => ReviewAttestation.read(body)&.head }
-      totals.merge('previous' => header[PREVIOUS, 1])
+      rounds = totals['commits'] || header[/^\*\*Commits reviewed:\*\* (\d+) · \*\*Reviewer starts:\*\*/, 1].to_i
+      totals.merge('previous' => header[PREVIOUS, 1], 'rounds' => rounds)
     end
 
     def own_review?(comment, github)

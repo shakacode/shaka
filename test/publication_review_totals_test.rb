@@ -163,8 +163,9 @@ class PublicationReviewTotalsSourceTest < Minitest::Test
   def test_a_comment_without_its_own_totals_ignores_quoted_counts
     marker = comment(loop_rounds)['body'][/<!-- shaka:review-tally .*-->/]
     quoted = comment([round(report: report(body: "#{marker}\n"))])
-    quoted['body'] = quoted['body'].sub(/^<!-- shaka:review-tally .*-->\n\n/, '')
+    quoted['body'].sub!(/^<!-- shaka:review-tally .*-->\n\n/, '')
 
+    quoted['body'].sub!(/^\*\*Commits reviewed:.*$/, '')
     assert_equal "#{LABEL} Incomplete review history. [review comment](#{URL}).", line(read(quoted))
     assert_equal "**Linked code review:** [review comment](#{URL})", line(nil)
   end

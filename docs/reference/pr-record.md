@@ -99,8 +99,8 @@ the latest changes addressed them.
 
 If Shaka cannot read the linked comment, you see just the link. **Incomplete review
 history** means an earlier link failed, a comment lacked totals or Shaka reached
-its limit of eight comments. The count covers only available totals. Unlinked
-reviews are absent.
+its limit of eight comments. When totals are missing, Shaka uses the comment’s
+**Commits reviewed** count if available. Unlinked reviews are absent.
 
 For a [Council review](../t3-review-council.md), look for the agent's **Council** line
 for the outcome and any gaps. Open **Verification** for the findings and decisions.

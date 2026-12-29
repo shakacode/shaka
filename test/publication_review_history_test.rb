@@ -144,7 +144,7 @@ class PublicationReviewChainTest < Minitest::Test
     result = summary(first, latest)
 
     assert_includes result, 'Incomplete review history'
-    assert_includes result, '[1 round]'
+    assert_includes result, '[2 rounds]'
     assert_includes result, '**Earlier reviews flagged open findings**'
     refute_includes result, 'Last reviewed commit'
   end
@@ -166,7 +166,7 @@ class PublicationReviewChainTest < Minitest::Test
     result = summary(first, middle, latest)
 
     assert_includes result, 'Incomplete review history'
-    assert_includes result, "[2 rounds](#{URL}). Latest review: 2 reviewers"
+    assert_includes result, "[3 rounds](#{URL}). Latest review: 2 reviewers"
     assert_includes result, '**Earlier reviews flagged open findings**'
   end
 

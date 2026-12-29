@@ -70,7 +70,7 @@ class CliDescriptionReviewTotalsTest < Minitest::Test
     risk = risk_section
     assert_includes risk, '**1 finding needs attention**'
     assert_includes risk, "Last reviewed commit `#{EARLIER[0, 7]}`"
-    refute_includes risk, '1 round'
+    assert_includes risk, '[1 round]'
   end
 
   def test_unavailable_history_keeps_the_latest_result
