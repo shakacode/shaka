@@ -17,6 +17,7 @@ evidence. For setup, see the [product guides](../docs/README.md).
 - [Companion skill results decision record](adr/0011-companion-skill-results.md) — optional `companion_results` description list with commit and stale checks, shipped in #1250; amended on 2026-11-26 with countable outcome fields.
 - [Phase loading decision record](adr/0012-load-workflow-phases-on-entry.md) — deferred on 2026-11-25: a startup workflow of Intake, Plan, Always, and Code quality at 35% to 37% of today's tokens, with later phases loaded by `shaka workflow --phase`. The record lists the review findings and the 2026-12-26 measurements. Only the `--phase` command shipped; no phase is deferred.
 - [Experiment index](../eval/README.md). Retained repositories, outcomes, and the next proposed case.
+- [Review reuse](review-reuse.md). What an existing review can prove before push and what it can save.
 - [Review outcomes](review-outcomes.md). Proposed record of review decisions and later assessments.
 - [Improving Shaka](improving-shaka.md). How maintainers investigate workflow failures.
 - [Documentation structure](documentation.md). How to organize guides around what users need to do.
