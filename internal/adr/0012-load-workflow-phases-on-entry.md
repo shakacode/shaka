@@ -461,8 +461,9 @@ full copy:
 - One Codex session with a low automatic limit, summarized twice while its task sat in Verify. It
   reloaded all eight parts whole both times and named `evidence guard` before staging as its next
   workflow step, not Intake.
-- One full Codex delivery, which passed the same hidden checks as before for $2.02. The two earlier
-  deliveries of that task cost $2.00 and $2.11, so one run does not show the saving in the total.
+- Two full Codex deliveries, one per task, which passed the same hidden checks as before. They cost
+  $2.02 and $3.34. The earlier deliveries of those tasks cost $2.00 and $2.11, and $2.41 and $3.15.
+  Run-to-run variation is larger than the saving, so these totals do not show it.
 
 **Wordings that failed.** The first draft said to start all eight calls in one step. A live Codex
 delivery put the eight prints in one `exec` call, whose combined output was cut, and then reloaded
