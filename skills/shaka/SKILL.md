@@ -47,12 +47,11 @@ With `help`, `help <topic>` (including `help tour`), or a general question about
 When the words are not a task and match no route above, follow the [guided start](references/guided-start.md) and stop.
 For a task, continue below.
 
-Run the trusted helper's `workflow` command now and follow the complete validated procedure it
-prints. If loading or validation fails, stop and report the error instead of
-reconstructing the workflow from memory.
-
-When the host shortens that output, such as to a preview or with its middle cut out, and each
-time it summarizes this chat, read every part in full before continuing: print
-`workflow --phase ID` in a separate call, unfiltered, for each of `intake`, `plan`, `implement`,
-`verify`, `explain`, `review`, `finish`, and `always`. If the host shortens one of those too,
-read the file it saved or print that part in pieces.
+Load the complete validated workflow now, and again each time the host summarizes this chat: print
+`workflow --phase ID` with the trusted helper, unfiltered, in a separate call for each of `intake`,
+`plan`, `implement`, `verify`, `explain`, `review`, `finish`, and `always`. Start all eight calls in
+one step when the host keeps their outputs separate. Always name a phase, because hosts cut the
+middle out of the whole workflow printed at once. Read every part in full, then follow the procedure
+from Intake. If the host shortens a part, read the file it saved or print that part in pieces. If
+loading or validation fails, stop and report the error instead of reconstructing the workflow from
+memory.

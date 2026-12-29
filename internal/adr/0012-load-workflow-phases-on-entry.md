@@ -3,7 +3,8 @@
 Status: deferred on 2026-11-25; not approved and not implemented. Read
 [Why this is deferred](#why-this-is-deferred) before reopening it. On 2026-12-26 the
 maintainer approved only the `--phase` command, with
-[no phase deferred](#reopened-on-2026-12-26-print-one-phase-defer-none).
+[no phase deferred](#reopened-on-2026-12-26-print-one-phase-defer-none). Since
+2026-12-28 agents [load every phase that way from the start](#2026-12-28-skip-the-full-print).
 Date: 2026-11-25. Tracks [issue #1249](https://github.com/shakacode/shaka/issues/1249).
 
 ## Context
@@ -431,3 +432,22 @@ successful `workflow --phase` call printed as `workflow_phase`. Once a phase is 
 a command from it with no earlier load is a miss, and step 5 of [If this reopens](#if-this-reopens) says why
 that count is a lower bound. The log does not record summaries, so checking reloads after one
 also needs the session transcript.
+
+### 2026-12-28: skip the full print
+
+Until this change, `SKILL.md` had the agent run bare `shaka workflow` first and load the
+parts only after seeing the output cut. The print is about 99,000 characters, over both the
+Claude Code and Codex limits above, so its text could not arrive whole on either.
+
+Four Codex deliveries of two small tasks with Shaka 1.1.1 (Codex CLI 0.180.0, `gpt-6.3-astra`,
+medium effort) all printed the cut copy and then loaded all eight parts, one per response:
+
+- The cut copy added 9,081 to 10,889 input tokens at the third of 46 to 58 responses, and
+  stayed in context for the rest.
+- At $8 per million new input tokens and $0.40 cached, that is about $0.25 a delivery. The
+  deliveries cost $2.00 to $3.15 in total, reviewers included.
+
+`SKILL.md` now names `workflow --phase ID` as the only load and lets the agent start the eight
+calls together. Every part is still loaded before Intake, so nothing is deferred and the
+cross-phase rules that keep deferral on hold stay in context. Bare `shaka workflow` still
+prints everything for people and reports.

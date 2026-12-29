@@ -24,9 +24,9 @@ costs the most ([evidence](https://github.com/shakacode/shaka/issues/45)).
 
 `shaka workflow` validates and prints the
 workflow definition in `skills/shaka/config/workflow.yml`. The agent loads
-supporting procedures as needed. Some coding tools shorten long command output or
-summarize a long chat. Your agent then loads every phase again, one at a time, with
-`shaka workflow --phase ID`.
+supporting procedures as needed. Some coding tools shorten long command output, so your
+agent loads the workflow in parts with `shaka workflow --phase ID`. It loads every part
+again after the tool summarizes a long chat.
 
 ## Trust model
 
