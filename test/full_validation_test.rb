@@ -230,6 +230,68 @@ class FullValidationCheckpointTest < Minitest::Test
   end
 end
 
+class PinnedValidationPolicyTest < Minitest::Test
+  include FullCheckpointFixture
+
+  def test_missing_local_object_uses_the_supplied_revision_without_a_branch_lookup
+    with_checkout do |root, ref|
+      github = remote_client(ref)
+      with_checkpoint(ref) do |result, path|
+        flags = ['--root', root, '--ref', github.tip]
+        assert_equal 0, publish(result, path, github:, flags:)[1]
+        github.policy = merge_policy
+        assert_equal 1, publish(result, path, github:, flags:)[1]
+      end
+    end
+  end
+
+  def test_contents_denied_caller_can_retry_with_a_verified_local_ref
+    with_checkout('merge' => { 'preference' => 'ask' }) do |root, ref|
+      github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+      def github.branch_tip(*) = raise Shaka::Error, 'Contents denied'
+      with_checkpoint(ref) do |result, path|
+        assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
+        assert_empty github.bodies
+        assert_equal 0, publish(result, path, github:, flags: ['--root', root, '--ref', ref])[1]
+      end
+    end
+  end
+
+  def test_preview_selects_checks_but_cannot_drop_the_full_requirement
+    with_checkout do |root, ref|
+      github = preview_client(ref)
+      select_checks(root, ref)
+      gate = Shaka::Evidence::FinalValidation.new(github, { root:, equivalent_check: 'ci' }, ref:)
+      gate.verify!(ref)
+      def github.checks = []
+      assert_raises(Shaka::Error) { gate.verify!(ref) }
+    end
+  end
+
+  def remote_client(ref)
+    github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+    github.tip = 'f' * 40
+    github.policy = { 'preference' => 'ask' }
+    def github.branch_tip(*) = raise 'unexpected branch lookup'
+    github
+  end
+
+  def preview_client(ref)
+    github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+    def github.required_checks = []
+    def github.checks = [HostedValidationTest::CHECK]
+    github
+  end
+
+  def select_checks(root, ref)
+    settings = config.merge('merge' => { 'preference' => 'ask', 'required_checks' => ['ci'] })
+    File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(settings))
+    git(root, 'add', '.')
+    commit(root)
+    Shaka::Configuration::SettingsPreview.new(root:).start(git(root, 'rev-parse', 'HEAD'), default_ref: ref)
+  end
+end
+
 class MixedValidationTest < Minitest::Test
   include FullCheckpointFixture
 

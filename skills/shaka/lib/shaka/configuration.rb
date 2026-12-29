@@ -30,7 +30,12 @@ module Shaka
     end
 
     # A preview or individual source cannot drop these team requirements.
-    def team_full_validation?(root:, ref:) = team_merge(root:, ref:)['require_full_validation'] == true
+    def team_full_validation?(root:, ref:) = full_validation?(team_merge(root:, ref:))
+
+    def full_validation?(merge)
+      merge.fetch('require_full_validation') { Defaults.fetch('merge', 'require_full_validation') }
+    end
+
     def team_required_labels(root:, ref:) = team_merge(root:, ref:).fetch('required_labels', [])
     def team_hold_labels(root:, ref:) = team_merge(root:, ref:).fetch('hold_labels', [])
     def team_excluded_paths(root:, ref:) = team_config(root:, ref:)&.review&.fetch('local_excluded_paths', []) || []
@@ -118,9 +123,7 @@ module Shaka
       Paths.at(root, Paths::COMMANDS.fetch(name.to_s))
     end
 
-    def command_file?(root, name)
-      File.file?(command_path(root, name))
-    end
+    def command_file?(root, name) = File.file?(command_path(root, name))
 
     # The bytes of a fixed command at the trusted commit, following a tracked symlink to its executable file.
     def trusted_command(root:, sha:, path:)
@@ -130,9 +133,7 @@ module Shaka
       read_at_commit(root:, sha:, path: resolved)
     end
 
-    def contract_entry?(root)
-      !Layout.worktree(root:, allow_missing: true).nil?
-    end
+    def contract_entry?(root) = !Layout.worktree(root:, allow_missing: true).nil?
 
     # Whether the Git checkout holding directory has no settings file, team or private. It walks up to the
     # nearest .git instead of running git, because git on PATH or the checkout's Git config may be candidate

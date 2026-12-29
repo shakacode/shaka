@@ -10,14 +10,33 @@ require_relative '../merge_tree_proof'
 
 module Shaka
   module Evidence
-    # Without a supplied commit, read the PR repository's policy directly, even outside a checkout.
+    # Pin policy once. Prefer the local object and read that same commit from GitHub when absent.
     class ValidationPolicy
       def initialize(github)
         @github = github
         @repo = "repos/#{github.repository}"
       end
 
-      def live_ref = @github.branch_tip(@github.api(@repo).fetch('default_branch'))
+      attr_reader :ref
+
+      def read(root, ref)
+        @ref = ref || @github.branch_tip(@github.api(@repo).fetch('default_branch'))
+        raise Error, 'Invalid trusted settings commit.' unless @ref.to_s.match?(Result::SHA)
+
+        local?(root) ? local(root, @ref) : at(@ref)
+      rescue Error, ArgumentError, KeyError => e
+        raise Error, "Cannot read team validation policy (#{e.message}). Retry with --root and a verified local --ref."
+      end
+
+      private
+
+      def local?(root)
+        return false unless OpeningCheckout.root(root)
+
+        Configuration.resolve_commit(root:, ref: @ref, label: 'team settings') == @ref
+      rescue Error
+        false
+      end
 
       def at(sha)
         object = config_blob(sha)
@@ -27,8 +46,6 @@ module Shaka
         raise Error, 'Cannot read team settings.' unless blob['encoding'] == 'base64'
 
         validation_policy(blob.fetch('content').delete("\n").unpack1('m0'))
-      rescue ArgumentError, KeyError
-        raise Error, 'Cannot read team validation policy from GitHub.'
       end
 
       def local(root, ref)
@@ -37,8 +54,6 @@ module Shaka
         Configuration::Layout.commit(root:, sha: ref)
         validation_policy(Configuration.read_at_commit(root:, sha: ref))
       end
-
-      private
 
       def config_blob(sha)
         parts = Configuration::Paths::CONTRACT.split('/')
@@ -61,7 +76,7 @@ module Shaka
         raise Error, 'Invalid team settings.' unless settings.is_a?(Hash) && settings['merge'].is_a?(Hash)
 
         merge = settings['merge']
-        return {} if merge.fetch('require_full_validation', false) == false
+        return {} if Configuration.full_validation?(merge) == false
 
         RepositoryConfig::MergeSchema.new(merge).validate
         merge
@@ -99,7 +114,7 @@ module Shaka
         @options = options
         @root = File.expand_path(options[:root] || Dir.pwd)
         @ref = ref
-        @implicit = !ref.to_s.match?(Result::SHA)
+        @implicit = ref.nil?
         @paths = Array(options[:validation]).map { |path| File.expand_path(path) }
       end
 
@@ -120,10 +135,9 @@ module Shaka
       def required?
         @policy ||= safe_read do
           reader = ValidationPolicy.new(@github)
-          @ref = reader.live_ref if @implicit
-          @implicit || !OpeningCheckout.root(@root) ? reader.at(@ref) : reader.local(@root, @ref)
+          reader.read(@root, @ref).tap { @ref = reader.ref }
         end
-        @policy['require_full_validation'] == true
+        Configuration.full_validation?(@policy)
       end
 
       # Without --ref the Ask snapshot contains only GitHub's checks. Include the team's checks too.
@@ -193,7 +207,14 @@ module Shaka
         rows.one? && rows.first['state'] == 'SUCCESS' && RequiredChecks.passing?(rows.first)
       end
 
-      def required_names = @policy['required_checks']
+      def required_names
+        safe_read do
+          preview = Configuration::SettingsPreview
+          ref = preview.ref(root: @root) if OpeningCheckout.root(@root)
+          merge = ref ? preview.load_config(root: @root, ref:).merge : @policy
+          merge['required_checks']
+        end
+      end
     end
   end
 end

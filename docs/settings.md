@@ -204,6 +204,10 @@ those results. A code change requires fresh evidence, even after a ready checkpo
 Turning off the checkpoint leaves the merge requirement in place.
 For ready publication and the merge handoff, Shaka reads the trusted default-branch
 commit. If your agent omits it, Shaka looks up the current commit on GitHub.
+Outside a checkout or when that commit is missing locally, reading the policy
+requires GitHub Contents read access. If that fails, ask your agent to retry
+from a checkout with the verified default-branch commit as `--ref`. Shaka stops
+when neither source can establish the policy, even for the default setting.
 
 See [which checks count](#count-a-faster-check-as-validation), including when
 a required hosted check can replace the full local run.
