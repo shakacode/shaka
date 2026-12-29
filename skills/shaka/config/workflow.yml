@@ -390,8 +390,7 @@ phases:
         validation applicability and current review binding when it applies. Otherwise, use `shaka evidence verify --root DIR --ref TRUSTED_SHA
         --repository OWNER/REPO --head SHA --validation PATH --review PATH` with the actual
         validation and review JSON results. For `local_only` (exit 1), proceed with push and
-        description. Keep full validation in `verification.not_verified` until it passes.
-        Otherwise rerun missing or superseded results.
+        description. Otherwise rerun missing or superseded results.
         Supply those results to `description` with `--validation-result PATH --review-result PATH`,
         plus `--root DIR --ref TRUSTED_SHA`.
         For a separate configuration PR, also pass `--publication-flow setup` or `migration`.
@@ -650,7 +649,8 @@ phases:
         from `--validation-result` and `--review-result`.
         An optional linked `verification.summary` gives a compact result. `not_verified` stays visible;
         put a gap that limits merging in `merge_limitations`. Checks, tables, and `details` fold under
-        Evidence and limitations.
+        Evidence and limitations. On every description update, including documentation-only
+        changes, list outstanding required full validation in `verification.not_verified` until it passes.
         Use optional `task_history` for the initial request and useful decision history.
         `verification` lists 1 to 3 `checks`, each one short sentence proving this PR's own claim:
         what ran against the changed behavior and its outcome, citing a link or the command.

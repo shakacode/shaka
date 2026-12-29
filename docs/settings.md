@@ -202,12 +202,14 @@ By default (`false`), either validation script counts. With the setting on,
 pass but full validation is outstanding. Your agent can still push and publish
 those results. A code change requires fresh evidence, even after a ready checkpoint.
 Turning off the checkpoint leaves the merge requirement in place.
-For ready publication and the merge handoff, Shaka reads the trusted default-branch
-commit. If your agent omits it, Shaka looks up the current commit on GitHub.
-Outside a checkout or when that commit is missing locally, reading the policy
-requires GitHub Contents read access. If that fails, ask your agent to retry
-from a checkout with the verified default-branch commit as `--ref`. Shaka stops
-when neither source can establish the policy, even for the default setting.
+
+Ask your agent to supply the verified default-branch commit from a local
+checkout. The merge approval handoff needs that commit locally when given
+`--ref`. Ready checkpoint publication can also read that commit on GitHub.
+If the agent omits `--ref`, both look up the default branch on GitHub.
+Without GitHub Contents access, retry with `--root` and a verified local
+`--ref`. Shaka stops if it cannot establish the policy, even for teams
+using the default.
 
 See [which checks count](#count-a-faster-check-as-validation), including when
 a required hosted check can replace the full local run.
@@ -1749,8 +1751,9 @@ the current revision. It refuses hosted evidence if a workflow or the
 `validate` wrapper changed. Your agent verifies the job runs the full command,
 checks for changes to other scripts it calls, and confirms no steps were skipped.
 For a later documentation-only update, your agent can carry forward a full
-local result after checking the documentation changes. Shaka checks that the
-PR comes from the same repository and only ordinary Markdown changed.
+local result. Shaka checks that the PR comes from the same repository and
+that changed paths qualify as Markdown. Your agent inspects the content and
+file modes to confirm that only prose changed.
 After a clean rebase, Shaka compares against the validated changes applied to
 the new base. Your agent checks whether incoming changes affect validation.
 An accepted failure can carry forward as a known limitation. It cannot supply
