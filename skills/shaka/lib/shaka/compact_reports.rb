@@ -148,6 +148,7 @@ module Shaka
     include CompactSamples
 
     Screened = Data.define(:issue_comments)
+    HEADER_MARKER = /^#{ReviewAttestation::MARKER}$/
     REPORT_LINE = /^(?:## |\*\*|- )/
 
     private
@@ -249,8 +250,10 @@ module Shaka
     end
 
     def header_head(body)
-      marker = body[LocalReviewEvidence::OUTCOME].to_s[/^<!-- shaka:local-reviewers (.*) -->$/, 1]
-      data = JSON.parse(marker || 'null')
+      marker = body[LocalReviewEvidence::OUTCOME].to_s[HEADER_MARKER]
+      return unless marker
+
+      data = JSON.parse(marker.split(/ /, 3).last.delete_suffix(' -->'))
       data['head'].to_s[LocalReviewEvidence::SHA] if data.is_a?(Hash)
     rescue JSON::ParserError
       nil
