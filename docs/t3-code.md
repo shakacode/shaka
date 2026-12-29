@@ -1,8 +1,9 @@
 # Shaka in T3 Code
 
 Start a task in [T3 Code](https://github.com/pingdotgg/t3code) on your computer.
-When you're away from your desk, open the same thread on your phone. You can
-ask for another test or give the agent permission to merge a ready pull request (PR).
+To open the same thread on your phone, [connect your phone to T3 Code](https://github.com/pingdotgg/t3code/blob/v0.1.18/docs/user/remote-access.md)
+and keep the host computer awake with T3 Code running. From either device,
+you can ask for another test or approve a ready pull request (PR) for merge.
 
 ## Set up your agent
 
@@ -27,10 +28,13 @@ Ask me before merging. Go
 ```
 
 Want a second opinion from several AI providers? Add `with council` to
-the first line **before you send it**. With your consent, reviewers from
-at least two companies check the same commit. Their reports count as
-Shaka's local review. Read [what reviewers can access](t3-review-council.md#what-you-give-up)
-before you decide. The separate `/council` skill gives advice only.
+the first line **before you send it**. For eligible tasks, reviewers from
+at least two companies check the same commit with your consent. Their reports
+count as Shaka's local review. The separate `/council` skill gives advice only.
+
+For fork PRs or projects with `review.local_excluded_paths`, the agent offers
+your configured reviewers instead. Check [council restrictions and reviewer access](t3-review-council.md#what-you-give-up)
+before you decide.
 
 ## Decide from the thread
 
