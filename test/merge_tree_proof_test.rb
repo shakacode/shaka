@@ -3,6 +3,7 @@
 require_relative 'test_helper'
 require 'fileutils'
 require 'shaka/merge_tree_proof'
+require 'shaka/merge_review_comparison'
 
 # A repository where a feature branch edits the first of two identical blocks and main moves on.
 module MergeTreeProofRepository
@@ -69,6 +70,17 @@ end
 # A review survives only a conflict-free update from the base.
 class MergeTreeProofTest < Minitest::Test
   include MergeTreeProofRepository
+
+  def test_validation_can_exempt_only_prose_after_a_clean_rebase
+    rebased_head
+    proof = Shaka::MergeTreeProof.new(@root) { |path| Shaka::MergeReviewComparison.prose?(path) }
+    write('README.md', 'New instructions for users')
+    head = commit('document')
+    assert_nil proof.problem(reviewed: @reviewed, base: @new_base, head:)
+    refute_nil self.proof(head)
+    write('app.rb', 'changed')
+    refute_nil proof.problem(reviewed: @reviewed, base: @new_base, head: commit('edit code'))
+  end
 
   def test_a_clean_rebase_matches
     assert_nil proof(rebased_head)

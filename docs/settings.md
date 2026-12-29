@@ -202,8 +202,8 @@ By default (`false`), either validation script counts. With the setting on,
 pass but full validation is outstanding. Your agent can still push and publish
 those results. A code change requires fresh evidence, even after a ready checkpoint.
 Turning off the checkpoint leaves the merge requirement in place.
-Ready publication and the merge handoff need the trusted default-branch commit
-even when this setting is off, so an outdated report cannot choose the policy.
+For ready publication and the merge handoff, Shaka reads the trusted default-branch
+commit. If your agent omits it, Shaka looks up the current commit on GitHub.
 
 See [which checks count](#count-a-faster-check-as-validation), including when
 a required hosted check can replace the full local run.
@@ -1746,8 +1746,9 @@ the current revision. It refuses hosted evidence if a workflow or the
 checks for changes to other scripts it calls, and confirms no steps were skipped.
 For a later documentation-only update, your agent can carry forward a full
 local result after checking the documentation changes. Shaka checks that the
-earlier revision belongs to the same repository's PR history and only ordinary
-Markdown changed since.
+PR comes from the same repository and only ordinary Markdown changed.
+After a clean rebase, Shaka compares against the validated changes applied to
+the new base. Your agent checks whether incoming changes affect validation.
 
 ### Run the scripts in a CI container
 

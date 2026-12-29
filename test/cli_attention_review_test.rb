@@ -17,9 +17,12 @@ module CliAttentionFixture
     if ENV['GRAPHQL_REFUSED'] && (ARGV[0, 2] == %w[api graphql] || ARGV[0, 2] == %w[pr checks])
       warn 'gh: GitHub GraphQL is not available from Claude Code sessions; use the REST API. (HTTP 403)'
       exit 1
+    elsif path.start_with?('repos/owner/repo/pulls/1/files?')
+      puts JSON.generate([{ 'filename' => 'code.rb' }])
     elsif path == 'repos/owner/repo/pulls/1'
       body = File.exist?("#{ENV.fetch('LABEL_FILE')}.warned") ? ENV.fetch('PR_LATE_BODY', '') : ENV.fetch('PR_BODY', '')
-      puts JSON.generate('number' => 1, 'node_id' => 'PR_1', 'state' => 'open', 'draft' => ENV['PR_DRAFT'] == 'true',
+      puts JSON.generate('number' => 1, 'node_id' => 'PR_1', 'state' => 'open', 'changed_files' => 1,
+                         'draft' => ENV['PR_DRAFT'] == 'true',
                          'body' => body, 'merged' => false, 'mergeable_state' => 'clean',
                          'head' => { 'sha' => 'a' * 40 }, 'base' => { 'ref' => 'main' })
     elsif path.start_with?("repos/owner/repo/commits/#{'a' * 40}/check-runs")
@@ -54,11 +57,9 @@ module CliAttentionFixture
       end
       rows.select! { |row| row['name'] == 'validate' } if ARGV.include?('--required')
       puts JSON.generate(rows)
-    elsif path.start_with?('repos/owner/repo/rules/branches/main')
-      puts '[]'
     elsif path == 'user'
       puts JSON.generate('login' => 'shaka-agent')
-    elsif path == 'repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision'
+    elsif path.start_with?('repos/owner/repo/rules/branches/main', 'repos/owner/repo/git/matching-refs/shaka/qa-required/')
       puts '[]'
     elsif path.include?('/issues/1/comments')
       File.write("#{ENV.fetch('LABEL_FILE')}.rerun", '') if ENV['PR_CHANGE'] == 'rerun'
@@ -92,8 +93,7 @@ module CliAttentionFixture
     with_repository('merge' => merge, 'review' => review, 'checkpoint' => { 'enabled' => false }) do |root|
       commit_repository(root)
       FileUtils.mkdir_p(File.join(root, 'fake-bin'))
-      File.write(fake = File.join(root, 'fake-bin', 'gh'), FAKE)
-      File.chmod(0o755, fake)
+      File.write(File.join(root, 'fake-bin', 'gh'), FAKE, perm: 0o755)
       yield root, Open3.capture3('git', '-C', root, 'rev-parse', 'HEAD').first.strip
     end
   end
@@ -252,6 +252,16 @@ class CliAttentionGateTest < Minitest::Test
       result = JSON.parse(output)
       assert_equal 'rest', result['readOver']
       assert_includes result['unknownFields'], 'reviewDecision'
+      assert_path_exists @label_file
+    end
+  end
+
+  def test_strict_handoff_accepts_a_successful_required_equivalent_over_rest
+    with_policy('none', merge: merge_policy.merge('require_full_validation' => true)) do |root, ref|
+      env = check_env('SUCCESS', 'pass').merge('GRAPHQL_REFUSED' => '1')
+      _, error, status = label(root, ref, '--equivalent-check', 'validate', env:)
+
+      assert_predicate status, :success?, error
       assert_path_exists @label_file
     end
   end

@@ -32,7 +32,11 @@ module Shaka
       !release.nil? && (release <=> MINIMUM_GIT) >= 0
     end
 
-    def initialize(root) = @root = root
+    # By default a review requires an exact tree. Validation can exempt checked documentation paths.
+    def initialize(root, &exempt)
+      @root = root
+      @exempt = exempt
+    end
 
     # Returns nil when the proof holds, or why it does not.
     def problem(reviewed:, base:, head:)
@@ -70,7 +74,17 @@ module Shaka
       head_tree = tree(head)
       return UNAVAILABLE unless head_tree
 
-      'the head differs from a clean merge of the reviewed commit and the base' unless head_tree == merged
+      return if matches?(merged, head_tree)
+
+      'the head differs from a clean merge of the reviewed commit and the base'
+    end
+
+    def matches?(merged, head_tree)
+      return true if head_tree == merged
+      return false unless @exempt
+
+      output, _, status = git('diff-tree', '--no-renames', '--name-only', '-r', '-z', merged, head_tree)
+      status.success? && !output.empty? && output.split("\0").all?(&@exempt)
     end
 
     # Reading the checkout's object location runs no merge machinery.

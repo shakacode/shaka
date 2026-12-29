@@ -5,6 +5,7 @@ require_relative '../opening_publication'
 require_relative '../required_checks'
 require_relative '../pull_changed_files'
 require_relative '../merge_review_comparison'
+require_relative '../merge_tree_proof'
 
 module Shaka
   module Evidence
@@ -21,7 +22,7 @@ module Shaka
 
       def self.checkpoint_flags(flags, options)
         self.flags(flags, options)
-        flags.on('--validation-result PATH') { |path| options[:validation] = [path] }
+        flags.on('--validation-result PATH') { |path| (options[:validation] ||= []) << path }
       end
 
       def initialize(github, options, ref:)
@@ -45,6 +46,7 @@ module Shaka
       private
 
       def required?
+        @ref ||= safe_read { @github.branch_tip(@github.api("repos/#{@github.repository}").fetch('default_branch')) }
         raise Error, 'Readiness requires --ref with a trusted SHA.' unless @ref.to_s.match?(Result::SHA)
 
         safe_read { Configuration.team_full_validation?(root: @root, ref: @ref) }
@@ -61,14 +63,19 @@ module Shaka
 
       def documentation_only?(prior, head)
         pull = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")
-        pull.dig('head', 'sha') == head && pull.dig('head', 'repo', 'full_name').to_s.casecmp?(@github.repository) &&
-          MergeReviewComparison.new(@github, head:).match(prior, [])
+        return false unless pull.dig('head', 'sha') == head
+        return false unless pull.dig('head', 'repo', 'full_name').to_s.casecmp?(@github.repository)
+
+        safe_read do
+          proof = MergeTreeProof.new(@root) { |path| MergeReviewComparison.prose?(path) }
+          MergeReviewComparison.new(@github, head:, base: pull.dig('base', 'sha'), proof:).match(prior, [])
+        end
       end
 
       def hosted!(head, checks)
         unchanged_workflow!(head)
         checks ||= RequiredChecks.new(@github, seam_names: required_names).call['checks']
-        return if successful?(checks) && @github.snapshot['headRefOid'] == head
+        return if successful?(checks) && @github.state_snapshot['headRefOid'] == head
 
         raise Error, 'Full validation needs a successful required check for this head.'
       end

@@ -6,11 +6,14 @@ require_relative 'post_implementation_disposition_test'
 require 'shaka/publication_settings'
 
 class FullValidationClient < PostImplementationPublicationFixture::GitHub
-  attr_accessor :files
+  attr_accessor :files, :tip
 
   def repository = 'shakacode/shaka'
+  def branch_tip(*) = tip
 
   def api(path, **)
+    return { 'default_branch' => 'main' } if path == "repos/#{repository}"
+
     super.merge('changed_files' => files.size, 'head' => { 'sha' => @head, 'repo' => { 'full_name' => repository } })
   end
 
@@ -100,9 +103,23 @@ class FullValidationTest < Minitest::Test
   end
 end
 
-class FullValidationCheckpointTest < Minitest::Test
+module FullCheckpointFixture
   include FullValidationFixture
   include PostImplementationDispositionFixture
+
+  def with_checkpoint(ref)
+    with_result do |result, path|
+      result['head'] = ref
+      result['settings_ref'] = ref
+      report = JSON.parse(File.read(result['report'])).merge('head' => ref)
+      File.write(result['report'], JSON.generate(report))
+      yield result, path
+    end
+  end
+end
+
+class FullValidationCheckpointTest < Minitest::Test
+  include FullCheckpointFixture
 
   def test_checkpoint_requires_bound_full_evidence
     with_checkout do |root, ref|
@@ -116,15 +133,25 @@ class FullValidationCheckpointTest < Minitest::Test
     end
   end
 
-  def test_report_cannot_select_an_older_policy_or_bypass_an_unreadable_ref
+  def test_report_and_tracking_branch_cannot_select_an_older_policy
     with_checkout do |root, ref|
       with_checkpoint(ref) do |result, path|
         github = checkpoint_client(ref)
-        assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
+        github.tip = ref
         result['settings_ref'] = non_strict_commit(root)
         git(root, 'update-ref', 'refs/remotes/origin/main', result['settings_ref'])
         assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
         assert_empty github.bodies
+      end
+    end
+  end
+
+  def test_live_default_branch_preserves_ready_publication_without_ref_for_non_strict_teams
+    with_checkout do |root, ref|
+      github = checkpoint_client(ref)
+      github.tip = non_strict_commit(root)
+      with_checkpoint(ref) do |result, path|
+        assert_equal 0, publish(result, path, github:, flags: ['--root', root])[1]
       end
     end
   end
@@ -164,20 +191,32 @@ class FullValidationCheckpointTest < Minitest::Test
     git(root, 'rev-parse', 'HEAD')
   end
 
-  def with_checkpoint(ref)
-    with_result do |result, path|
-      result['head'] = ref
-      result['settings_ref'] = ref
-      report = JSON.parse(File.read(result['report'])).merge('head' => ref)
-      File.write(result['report'], JSON.generate(report))
-      yield result, path
-    end
-  end
-
   def checkpoint(root, result, path, github, command)
     with_results(validation: run_check(root, result['head'], command:), review: nil) do |paths|
       flags = ['--root', root, '--ref', result['head'], '--validation-result', paths[:validation]]
       publish(result, path, github:, flags:)[1]
+    end
+  end
+end
+
+class MixedValidationTest < Minitest::Test
+  include FullCheckpointFixture
+
+  def test_full_and_local_results_work_in_either_order
+    with_checkout do |root, ref|
+      local = run_check(root, ref, command: 'validate_local')
+      full = run_check(root, ref, command: 'validate')
+      with_results(validation: local, review: full) do |paths|
+        paths.values.permutation.each { |order| assert_ready(root, ref, order) }
+      end
+    end
+  end
+
+  def assert_ready(root, ref, order)
+    github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+    with_checkpoint(ref) do |result, path|
+      flags = ['--root', root, '--ref', ref, *order.flat_map { |file| ['--validation-result', file] }]
+      assert_equal 0, publish(result, path, github:, flags:)[1]
     end
   end
 end

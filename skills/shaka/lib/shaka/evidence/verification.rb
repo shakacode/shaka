@@ -34,11 +34,7 @@ module Shaka
       end
 
       # Final gates check validation independently of review, which has its own waivers and published evidence.
-      def full_validation?
-        @accepted = ['validate']
-        @strict = true
-        full?(entries('validation'))
-      end
+      def full_validation? = full?(run.dig('checks', 'validation'))
 
       private
 

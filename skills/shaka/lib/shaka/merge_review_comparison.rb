@@ -29,6 +29,14 @@ module Shaka
       { 'basis' => 'unchanged_since_review' } if @base && @proof && same_changes?(reviewed, rejected)
     end
 
+    def self.prose?(path)
+      return false unless path.is_a?(String)
+
+      name = path.downcase
+      name.end_with?('.md') && !INSTRUCTION_FILE.match?(File.basename(name)) &&
+        INSTRUCTION_DIRECTORIES.none? { |directory| name.start_with?(directory) || name.include?("/#{directory}") }
+    end
+
     private
 
     def markdown_only_changes(reviewed, rejected)
@@ -75,15 +83,7 @@ module Shaka
     # A rename counts from both sides, so moving code into a .md name is still a code change.
     def non_markdown_paths(files)
       files.flat_map { |file| file.values_at('filename', 'previous_filename').compact }
-           .reject { |path| prose?(path) }.uniq
-    end
-
-    def prose?(path)
-      return false unless path.is_a?(String)
-
-      name = path.downcase
-      name.end_with?('.md') && !INSTRUCTION_FILE.match?(File.basename(name)) &&
-        INSTRUCTION_DIRECTORIES.none? { |directory| name.start_with?(directory) || name.include?("/#{directory}") }
+           .reject { |path| self.class.prose?(path) }.uniq
     end
   end
 end
