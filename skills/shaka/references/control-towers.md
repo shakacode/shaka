@@ -174,8 +174,10 @@ Read older pages with `beforePosition: earlierPosition` until you find it
 or exhaust the history. For truncated items, use `itemId` and advance
 `textOffset: nextTextOffset` until the text is complete. Stop if a
 required read cannot be completed. Accept only a completed local
-`assistant_message` whose `sourceThreadId` matches that thread and that states
-its own setup as an outcome. Require `master setup recorded` with its own link,
+`assistant_message` from that thread that states its own setup as an outcome.
+T3 omits `visibility`, `sourceThreadId` and `status` when they are `local`,
+the thread you read and `completed`. Reject an item that shows any other value.
+Require `master setup recorded` with its own link,
 or `tower setup recorded` with its own link, canonical `OWNER/REPOSITORY`,
 Git root, default branch, and one-repository scope.
 

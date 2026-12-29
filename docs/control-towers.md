@@ -56,8 +56,8 @@ Install Shaka's T3 Code control towers with --with-t3-towers in each provider's 
 Each T3 repository needs [team settings](settings-guide.md#use-individual-or-team-settings)
 committed on its default branch. One master can coordinate threads across providers
 in the same T3 Code environment that expose `T3CODE_THREAD_ID` and T3's native thread
-tools. Live T3 tower runs have covered Codex threads only, and Cursor's top-level
-`T3CODE_THREAD_ID` behavior is unverified.
+tools. In live runs, a Codex master has verified a repository tower set up in Claude
+Code. Tower setup in Antigravity and Cursor threads is unverified.
 
 ## Add a master when repositories depend on each other
 

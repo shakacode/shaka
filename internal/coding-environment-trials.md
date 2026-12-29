@@ -162,3 +162,36 @@ operating systems.
 - **Duplicate-skill warnings:** Symlinking the same skill directory into all four provider skill folders (`~/.agents/skills`, `~/.claude/skills`, `~/.cursor/skills`, and `~/.gemini/config/skills`) puts links to the same target in both `~/.agents/skills` and `~/.gemini/config/skills`, triggering Antigravity duplicate-skill warnings in `shaka doctor` at `6d84c259`.
 - **Delegation, validation, and local review:** In the top-level Antigravity session, `delegate_task` (`isolation: "worktree"`) ran isolated worktree tasks under `~/.t3/worktrees/shaka/` and resumed the parent thread upon completion without a user message between turns. `shaka evidence run --command validate_local` and dual-provider `shaka review run` (`claude/claude-sonnet-5-5` and `codex/gpt-6.2-sol`) completed normally from the T3 Code Antigravity shell without sandbox errors.
 - **Not tested:** Top-level (non-delegated) T3 Code threads on Codex, Claude Code, and Cursor; live Cursor stop-hook record persistence and deferred usage refresh inside T3 Code; live Claude Code hook firing inside T3 Code (only hook presence in `~/.claude/settings.json` was inspected; one combined shell command hit a removal safety check whose source was not verified); live `watch_pull_request` / `unwatch_pull_request` wake timing; comment-triggered Ask resumption; and restricted-sandbox or non-macOS T3 Code hosts.
+
+## December 2026 T3 Code control tower trials
+
+These observations cover Claude Code (`claude-opus-5-6`) and Codex (`gpt-6.3-astra`)
+threads in one T3 Code environment on macOS, for
+[#1616](https://github.com/shakacode/shaka/issues/1616). Dates are UTC. The December 29
+runs used Shaka 1.1.1 (`e44d9382`) and T3 Code `t3 v0.1.18` in delegated threads. The Shaka
+and T3 Code versions for the earlier runs were not recorded.
+
+| Date | Case | Provider | Result |
+| --- | --- | --- | --- |
+| December 22 | Master setup | Codex | Recorded, titled and pinned |
+| December 22 | Repository tower setup for `shakacode/shaka` | Claude Code | Recorded, titled and pinned |
+| December 22 | Master refresh after that setup | Codex | Verified the tower |
+| December 23 | Queued registration notice from the tower | Claude Code to Codex | Master verified the tower again |
+| December 23 | Dry-run request to restart work on an open PR | Claude Code | Named the thread that already owned the PR |
+| December 29 | Second setup for the same repository | Claude Code | Refused with `repository already has an RCT` |
+| December 29 | Second setup for the same repository | Codex | Refused with `tower ownership is unverified`, the wrong reason |
+| December 29 | Description-only handoff, `origin` pushes to another repository | Claude Code | Stopped before Intake |
+| December 29 | Description-only handoff, `origin` has two push URLs | Codex | Stopped before Intake |
+| December 29 | Description-only handoff, matching push URL, limited to Intake | Codex | Completed Intake with Ask |
+
+### Observed behavior and gaps
+
+- **Setup records looked invalid:** On December 22, `t3_thread_read` returned `visibility`,
+  `sourceThreadId` and `status` on every item. T3 Code 0.1.18 omits each one at its usual
+  value: `local`, the thread being read and `completed`. Shaka 1.1.1 told agents to match
+  `sourceThreadId`, so Codex rejected a valid record. Claude Code accepted it.
+- **Discovery shortcut:** In the December 29 run, Claude Code filtered threads by title.
+  It did not page through the full list as the procedure asks.
+- **Not tested:** setup in Antigravity or Cursor threads, a top-level Cursor thread's
+  `T3CODE_THREAD_ID`, a fresh install in each provider, a setup record inherited by a forked
+  thread, two active towers for one repository, and a handoff carried through to a PR.
