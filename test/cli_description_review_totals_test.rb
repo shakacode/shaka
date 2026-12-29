@@ -1,21 +1,16 @@
 # frozen_string_literal: true
 
 require_relative 'cli_description_risk_test'
+require_relative 'publication_review_history_test'
 
-# Proves the real description command reads the linked review's totals from its published comment.
+# Exercise the real publisher, archive writer and description command together.
 class CliDescriptionReviewTotalsTest < Minitest::Test
+  include ReviewHistoryFixture
   include CliOpeningCheckFakes
 
   ROOT = CliDescriptionRiskTest::ROOT
   SUMMARY = CliDescriptionRiskTest::SUMMARY
   HEAD = CliDescriptionRiskTest::HEAD
-  URL = 'https://github.com/owner/repo/pull/1#issuecomment-8'
-  BODY = [
-    "<!-- shaka:reply:local-review-loop-cccccccccccc-abcdef123456 -->\n# Local Adversarial Review",
-    '<!-- shaka:local-reviewers {} -->', '**Reviewed revision:** `ccccccc`', '**Outcome:** No open findings.',
-    '<!-- shaka:review-tally {"commits":3,"reviewers":2,"findings":{"fixed":4},"nits":0} -->',
-    "REVIEWED #{HEAD} BY codex PROVIDER openai EFFORT low FINDINGS 0"
-  ].join("\n\n").freeze
 
   def description_content
     content = super.merge('checkpoint' => { 'head' => HEAD }, 'review' => URL)
@@ -23,22 +18,41 @@ class CliDescriptionReviewTotalsTest < Minitest::Test
     content
   end
 
-  def fake_gh
-    risk = CliDescriptionRiskTest.new(name)
-    review = risk.comments.first.merge('id' => 8, 'html_url' => URL, 'body' => BODY)
-    lookup = "when 'repos/owner/repo/issues/comments/8' then puts #{JSON.generate(review).inspect}\n"
-    risk.fake_gh.sub("when 'markdown'") { |markdown| "#{lookup}#{markdown}" }
+  def chain
+    finding = DEFECT.merge('disposition' => 'open', 'summary' => 'Finding on a reviewed commit.')
+    first = ledger(3, panel(EARLIER, findings: [finding]))
+    latest = ledger(5, panel(HEAD, findings: [finding]), earlier: [first])
+    # The fake Markdown renderer counts literal tags even in code spans. Insert the example after rendering.
+    latest['body'].sub!('Finding on a reviewed commit.', 'Missing `<details>` tag.')
+    archive!(first)
+    @unavailable ? [latest] : [latest, first]
   end
 
-  def test_the_section_links_the_review_with_its_totals
+  def fake_gh
+    lookup = chain.map do |review|
+      "when 'repos/owner/repo/issues/comments/#{review['id']}' then puts #{JSON.generate(review).inspect}\n"
+    end.join
+    CliDescriptionRiskTest.new(name).fake_gh.sub("when 'markdown'") { |markdown| "#{lookup}#{markdown}" }
+  end
+
+  def risk_section
     Dir.mktmpdir do |dir|
       _output, error, status = run_description(dir, ref: true)
 
       assert_predicate status, :success?, error
-      risk = File.read(File.join(dir, 'published.md')).split('## Risk and review').last.split('## Verification').first
-      assert_includes risk, '**Linked code review:** 4 defects and risks, all resolved: 4 fixed. ' \
-                            "[3 rounds · 2 reviewers](#{URL})."
-      assert_includes risk, '**Council:** Advisory. One suggestion accepted.'
+      File.read(File.join(dir, 'published.md')).split('## Risk and review').last.split('## Verification').first
     end
+  end
+
+  def test_section_distinguishes_earlier_and_latest_findings
+    risk = risk_section
+    assert_includes risk, "**1 finding needs attention**. **Earlier reviews flagged open findings**. [2 rounds](#{URL})"
+    assert_includes risk, 'Latest review: 2 reviewers. 1 defect or risk: 1 open.'
+    assert_includes risk, '**Council:** Advisory. One suggestion accepted.'
+  end
+
+  def test_unavailable_history_keeps_the_latest_result
+    @unavailable = true
+    assert_includes risk_section, "**1 finding needs attention**. Incomplete review history. [1 round](#{URL})"
   end
 end

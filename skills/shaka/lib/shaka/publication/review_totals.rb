@@ -29,7 +29,7 @@ module Shaka
     def parts(totals, url, head)
       [pending(totals['pending']), ('**Earlier reviews flagged open findings**' if totals['earlier_pending']),
        ('Incomplete review history' if totals['incomplete']), *summary(totals, url),
-       council(totals), older_commit(totals['head'], head)].compact
+       older_commit(totals['head'], head)].compact
     end
 
     def round_label(totals)
@@ -47,12 +47,6 @@ module Shaka
       return [*result, "[#{label} · #{reviewers}](#{url})", cost] unless totals['previous']
 
       ["[#{label}](#{url})", "Latest review: #{reviewers}", *result, cost]
-    end
-
-    def council(totals)
-      return 'Council review included' if totals['council']
-
-      'Earlier Council review' if totals['earlier_council']
     end
 
     def pending(number)
@@ -78,7 +72,7 @@ module Shaka
 
     def count(number, noun) = "#{number} #{noun}#{'s' unless number == 1}"
 
-    private_class_method :review_line, :summary, :council, :parts, :pending, :findings, :nits, :older_commit,
+    private_class_method :review_line, :summary, :parts, :pending, :findings, :nits, :older_commit,
                          :round_label, :count
   end
 end

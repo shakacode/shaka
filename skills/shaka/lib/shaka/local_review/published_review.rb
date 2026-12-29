@@ -26,8 +26,7 @@ module Shaka
       latest, *earlier = chain
       latest.merge('rounds' => chain.sum { it['commits'].to_i },
                    'incomplete' => incomplete?(chain),
-                   'earlier_pending' => earlier.any? { it['pending'].positive? },
-                   'earlier_council' => earlier.any? { it['council'] })
+                   'earlier_pending' => earlier.any? { it['pending'].positive? })
     end
 
     def incomplete?(chain)
@@ -76,10 +75,10 @@ module Shaka
       pending = LocalReviewEvidence.pending_count(body)
       return unless pending
 
-      # Outcome, coverage and the history link can survive even when the optional totals do not fit.
-      header = body.partition('<details>').first
+      # The outcome and history link can survive even when the optional totals do not fit.
+      header = body.partition("\n<details>\n").first
       totals = LocalReviewTally.read(body) || { 'pending' => pending }
-      totals.merge('previous' => header[PREVIOUS, 1], 'council' => council?(header))
+      totals.merge('previous' => header[PREVIOUS, 1])
     end
 
     def own_review?(comment, github)
@@ -87,13 +86,6 @@ module Shaka
         comment.dig('user', 'login') == github.viewer_login
     end
 
-    def council?(header)
-      coverage = header[/^\*\*Coverage:\*\* (.*)$/, 1].to_s
-      coverage.split(' · ').any? do |group|
-        group.partition(', relayed by ').first.end_with?("#{LocalReviewEvidence::HOST_LABEL}T3 council delegate")
-      end
-    end
-
-    private_class_method :incomplete?, :on_pr?, :follow, :earlier?, :fetch, :read_header, :own_review?, :council?
+    private_class_method :incomplete?, :on_pr?, :follow, :earlier?, :fetch, :read_header, :own_review?
   end
 end

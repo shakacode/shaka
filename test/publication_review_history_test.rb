@@ -74,16 +74,6 @@ class PublicationReviewHistoryTest < Minitest::Test
     end
   end
 
-  def test_formal_council_reports_are_identified_even_before_a_rebase
-    council = panel(EARLIER).map { it.merge('evidence' => 'host_report', 'coverage' => 'T3 council delegate') }
-    first = ledger(3, council)
-    latest = ledger(5, panel(HEAD), earlier: [first])
-
-    assert_includes summary(ledger(5, council)), 'Council review included'
-    assert_includes summary(first, latest), 'Earlier Council review'
-    refute_includes summary(ledger(5, panel(HEAD))), 'Council'
-  end
-
   def test_council_note_can_report_advice_or_a_failed_run_without_a_review
     note = 'Advisory on `abcdef1`. Two reviewers suggested one fix.'
     rendered = Shaka::RiskReview.render({ 'verification' => { 'council' => note } }, nil).join
@@ -146,18 +136,6 @@ class PublicationReviewChainTest < Minitest::Test
     refute_includes result, 'resolved'
   end
 
-  def test_untallied_archived_council
-    council = panel(EARLIER).map { it.merge('evidence' => 'host_report', 'coverage' => 'T3 council delegate') }
-    first = ledger(2, council)
-    latest = ledger(5, panel(HEAD), earlier: [first])
-    first['body'].sub!(/^<!-- shaka:review-tally .*-->\n\n/, '')
-    archive!(first)
-    result = summary(first, latest)
-
-    assert_includes result, 'Earlier Council review'
-    assert_includes result, 'Incomplete review history'
-  end
-
   def test_oversize_latest_comment_does_not_hide_an_archived_open_finding
     first = ledger(2, panel(EARLIER, findings: [DEFECT.merge('disposition' => 'open')]))
     archive!(first)
@@ -208,11 +186,5 @@ class PublicationReviewChainTest < Minitest::Test
     def github.repository = 'Owner/Repo'
 
     assert_equal 1, Shaka::PublishedReview.read(URL, github)&.fetch('commits')
-  end
-
-  def test_relayed_council
-    panel = panel(HEAD).map { it.merge('evidence' => 'host_report', 'coverage' => 'T3 council delegate, relayed by X') }
-
-    assert_includes summary(ledger(5, panel)), 'Council review included'
   end
 end
