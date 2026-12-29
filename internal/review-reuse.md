@@ -42,11 +42,12 @@ full head and diff. Check who ran it, independence from implementation, and timi
 before push. A trusted publisher can quote someone else. Give a report no
 credit if you cannot recover a trusted, unedited original.
 
-In a clean offline checkout of `c3c42bc0`, I used `review check --ledger` on the
-sample with its parent as base and settings from `a3311643`. This tests recording
-only. It does not recreate the historical review. `review record` refused an empty
-findings list and accepted two dismissals with notes. The owner still has to check
-the reasons against the evidence.
+In a clean checkout of `c3c42bc0`, I used its parent as base and settings from
+`a3311643`. In separate offline ledgers, `review check --ledger` recorded the
+original, sample, edited and unknown-source copies as host reports. None of
+these replays earned credit for a new review. On the sample, `review record`
+refused an empty findings list and accepted two dismissals with notes.
+The owner still has to check the reasons against the evidence.
 
 - For finding 1 (`F50`), the owner compared both CLIs. Both rejected malformed input
   before dispatch. The base logged an unknown command. No valid writer lost a record.
@@ -66,24 +67,29 @@ a team can avoid a second launch when it accepts Shaka's review as its own.
 
 - **Before push.** For a supported reviewer, use `shaka reviewer` and
   `review run` with the trusted criteria. Prefer a different provider. Keep
-  required coverage and consent. Skip a reviewer only with evidence of unavailability. The helper checks
-  CLI completion and the report. A fallback session with no implementation history can use
-  `review check` when the configured options fail. An unrelated prior run has no
-  automatic substitution path.
+  required coverage and consent. The helper checks CLI completion and the
+  report. If no listed reviewer can run, the [fallback procedure](../skills/shaka/references/review.md#choose-a-local-reviewer)
+  allows the implementation model in a fresh host session. With
+  `review.local_excluded_paths` set, the agent must ask before starting it.
+  The session can read excluded files. An unrelated prior run has no automatic
+  substitution path.
 - **Formal T3 council.** When requested up front and eligible,
   [`with council`](../docs/t3-review-council.md) replaces the local batch.
   Fresh delegates cover at least two providers and all required providers.
   Use `review check --ledger` for each original report and `review record`
-  for the whole batch. Do not switch routes mid-task.
+  for the whole batch. If the council fails, the [recovery procedure](../skills/shaka/references/council-review.md)
+  allows offering configured reviewers only when no council report was recorded.
   Shaka cannot verify the delegates' execution. Hosted Claude still runs in full.
   Separate `/council` advice stays advisory.
-- **Only after the PR is ready.** A configured CI report can meet the later
+- **CI only.** Hosted Claude skips drafts. [Other workflows](../skills/shaka/references/review.md#review-before-staged-hosted-ci)
+  may review drafts. A configured CI report can meet the later
   [CI wait](../docs/settings.md#reviewci_review_wait). Check the trusted workflow,
   execution result, expected author, run time, exact head and posted findings.
   [Workflow tests](../test/review_workflow_test.rb) rejected successful execution
   without a report, old reports, other authors and wrong heads. A job name or green
   check is insufficient. Substituting this review for pre-push review would change
-  R17, even for a draft that needs review before it becomes ready.
+  R17. A reviewer that starts only once the PR is ready also misses the
+  review deadline for an interactive draft.
 
 Triage each problem once, preserve open findings, fix defects and validate and
 review affected changes again. Publish the review history after push. Keep the
@@ -105,7 +111,8 @@ removed. A CI-only report saves zero pre-push starts.
 The PR's usage table estimates $137.45 overall, including $5.86 for 31 Anthropic
 review records and $11.18 for 33 Sol review records ($17.04 combined).
 The linked local review shows $1.28 for four completions on the last two heads.
-Do not add that narrower view again. Usage is partial. Separate council and
+I matched all four to the archived review records by commit, reviewer and
+amount. Adding them again would double count them. Usage is partial. Separate council and
 hosted costs, actual charges and dollar savings are unknown.
 
 **Stop optional panels when there is no specific unresolved question.** Round 29
