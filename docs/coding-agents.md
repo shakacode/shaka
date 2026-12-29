@@ -132,6 +132,8 @@ T3 Code runs Codex, Claude Code, Cursor/Grok Build, and Antigravity in its
 desktop app. [Install Shaka](manual-installation.md#coding-agent-options) for
 each provider you enable and start a fresh thread with that provider.
 
+Try [your first Shaka task in T3 Code](t3-code.md).
+
 See [how to use Tstack with Shaka](maintainer-pr-handoff.md#using-t3-code-and-tstack)
 when you take over a contributor’s PR.
 
