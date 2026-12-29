@@ -17,7 +17,11 @@ class CliDescriptionReviewTotalsTest < Minitest::Test
     "REVIEWED #{HEAD} BY codex PROVIDER openai EFFORT low FINDINGS 0"
   ].join("\n\n").freeze
 
-  def description_content = super.merge('checkpoint' => { 'head' => HEAD }, 'review' => URL)
+  def description_content
+    content = super.merge('checkpoint' => { 'head' => HEAD }, 'review' => URL)
+    content['verification'] = content.fetch('verification').merge('council' => 'Advisory. One suggestion accepted.')
+    content
+  end
 
   def fake_gh
     risk = CliDescriptionRiskTest.new(name)
@@ -31,9 +35,10 @@ class CliDescriptionReviewTotalsTest < Minitest::Test
       _output, error, status = run_description(dir, ref: true)
 
       assert_predicate status, :success?, error
-      assert_includes File.read(File.join(dir, 'published.md')),
-                      '**Linked code review:** 4 defects and risks, all resolved: 4 fixed. ' \
-                      "[3 commits reviewed by 2 reviewers](#{URL})."
+      risk = File.read(File.join(dir, 'published.md')).split('## Risk and review').last.split('## Verification').first
+      assert_includes risk, '**Linked code review:** 4 defects and risks, all resolved: 4 fixed. ' \
+                            "[3 rounds · 2 reviewers](#{URL})."
+      assert_includes risk, '**Council:** Advisory. One suggestion accepted.'
     end
   end
 end

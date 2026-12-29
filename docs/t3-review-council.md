@@ -20,8 +20,9 @@ you can use one in two ways:
 | **Counts toward merge** | Yes, for the reviewed commit | No |
 | **Where to find the original results** | The `# Local Adversarial Review` comment, labeled as reviews Shaka did not launch | The `## Council review` score table stays outside Shaka's part of the description |
 
-For either route, your agent summarizes feedback on the diff under **Verification** when
-writing the PR description. For a formal council, the review link shows which reports count toward merge.
+For either route, look under **Risk and review** for the council type, the commit it
+reviewed, the result and any gaps. Your agent explains the findings under **Verification**.
+For a formal council, open the review link to see which reports count toward merge.
 
 For what an agent merge checks, see [review settings](settings.md#reviewrequired). A person who
 clicks **Merge** on GitHub skips those checks unless you

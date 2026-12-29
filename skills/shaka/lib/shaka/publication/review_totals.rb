@@ -4,7 +4,6 @@ module Shaka
   # Says how much review the change got and what became of the findings, linked to the review comment. The pull's
   # shaka_review holds the totals the description command read from that comment; without them only the link shows.
   module ReviewTotals
-    # The totals cover only the linked comment: a rebase starts a new one, and nothing here checks which is newest.
     LABEL = '**Linked code review:**'
     COMMENT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
 
@@ -13,20 +12,42 @@ module Shaka
     # The links line refuses a malformed review URL, so this leaves one out.
     def render(content, pull)
       url = content['review'].to_s.strip
-      return [] unless url.match?(COMMENT_URL)
-
-      totals = pull&.dig('shaka_review')
-      return ["#{LABEL} [review comment](#{url})"] unless totals
-
-      # Short sentences, because the prose limits read this line too.
-      ["#{LABEL} #{parts(totals, url, pull.dig('head', 'sha')).join('. ')}."]
+      lines = []
+      lines << review_line(url, pull) if url.match?(COMMENT_URL)
+      note = content.dig('verification', 'council') if content['verification'].is_a?(Hash)
+      lines << "**Council:** #{PublicationText.single_line(note, 'verification council')}" if note
+      lines
     end
 
-    # What a reader needs to decide whether to open the review comes first.
+    def review_line(url, pull)
+      totals = pull&.dig('shaka_review')
+      return "#{LABEL} [review comment](#{url})" unless totals
+
+      "#{LABEL} #{parts(totals, url, pull.dig('head', 'sha')).join('. ')}."
+    end
+
     def parts(totals, url, head)
-      work = "#{count(totals['commits'], 'commit')} reviewed by #{count(totals['reviewers'], 'reviewer')}"
-      [pending(totals['pending']), findings(totals['findings'], totals['pending']), nits(totals['nits']),
-       "[#{work}](#{url})", totals['cost']&.gsub('<', '&lt;'), older_commit(totals['head'], head)].compact
+      [pending(totals['pending']), ('Incomplete review history' if totals['incomplete']),
+       outcome(totals), nits(totals['nits']),
+       "[#{work(totals)}](#{url})", council(totals), totals['cost']&.gsub('<', '&lt;'),
+       older_commit(totals['head'], head)].compact
+    end
+
+    def outcome(totals)
+      return if totals['incomplete'] && totals['findings'].empty?
+
+      findings(totals['findings'], totals['pending'])
+    end
+
+    def work(totals)
+      [count(totals['commits'], 'round'), (count(totals['reviewers'], 'reviewer') if totals['reviewers']),
+       (count(totals['completed'], 'completed review') if totals['completed'])].compact.join(' · ')
+    end
+
+    def council(totals)
+      return 'Council review included' if totals['council']
+
+      'Earlier Council review' if totals['earlier_council']
     end
 
     def pending(number)
@@ -52,6 +73,7 @@ module Shaka
 
     def count(number, noun) = "#{number} #{noun}#{'s' unless number == 1}"
 
-    private_class_method :parts, :pending, :findings, :nits, :older_commit, :count
+    private_class_method :review_line, :outcome, :work, :council, :parts, :pending, :findings, :nits, :older_commit,
+                         :count
   end
 end

@@ -1,9 +1,12 @@
 # Summarize a council on the PR
 
-Add a few sentences to the single line in `verification.summary`, preserving any
-required evidence. It appears below **Validation and review**. Label each council
-**advisory** or **formal**. Only published Shaka council reports count as formal
-review. Scores never do.
+For the **Council** line in **Risk and review**, set `verification.council` to one line
+per PR. Give the type (advisory or formal), reviewed revision, reports returned versus
+requested, outcome and any gaps. Include failed attempts. Only published Shaka council
+reports count as formal review. Scores never do.
+
+Keep the details and required evidence on one line in `verification.summary` under
+**Validation and review**.
 
 - Link the reviewed commit or put its SHA in a code span. For an unknown
   revision, put `UNKNOWN` in a code span. If the PR head differs, name both

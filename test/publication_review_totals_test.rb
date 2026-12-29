@@ -28,11 +28,12 @@ module ReviewTotalsFixture
 
   URL = 'https://github.com/owner/repo/pull/1#issuecomment-5'
   LABEL = '**Linked code review:**'
-  ONE_COMMIT = "[1 commit reviewed by 1 reviewer](#{URL}).".freeze
+  ONE_COMMIT = "[1 round · 1 reviewer · 1 completed review](#{URL}).".freeze
   DEFECT = NIT.merge('id' => 'D1', 'class' => 'defect', 'summary' => 'Lost writes').freeze
   FIXED = DEFECT.merge('disposition' => 'fixed', 'commit' => HEAD).freeze
 
   FakeGitHub = Struct.new(:comment) do
+    def number = 1
     def viewer_login = 'agent'
     def repository = 'owner/repo'
 
@@ -70,7 +71,7 @@ class PublicationReviewTotalsTest < Minitest::Test
 
   def test_the_section_shows_what_the_published_review_did_and_links_it
     assert_equal "#{LABEL} 1 defect or risk, resolved: 1 fixed. 1 nit. " \
-                 "[2 commits reviewed by 2 reviewers](#{URL}). $0.85 cost.",
+                 "[2 rounds · 2 reviewers · 3 completed reviews](#{URL}). $0.85 cost.",
                  line(read(comment(loop_rounds)))
   end
 
