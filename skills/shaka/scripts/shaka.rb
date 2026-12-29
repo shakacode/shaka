@@ -536,7 +536,7 @@ parser = OptionParser.new do |flags|
     options[:ci_review_wait] = value
   end
   merge_flags(flags, options)
-  Shaka::Evidence::FinalValidation.flags(flags, options) if invoked.first == 'merge'
+  Shaka::Evidence::FinalValidation.flags(flags, options) if %w[merge attention].include?(invoked.first)
   settings_flags(flags, options)
   trust_flags(flags, options)
   opening_flags(flags, options)
@@ -667,6 +667,9 @@ begin
     head = options.fetch(:head)
     Shaka::PostImplementationEvidence.new(github, **checkpoint).call(head)
   end
+  if command == 'merge' || attention_handoff
+    final_validation = Shaka::Evidence::FinalValidation.new(github, options, ref: options[:ref])
+  end
   task_labels = -> { required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:) }
 
   result = case command
@@ -754,7 +757,7 @@ begin
              merge = Shaka::Merge.new(github, ci_review_wait: options[:ci_review_wait],
                                               seam_wait: seam&.review&.fetch('ci_review_wait'), review:,
                                               seam_required_checks:)
-             merge.final_validation = Shaka::Evidence::FinalValidation.for(github, options, ref: options[:ref])
+             merge.final_validation = final_validation
              merge.empty_checks_confirmed_head = options[:empty_checks_confirmed_head]
              merge.auto = options[:auto]
              merge.base_failures = options[:base_failures] &&
@@ -775,7 +778,7 @@ begin
                review = merge_wait.merge(waiver: options[:review_waiver])
                Shaka::MergeHandoff.new(github, seam_required_checks:, review:, required_label_policy: task_labels,
                                                hold:)
-                                  .call(qa_only: state == 'qa', head: options[:head])
+                                  .call(qa_only: state == 'qa', head: options[:head], final_validation:)
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
                attention = Shaka::Attention.new(github, manage_qa: attention_qa(github, hold, root:, ref:))

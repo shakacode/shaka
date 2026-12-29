@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative 'support/git_template_fixture'
 require 'shaka/post_implementation'
 
 module PostImplementationPublicationFixture
@@ -109,7 +110,16 @@ module PostImplementationPublicationFixture
     message
   end
 
-  def publish(result, path, github: GitHub.new('a' * 40), flags: [])
+  def no_settings_flags
+    root = GitTemplateFixture.fetch(:checkpoint_without_settings) do |dir|
+      GitTemplateFixture.run_git(dir, 'init', '--quiet')
+      GitTemplateFixture.run_git(dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+                                 'commit', '--quiet', '--allow-empty', '-m', 'No shared settings')
+    end
+    ['--root', root, '--ref', GitTemplateFixture.head_sha(root)]
+  end
+
+  def publish(result, path, github: GitHub.new('a' * 40), flags: no_settings_flags)
     message = message_file(path)
     File.write(path, JSON.generate(result))
     status = nil

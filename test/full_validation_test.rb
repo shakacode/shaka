@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'evidence_fixture'
-require_relative 'cli_merge_fixture'
+require_relative 'cli_attention_review_test'
 require_relative 'post_implementation_disposition_test'
 require 'shaka/publication_settings'
 
@@ -69,7 +69,7 @@ class FullValidationTest < Minitest::Test
   def client(head) = FullValidationClient.new(head).tap { it.files = ['README.md'] }
 
   def gate_for(root, ref, github, **options)
-    Shaka::Evidence::FinalValidation.for(github, options.merge(root:), ref:)
+    Shaka::Evidence::FinalValidation.new(github, options.merge(root:), ref:)
   end
 
   def assert_local_only(root, ref, head)
@@ -104,9 +104,8 @@ class FullValidationCheckpointTest < Minitest::Test
   include FullValidationFixture
   include PostImplementationDispositionFixture
 
-  def test_checkpoint_rechecks_bound_full_evidence_even_without_a_repeated_ref
+  def test_checkpoint_requires_bound_full_evidence
     with_checkout do |root, ref|
-      git(root, 'update-ref', 'refs/remotes/origin/main', ref)
       github = checkpoint_client(ref)
       with_checkpoint(ref) do |result, path|
         assert_equal 1, checkpoint(root, result, path, github, 'validate_local')
@@ -122,15 +121,38 @@ class FullValidationCheckpointTest < Minitest::Test
       with_checkpoint(ref) do |result, path|
         github = checkpoint_client(ref)
         assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
-        git(root, 'update-ref', 'refs/remotes/origin/main', ref)
         result['settings_ref'] = non_strict_commit(root)
+        git(root, 'update-ref', 'refs/remotes/origin/main', result['settings_ref'])
         assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
         assert_empty github.bodies
       end
     end
   end
 
+  def test_checkpoint_does_not_run_git_from_the_candidate
+    with_checkout do |root, ref|
+      github = checkpoint_client(ref)
+      with_checkpoint(ref) do |result, path|
+        validation = run_check(root, ref, command: 'validate')
+        with_results(validation:, review: nil) do |paths|
+          protected_publish(root, result, path, github, paths[:validation])
+        end
+      end
+    end
+  end
+
   private
+
+  def protected_publish(root, result, path, github, validation)
+    original = ENV.fetch('PATH')
+    File.write(File.join(root, 'git'), "#!/bin/sh\ntouch '#{root}/ran'\nexit 1\n", perm: 0o755)
+    ENV['PATH'] = [root, original].join(File::PATH_SEPARATOR)
+    flags = ['--root', root, '--ref', result['head'], '--validation-result', validation]
+    assert_equal 0, publish(result, path, github:, flags:)[1]
+    refute_path_exists File.join(root, 'ran')
+  ensure
+    ENV['PATH'] = original
+  end
 
   def checkpoint_client(ref) = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
 
@@ -154,7 +176,7 @@ class FullValidationCheckpointTest < Minitest::Test
 
   def checkpoint(root, result, path, github, command)
     with_results(validation: run_check(root, result['head'], command:), review: nil) do |paths|
-      flags = ['--root', root, '--validation-result', paths[:validation]]
+      flags = ['--root', root, '--ref', result['head'], '--validation-result', paths[:validation]]
       publish(result, path, github:, flags:)[1]
     end
   end
@@ -170,7 +192,7 @@ class HostedValidationTest < Minitest::Test
   def test_only_a_successful_required_check_on_the_same_head_can_replace_validate
     with_checkout do |root, ref|
       github = FullValidationClient.new(ref).tap { it.files = ['code.rb'] }
-      gate = Shaka::Evidence::FinalValidation.for(github, { root:, equivalent_check: 'ci' }, ref:)
+      gate = Shaka::Evidence::FinalValidation.new(github, { root:, equivalent_check: 'ci' }, ref:)
       assert_raises(Shaka::Error) { gate.verify!(ref, []) }
       %w[SKIPPED NEUTRAL].each do |state|
         assert_raises(Shaka::Error) { gate.verify!(ref, [CHECK.merge('state' => state, 'bucket' => 'skipping')]) }
@@ -187,16 +209,16 @@ class HostedValidationTest < Minitest::Test
       def github.configured_required_checks = []
 
       options = { root:, equivalent_check: 'ci', criteria_ref: ref }
-      Shaka::Evidence::FinalValidation.checkpoint!(github, options, ref)
+      Shaka::Evidence::FinalValidation.new(github, options, ref:).verify!(ref)
       options[:equivalent_check] = 'lint'
-      assert_raises(Shaka::Error) { Shaka::Evidence::FinalValidation.checkpoint!(github, options, ref) }
+      assert_raises(Shaka::Error) { Shaka::Evidence::FinalValidation.new(github, options, ref:).verify!(ref) }
     end
   end
 
   def test_hosted_check_cannot_cover_workflow_or_script_changes
     with_checkout do |root, ref|
       github = FullValidationClient.new(ref).tap { it.files = ['code.rb'] }
-      gate = Shaka::Evidence::FinalValidation.for(github, { root:, equivalent_check: 'ci' }, ref:)
+      gate = Shaka::Evidence::FinalValidation.new(github, { root:, equivalent_check: 'ci' }, ref:)
       %w[.github/workflows/test.yml .agents/shaka/bin/validate].each do |name|
         github.files = [name]
         assert_raises(Shaka::Error) { gate.verify!(ref, [CHECK]) }
@@ -258,6 +280,19 @@ class FullValidationMergeTest < Minitest::Test
       refute_predicate status, :success?
       assert_includes error, 'Full validation'
       refute_path_exists mutation
+    end
+  end
+end
+
+class FullValidationHandoffTest < Minitest::Test
+  include CliAttentionFixture
+
+  def test_checkpoint_opt_out_does_not_offer_merge_approval_without_full_evidence
+    with_policy('none', merge: merge_policy.merge('require_full_validation' => true)) do |root, ref|
+      _, error, status = label(root, ref)
+      refute_predicate status, :success?
+      assert_includes error, 'Full validation'
+      refute_path_exists @label_file
     end
   end
 end

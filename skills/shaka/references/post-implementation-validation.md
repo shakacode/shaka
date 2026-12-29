@@ -46,7 +46,7 @@ shaka post-implementation publish OWNER/REPO NUMBER --content-file checkpoint.js
 ```
 
 When the team’s default branch sets `merge.require_full_validation`, pass the same
-evidence to ready publication and `merge`:
+evidence to ready publication, `attention --state merge` and `merge`:
 
 - `--validation-result PATH` from full `validate`. For an eligible
   [documentation update](documentation-verification.md#skip-code-validation-for-documentation-only-changes),

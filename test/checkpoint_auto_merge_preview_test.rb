@@ -66,7 +66,7 @@ module AutoMergePreviewFixture
   def publish_at(root, result, path, github)
     File.write(path, JSON.generate(result))
     arguments = ['publish', 'example/test', '1', '--content-file', path, '--squash-message', message_file(path),
-                 '--root', root, '--ref', 'HEAD']
+                 '--root', root, '--ref', GitTemplateFixture.head_sha(root)]
     capture_io { assert_equal 0, Shaka::PostImplementation.run(arguments, github:) }
   end
 end

@@ -33,7 +33,8 @@ class MergeQueueCheckpointTest < Minitest::Test
   end
 
   def arguments(path, message)
-    ['publish', 'example/test', '1', '--content-file', path, *(['--squash-message', message_file(path)] if message)]
+    ['publish', 'example/test', '1', '--content-file', path, *no_settings_flags,
+     *(['--squash-message', message_file(path)] if message)]
   end
 
   def test_ready_checkpoint_on_a_queue_base_needs_no_message_and_says_to_enqueue

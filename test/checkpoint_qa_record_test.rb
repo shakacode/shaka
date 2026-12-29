@@ -14,7 +14,8 @@ class CheckpointQaRecordTest < Minitest::Test
   def publish_with(github, recommendation)
     with_result do |result, path|
       File.write(path, JSON.generate(result.merge('disposition' => disposition(recommendation))))
-      arguments = ['publish', 'example/test', '1', '--content-file', path, '--squash-message', message_file(path)]
+      arguments = ['publish', 'example/test', '1', '--content-file', path, '--squash-message', message_file(path),
+                   *no_settings_flags]
       return capture_io { @status = Shaka::PostImplementation.run(arguments, github:) }.last
     end
   end

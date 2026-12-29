@@ -72,8 +72,7 @@ module Shaka
       github = @github || GitHub.new(*@arguments)
       head = result.fetch('head')
       pull = github.snapshot
-      live = pull.values_at('state', 'headRefOid')
-      raise Error, 'Checkpoint is not for the live open PR head' unless live == ['OPEN', head]
+      raise Error, 'Expected the live open PR head' unless pull.values_at('state', 'headRefOid') == ['OPEN', head]
 
       published = publish_body(github, result, head, pull)
       published.merge('earlier_checkpoints' => PostImplementationHistory.new(github).collapse(published))
@@ -98,7 +97,9 @@ module Shaka
     def trusted_seam
       return @trusted_seam if defined?(@trusted_seam)
 
-      @trusted_seam = TrustedConfigSource.from_ref(root: @options[:root] || Dir.pwd, ref: @options[:criteria_ref])
+      @trusted_seam = OpeningPublication.with_safe_path(root: @options[:root] || Dir.pwd, select_gh: false) do |root|
+        TrustedConfigSource.from_ref(root:, ref: @options[:criteria_ref])
+      end
     rescue Error, SystemCallError
       @trusted_seam = nil
     end
@@ -113,14 +114,13 @@ module Shaka
     # and neither an open question nor an unreadable QA record can stand beside it.
     # A merge queue takes no message, so its checkpoint says what the queue writes instead.
     def ready_message(github, head, pull)
-      Evidence::FinalValidation.checkpoint!(github, @options, head)
+      Evidence::FinalValidation.new(github, @options, ref: @options[:criteria_ref]).verify!(head)
       if WalkthroughDue.new(github, publish: RepositoryConfig::WalkthroughSchema.gate(trusted_seam)).missing_for?(head)
         raise Error, "Ready checkpoint follows this account's walkthrough for #{head}; publish the walkthrough first."
       end
 
       CheckpointRecommendation.refuse_merge!(github, head)
-      @queue = MergeQueueCommit.for(github, pull)
-      @queue || squash_message(github)
+      (@queue = MergeQueueCommit.for(github, pull)) || squash_message(github)
     end
 
     def squash_message(github)

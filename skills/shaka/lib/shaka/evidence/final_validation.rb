@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'verification'
+require_relative '../opening_publication'
 require_relative '../required_checks'
 require_relative '../pull_changed_files'
 require_relative '../merge_review_comparison'
@@ -18,43 +19,45 @@ module Shaka
         end
       end
 
-      # A report can predate a team policy change, so it cannot supply the trusted ref.
-      def self.checkpoint!(github, options, head)
-        root = options[:root] || Dir.pwd
-        ref = options[:criteria_ref] || Configuration.default_ref(root:)
-        sha = Configuration.resolve_commit(root:, ref:, label: 'checkpoint settings')
-        self.for(github, options, ref: sha)&.verify!(head)
-      end
-
       def self.checkpoint_flags(flags, options)
         self.flags(flags, options)
         flags.on('--validation-result PATH') { |path| options[:validation] = [path] }
       end
 
-      def self.for(github, options, ref:)
-        root = options[:root] || Dir.pwd
-        new(github, options, root:, ref:) if Configuration.team_full_validation?(root:, ref:)
-      end
-
-      def initialize(github, options, root:, ref:)
+      def initialize(github, options, ref:)
         @github = github
         @options = options
-        @root = root
+        @root = File.expand_path(options[:root] || Dir.pwd)
         @ref = ref
+        @paths = Array(options[:validation]).map { |path| File.expand_path(path) }
       end
 
       def verify!(head, checks = nil)
+        return unless required?
         return hosted!(head, checks) if @options[:equivalent_check]
 
         prior = @options[:docs_since]
-        verification = Verification.new(root: @root, ref: @ref, repository: @github.repository,
-                                        head: prior || head, paths: @options)
-        return if verification.full_validation? && (!prior || documentation_only?(prior, head))
+        return if full?(prior || head) && (!prior || documentation_only?(prior, head))
 
         raise Error, 'Full validation required. Pass --validation-result from validate or --equivalent-check.'
       end
 
       private
+
+      def required?
+        raise Error, 'Readiness requires --ref with a trusted SHA.' unless @ref.to_s.match?(Result::SHA)
+
+        safe_read { Configuration.team_full_validation?(root: @root, ref: @ref) }
+      end
+
+      def safe_read(&) = OpeningPublication.with_safe_path(root: @root, select_gh: false, &)
+
+      def full?(head)
+        safe_read do
+          Verification.new(root: @root, ref: @ref, repository: @github.repository, head:,
+                           paths: { validation: @paths }).full_validation?
+        end
+      end
 
       def documentation_only?(prior, head)
         pull = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")
@@ -84,7 +87,7 @@ module Shaka
       end
 
       def required_names
-        config, = Configuration.resolve_source(root: @root, ref: @ref)
+        config, = safe_read { Configuration.resolve_source(root: @root, ref: @ref) }
         config.merge['required_checks']
       end
     end

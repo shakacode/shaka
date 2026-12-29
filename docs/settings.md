@@ -188,7 +188,7 @@ yourself.
 
 Set this to `true` in your team's settings if you want fast checks during review
 and a guarantee that Shaka checks full validation evidence before it publishes a
-ready checkpoint or merges. For example, run a few browser tests for each fix
+ready checkpoint, asks for merge approval or merges. For example, run a few browser tests for each fix
 and the complete affected set after the last repair.
 
 ```yaml
@@ -202,6 +202,8 @@ By default (`false`), either validation script counts. With the setting on,
 pass but full validation is outstanding. Your agent can still push and publish
 those results. A code change requires fresh evidence, even after a ready checkpoint.
 Turning off the checkpoint leaves the merge requirement in place.
+Ready publication and the merge handoff need the trusted default-branch commit
+even when this setting is off, so an outdated report cannot choose the policy.
 
 See [which checks count](#count-a-faster-check-as-validation), including when
 a required hosted check can replace the full local run.

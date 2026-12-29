@@ -19,7 +19,7 @@ module Shaka
       @selected_hold = hold || MergeHold.new
     end
 
-    def call(qa_only: false, head: nil)
+    def call(qa_only: false, head: nil, final_validation: nil)
       snapshot, result = review_snapshot(head)
       proof = nil
       qa = @required_labels&.handoff(snapshot) { |verified| proof = verified } || {}
@@ -31,17 +31,18 @@ module Shaka
       attention = Attention.new(@github, manage_qa: !@required_labels.nil?, hold: @hold)
       return waiting_for_qa(attention, snapshot, result, qa) unless qa.empty?
 
-      label_merge_wait(attention, snapshot, result, proof)
+      label_merge_wait(attention, snapshot, result, proof, final_validation)
     end
 
     private
 
-    def label_merge_wait(attention, snapshot, result, proof)
+    def label_merge_wait(attention, snapshot, result, proof, final_validation)
       if @required_labels
         missing = @required_labels.unapplied_labels(snapshot)
         return waiting_for_qa(attention, snapshot, result, 'requiredLabelsPending' => missing) unless missing.empty?
       end
 
+      final_validation&.verify!(snapshot['headRefOid'], snapshot['requiredChecks'])
       ready = attention.call(state: 'merge', expected: snapshot) do |fresh|
         verify_approval_before_attention!(fresh, proof)
       end
