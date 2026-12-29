@@ -41,6 +41,7 @@ medium_risk_areas: # A change here counts as at least medium risk, so a person s
                        .claude/**/*, .cursor/**/*, .gemini/**/*]
 
 merge:
+  require_full_validation: false
   preference: ask # Setup writes this; config.yml must state a preference.
   limits: # A merge past any limit needs confirmation of the exact head.
     max_changed_files: 29

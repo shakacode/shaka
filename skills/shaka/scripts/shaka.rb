@@ -69,6 +69,7 @@ require_relative '../lib/shaka/merge_handoff'
 require_relative '../lib/shaka/merge_required_labels'
 require_relative '../lib/shaka/task_qa'
 require_relative '../lib/shaka/post_implementation/evidence'
+require_relative '../lib/shaka/evidence/final_validation'
 require_relative '../lib/shaka/post_implementation/stale'
 require_relative '../lib/shaka/handoff'
 require_relative '../lib/shaka/hosts/codex_wake'
@@ -535,6 +536,7 @@ parser = OptionParser.new do |flags|
     options[:ci_review_wait] = value
   end
   merge_flags(flags, options)
+  Shaka::Evidence::FinalValidation.flags(flags, options) if invoked.first == 'merge'
   settings_flags(flags, options)
   trust_flags(flags, options)
   opening_flags(flags, options)
@@ -752,6 +754,7 @@ begin
              merge = Shaka::Merge.new(github, ci_review_wait: options[:ci_review_wait],
                                               seam_wait: seam&.review&.fetch('ci_review_wait'), review:,
                                               seam_required_checks:)
+             merge.final_validation = Shaka::Evidence::FinalValidation.for(github, options, ref: options[:ref])
              merge.empty_checks_confirmed_head = options[:empty_checks_confirmed_head]
              merge.auto = options[:auto]
              merge.base_failures = options[:base_failures] &&

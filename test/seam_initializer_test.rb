@@ -9,7 +9,8 @@ require 'shaka/merge_limits'
 require 'shaka/defaults'
 require 'shaka/version'
 
-GENERATED_MERGE = { 'preference' => 'ask', 'limits' => Shaka::MergeLimits::DEFAULTS,
+GENERATED_MERGE = { 'require_full_validation' => false,
+                    'preference' => 'ask', 'limits' => Shaka::MergeLimits::DEFAULTS,
                     'auto_merge_max_risk' => Shaka::Defaults.fetch('merge', 'auto_merge_max_risk'),
                     'hold_labels' => Shaka::MergeHold::DEFAULT, 'required_labels' => [] }.freeze
 

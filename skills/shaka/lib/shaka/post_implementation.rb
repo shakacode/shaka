@@ -2,6 +2,7 @@
 
 require 'optparse'
 require_relative 'post_implementation_runner'
+require_relative 'evidence/final_validation'
 require_relative 'post_implementation/history'
 require_relative 'post_implementation/publication'
 require_relative 'post_implementation/disposition'
@@ -81,7 +82,7 @@ module Shaka
 
     def publish_body(github, result, head, pull)
       renderer = result.key?('disposition') ? PostImplementationDispositionPublication : PostImplementationPublication
-      message = -> { ready_message(github, head, pull) }
+      message = -> { ready_message(github, head, pull, result) }
       previews = PostImplementationRisk.previews(method(:trusted_seam), github, pull, head)
       publication = renderer.new(result, head:, repository: @arguments.first, message:, previews:)
       published = github.reply(body: publication.render, key: "#{KEY}-#{head[0, 7]}-#{result.fetch('execution_id')}")
@@ -96,7 +97,6 @@ module Shaka
     # The preview is advisory, so unreadable settings leave it out instead of blocking the checkpoint.
     def trusted_seam
       return @trusted_seam if defined?(@trusted_seam)
-      return @trusted_seam = nil unless @options[:criteria_ref]
 
       @trusted_seam = TrustedConfigSource.from_ref(root: @options[:root] || Dir.pwd, ref: @options[:criteria_ref])
     rescue Error, SystemCallError
@@ -112,7 +112,8 @@ module Shaka
     # A ready checkpoint closes the PR's reports, so a due walkthrough it follows has to be there already,
     # and neither an open question nor an unreadable QA record can stand beside it.
     # A merge queue takes no message, so its checkpoint says what the queue writes instead.
-    def ready_message(github, head, pull)
+    def ready_message(github, head, pull, result)
+      Evidence::FinalValidation.checkpoint!(github, @options, result)
       if WalkthroughDue.new(github, publish: RepositoryConfig::WalkthroughSchema.gate(trusted_seam)).missing_for?(head)
         raise Error, "Ready checkpoint follows this account's walkthrough for #{head}; publish the walkthrough first."
       end
@@ -133,8 +134,7 @@ module Shaka
       result = JSON.parse(File.read(@options.fetch(:content_file), encoding: 'UTF-8'))
       raise Error, 'Checkpoint result must be an object' unless result.is_a?(Hash)
       raise Error, 'Not a product checkpoint result' unless result['purpose'] == 'post_implementation'
-      raise Error, 'Checkpoint has no execution identity' unless
-        result['execution_id'].to_s.match?(/\A[0-9a-f]{8}\z/)
+      raise Error, 'Checkpoint has no execution identity' unless result['execution_id'].to_s.match?(/\A[0-9a-f]{8}\z/)
 
       result
     end
@@ -146,6 +146,7 @@ module Shaka
            opt-out].each do |key|
           flags.on("--#{key} VALUE") { |value| @options[key.tr('-', '_').to_sym] = value }
         end
+        Evidence::FinalValidation.checkpoint_flags(flags, @options) if action == 'publish'
         flags.on('--ref SHA') { |value| @options[:criteria_ref] = value }
         flags.on('-h', '--help') { @options[:help] = true }
       end

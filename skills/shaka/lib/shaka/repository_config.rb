@@ -21,7 +21,8 @@ module Shaka
   class RepositoryConfig
     DEFAULT_WIP = Defaults.fetch('wip')
     DEFAULT_PR_DESCRIPTION = Defaults.fetch('pr_description').except('opening_check').freeze
-    DEFAULT_MERGE = { 'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
+    DEFAULT_MERGE = { 'require_full_validation' => Defaults.fetch('merge', 'require_full_validation'),
+                      'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
                       'hold_labels' => MergeHold::DEFAULT,
                       'required_labels' => Defaults.fetch('merge', 'required_labels') }.freeze
 

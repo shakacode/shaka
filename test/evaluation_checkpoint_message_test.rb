@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 require_relative 'post_implementation_disposition_test'
-require 'shaka/trusted_config_source'
+require_relative 'repository_fixture'
+require_relative 'support/git_template_fixture'
 
 class EvaluationCheckpointMessageTest < Minitest::Test
   include PostImplementationDispositionFixture
+  include RepositoryConfigTestHelpers
 
   def test_ready_checkpoint_carries_copyable_message_and_coauthors_before_attestation
     with_result do |result, path|
@@ -50,7 +52,7 @@ class EvaluationCheckpointMessageTest < Minitest::Test
       result['disposition'] = disposition('Merge')
       github = PostImplementationPublicationFixture::GitHub.new('a' * 40)
       yield github
-      with_trusted_settings { assert_equal 1, publish(result, path, github:, flags: ['--ref', 'c' * 40])[1] }
+      with_trusted_settings { |flags| assert_equal 1, publish(result, path, github:, flags:)[1] }
       assert_empty github.bodies
     end
   end
@@ -61,19 +63,17 @@ class EvaluationCheckpointMessageTest < Minitest::Test
       result['disposition'] = disposition('Merge')
       github = PostImplementationPublicationFixture::GitHub.new('a' * 40)
       github.walkthrough = nil
-      with_trusted_settings do
-        assert_equal 0, publish(result, path, github:, flags: ['--ref', 'c' * 40])[1]
+      with_trusted_settings do |flags|
+        assert_equal 0, publish(result, path, github:, flags:)[1]
       end
     end
   end
 
   def with_trusted_settings
-    trusted = Shaka::RepositoryConfig.load(root: File.expand_path('..', __dir__))
-    original = Shaka::TrustedConfigSource.method(:from_ref)
-    Shaka::TrustedConfigSource.define_singleton_method(:from_ref) { |**| trusted }
-    yield
-  ensure
-    Shaka::TrustedConfigSource.define_singleton_method(:from_ref, original)
+    with_repository('walkthrough' => { 'publish' => 'on_request' }) do |root|
+      GitTemplateFixture.initial_commit(root)
+      yield ['--root', root, '--ref', GitTemplateFixture.head_sha(root)]
+    end
   end
 
   # Without readable trusted settings the gate keeps the earlier rule.

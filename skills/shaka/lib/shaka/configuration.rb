@@ -29,7 +29,8 @@ module Shaka
       TrustedConfigSource.load(root:, ref:, candidate_commands:)
     end
 
-    # A preview or individual settings source cannot change the team’s approval label names or drop exclusions.
+    # A preview or individual source cannot drop these team requirements.
+    def team_full_validation?(root:, ref:) = team_merge(root:, ref:)['require_full_validation'] == true
     def team_required_labels(root:, ref:) = team_merge(root:, ref:).fetch('required_labels', [])
     def team_hold_labels(root:, ref:) = team_merge(root:, ref:).fetch('hold_labels', [])
     def team_excluded_paths(root:, ref:) = team_config(root:, ref:)&.review&.fetch('local_excluded_paths', []) || []

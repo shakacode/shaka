@@ -29,7 +29,7 @@ module Shaka
     # The MergeApprovalLabel that stands for the Auto choice under Ask, or nil when the user chose.
     attr_writer :walkthrough_due, :label_approval
     # The Attention that clears the PR's wait labels once GitHub confirms the merge, or nil to leave them.
-    attr_writer :attention
+    attr_writer :attention, :final_validation
 
     # `review` takes MergeReviewEvidence's technical settings and final product checkpoint.
     def initialize(github, ci_review_wait: nil, seam_wait: nil, review: {}, seam_required_checks: nil)

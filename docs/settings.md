@@ -182,6 +182,28 @@ When the agent asks you to approve a merge in a repository without the label, it
 create `merge-approved` with a description. If the label is still missing afterward, create it
 yourself.
 
+## `merge.require_full_validation`
+
+Set this to `true` in your team's settings if you want fast checks during review
+and a guarantee that Shaka checks full validation evidence before it publishes a
+ready checkpoint or merges. For example, run a few browser tests for each fix
+and the complete affected set after the last repair.
+
+```yaml
+merge:
+  preference: ask
+  require_full_validation: true
+```
+
+By default (`false`), either validation script counts. With the setting on,
+`evidence verify` reports `local_only` when the fast check and required review
+pass but full validation is outstanding. Your agent can still push and publish
+those results. A code change requires fresh evidence, even after a ready checkpoint.
+Turning off the checkpoint leaves the merge requirement in place.
+
+See [which checks count](#count-a-faster-check-as-validation), including when
+a required hosted check can replace the full local run.
+
 ## `merge.required_checks`
 
 **Optional.** CI checks that must pass before Shaka treats a PR as ready, in
@@ -1703,8 +1725,8 @@ Put the narrowing flag in the script. A run that passes extra arguments to
 `validate` or `validate-local` does not count as evidence, because those
 arguments can skip checks your settings never approved.
 
-The evidence check accepts either script's result; it does not require a full
-`validate` run.
+To require a full result before readiness and merge, enable
+[`merge.require_full_validation`](#mergerequire_full_validation).
 
 After review repairs, your agent lets a required hosted check that runs your full
 `validate`, defined by a workflow on your default branch, stand in for the deferred
@@ -1713,6 +1735,15 @@ local full run, so a slow machine does not repeat it. The agent still runs
 the script it runs, or when the hosted run skipped steps your local `validate`
 would run. The tradeoff: a failure only the full suite catches appears on the hosted
 check after the push instead of before it.
+
+With the setting on, Shaka checks the named job is required and succeeded on
+the current revision. It refuses hosted evidence if a workflow or the
+`validate` wrapper changed. Your agent verifies the job runs the full command,
+checks for changes to other scripts it calls, and confirms no steps were skipped.
+For a later documentation-only update, your agent can carry forward a full
+local result after checking the documentation changes. Shaka checks that the
+earlier revision belongs to the same repository's PR history and only ordinary
+Markdown changed since.
 
 ### Run the scripts in a CI container
 

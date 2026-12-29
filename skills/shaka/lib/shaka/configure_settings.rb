@@ -44,7 +44,13 @@ module Shaka
 
     # In the order docs/settings.md explains them.
     SETTINGS = [
-      merge('preference'), merge('required_checks'), merge('limits'),
+      merge('preference'),
+      setting('merge.require_full_validation') do |context|
+        next context.config.merge['require_full_validation'] unless context.trusted_ref
+
+        Configuration.team_full_validation?(root: context.root, ref: context.trusted_ref)
+      end,
+      merge('required_checks'), merge('limits'),
       merge('auto_merge_max_risk'),
       setting('merge.hold_labels') { |context| MergeHold.from(context.config).labels },
       setting('merge.required_labels') do |context|

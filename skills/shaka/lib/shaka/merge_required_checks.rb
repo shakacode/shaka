@@ -16,6 +16,7 @@ module Shaka
 
     def verify_gate
       gate = RequiredChecks.new(@github, seam_names: @seam_required_checks).call
+      @final_validation&.verify!(@head, gate.fetch('checks'))
       verify_checks(gate.fetch('checks'), head: @head, confirmed_head: @empty_checks_confirmed_head)
       gate
     end

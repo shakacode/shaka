@@ -21,7 +21,7 @@ module Shaka
       AUTO_MERGE = 'auto_merge_max_risk'
       # High risk never merges without a person, so it is not a value.
       AUTO_MERGE_VALUES = %w[low medium].freeze
-      OPTIONAL = ['limits', AUTO_MERGE, REQUIRED_CHECKS, HOLD_LABELS, REQUIRED_LABELS].freeze
+      OPTIONAL = ['limits', 'require_full_validation', AUTO_MERGE, REQUIRED_CHECKS, HOLD_LABELS, REQUIRED_LABELS].freeze
 
       def initialize(merge)
         @merge = merge
@@ -36,6 +36,7 @@ module Shaka
         keys!(@merge, ['preference'], OPTIONAL, 'merge')
         enum!(@merge['preference'], %w[ask auto], 'merge.preference must be ask or auto')
         MergeLimits.validate!(@merge['limits']) if @merge.key?('limits')
+        full_validation! if @merge.key?('require_full_validation')
         auto_merge!
         name_lists!
       end
@@ -47,6 +48,10 @@ module Shaka
 
         raise Error, 'merge.auto_max_review_floor is no longer supported; use merge.auto_merge_max_risk and ' \
                      'move the paths its floors held into high_risk_areas or medium_risk_areas, then remove it'
+      end
+
+      def full_validation!
+        enum!(@merge['require_full_validation'], [true, false], 'merge.require_full_validation must be true or false')
       end
 
       def auto_merge!

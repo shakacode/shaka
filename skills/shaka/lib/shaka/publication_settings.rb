@@ -54,7 +54,7 @@ module Shaka
       verdict = Evidence::Verification.new(root:, ref:, repository:, head: pull.dig('head', 'sha'), paths:).run
       return kept if kept && PublishedResults.settings_drift?(verdict)
       raise Error, 'Settings evidence is missing or stale; rerun affected validation/review' unless
-        verdict['status'] == 'ready'
+        %w[ready local_only].include?(verdict['status'])
 
       omitted_reviewers!(verdict)
       verdict

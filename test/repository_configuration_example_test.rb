@@ -22,7 +22,10 @@ class RepositoryConfigurationExampleTest < Minitest::Test
     config = Shaka::RepositoryConfig.load(root: ROOT)
     @example = YAML.safe_load_file(File.join(ROOT, config.config_path))
     # The example stays commented so older Shaka installations can read this team's settings.
-    @example.fetch('merge')['required_labels'] ||= config.merge.fetch('required_labels')
+    merge = @example.fetch('merge')
+    %w[require_full_validation required_labels].each do |key|
+      merge[key] = config.merge.fetch(key) unless merge.key?(key)
+    end
     minimal = { 'version' => 1, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
     @defaults = Shaka::RepositoryConfig.load(root: ROOT, source: YAML.dump(minimal),
                                              available_commands: config.commands.values).to_h

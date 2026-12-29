@@ -24,14 +24,36 @@ module Shaka
       def run
         config, = Inputs.capture(root: @root, ref: @ref, repository: @repository)
         @accepted = config.commands.key?('validate_local') ? %w[validate_local validate] : ['validate']
+        @strict = Configuration.team_full_validation?(root: @root, ref: @ref)
         checks = %w[validation review].to_h { |kind| [kind, entries(kind)] }
         required = required_kinds(config)
         missing = required.select { |kind| checks[kind].empty? }
-        { 'status' => ready?(checks, missing) ? 'ready' : 'not_ready', 'head' => @head,
+        status = verdict(checks, missing)
+        { 'status' => status, 'head' => @head,
           'missing' => missing, 'checks' => checks, 'review_required' => required.include?('review') }
       end
 
+      # Final gates check validation independently of review, which has its own waivers and published evidence.
+      def full_validation?
+        @accepted = ['validate']
+        @strict = true
+        full?(entries('validation'))
+      end
+
       private
+
+      def verdict(checks, missing)
+        ready = ready?(checks, missing)
+        return ready ? 'ready' : 'not_ready' unless @strict && !full?(checks['validation'])
+
+        missing << 'full_validation'
+        ready ? 'local_only' : 'not_ready'
+      end
+
+      def full?(results)
+        results.all? { |entry| entry['status'] == 'bound' } &&
+          results.any? { |entry| entry.dig('original', 'command') == 'validate' }
+      end
 
       def ready?(checks, missing) = missing.empty? && checks.values.flatten.all? { |entry| entry['status'] == 'bound' }
 
@@ -61,12 +83,17 @@ module Shaka
                               'installed Shaka skill.'
       end
 
+      def passed?(result) = result['status'] == 'completed' && result['exit_code'].eql?(0)
+
+      def check_validation(original, binding)
+        binding['reasons'] << 'expected repository validation command' unless @accepted.include?(original['command'])
+        binding['reasons'] << 'validation did not pass' if @strict && !passed?(original)
+        check_arguments(original, binding)
+      end
+
       def check_kind(kind, original, binding)
         binding['reasons'] << "expected #{kind} result" unless original['kind'] == kind
-        if kind == 'validation'
-          binding['reasons'] << 'expected repository validation command' unless @accepted.include?(original['command'])
-          check_arguments(original, binding)
-        end
+        check_validation(original, binding) if kind == 'validation'
         binding['status'] = 'superseded' unless binding['reasons'].empty?
         binding
       end

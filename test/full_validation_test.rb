@@ -1,0 +1,229 @@
+# frozen_string_literal: true
+
+require_relative 'evidence_fixture'
+require_relative 'cli_merge_fixture'
+require_relative 'post_implementation_disposition_test'
+require 'shaka/publication_settings'
+
+class FullValidationClient < PostImplementationPublicationFixture::GitHub
+  attr_accessor :files
+
+  def repository = 'shakacode/shaka'
+
+  def api(path, **)
+    super.merge('changed_files' => files.size, 'head' => { 'sha' => @head, 'repo' => { 'full_name' => repository } })
+  end
+
+  def api_list(path)
+    path.include?('/files') ? files.map { { 'filename' => it } } : super
+  end
+
+  def compare(*) = { 'status' => 'ahead', 'files' => files.map { { 'filename' => it } } }
+end
+
+class FullValidationTest < Minitest::Test
+  include EvidenceFixture
+  include PostImplementationDispositionFixture
+
+  def merge_policy = super.merge('require_full_validation' => true)
+
+  def create_commands(root)
+    super
+    create_command(root, 'validate_local')
+  end
+
+  def test_repairs_can_publish_with_bound_local_results_until_full_validation
+    with_checkout do |root, ref|
+      head = ref
+      2.times do
+        assert_local_only(root, ref, head)
+        head = edit(root, 'code.rb')
+      end
+      assert_full_then_stale(root, ref, head)
+    end
+  end
+
+  def test_checkpoint_rechecks_bound_full_evidence_even_without_a_repeated_ref
+    with_checkout do |root, ref|
+      github = client(ref)
+      with_checkpoint(ref) do |result, path|
+        assert_equal 1, checkpoint(root, result, path, github, 'validate_local')
+        assert_empty github.bodies
+        assert_equal 0, checkpoint(root, result, path, github, 'validate')
+        assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call(ref)['basis']
+      end
+    end
+  end
+
+  def test_documentation_carry_forward_needs_full_validation_and_a_prose_only_delta
+    with_checkout do |root, ref|
+      validation = run_check(root, ref, command: 'validate')
+      head = edit(root, 'README.md')
+      with_results(validation:, review: nil) do |paths|
+        github = client(head)
+        gate = gate_for(root, ref, github, **paths, docs_since: ref)
+        assert_docs_only(gate, github, head)
+      end
+    end
+  end
+
+  private
+
+  def assert_docs_only(gate, github, head)
+    gate.verify!(head)
+    github.files = ['code.rb']
+    assert_raises(Shaka::Error) { gate.verify!(head) }
+  end
+
+  def client(head) = FullValidationClient.new(head).tap { it.files = ['README.md'] }
+
+  def gate_for(root, ref, github, **options)
+    Shaka::Evidence::FinalValidation.for(github, options.merge(root:), ref:)
+  end
+
+  def with_checkpoint(ref)
+    with_result do |result, path|
+      result['head'] = ref
+      result['settings_ref'] = ref
+      report = JSON.parse(File.read(result['report'])).merge('head' => ref)
+      File.write(result['report'], JSON.generate(report))
+      yield result, path
+    end
+  end
+
+  def checkpoint(root, result, path, github, command)
+    with_results(validation: run_check(root, result['head'], command:), review: nil) do |paths|
+      flags = ['--root', root, '--validation-result', paths[:validation]]
+      publish(result, path, github:, flags:)[1]
+    end
+  end
+
+  def assert_local_only(root, ref, head)
+    validation = run_check(root, ref, command: 'validate_local')
+    with_results(validation:, review: review_check(root, head)) do |paths|
+      result = verify(root, head, ref:, **paths)
+      assert_equal 'local_only', result['status']
+      assert_equal ['full_validation'], result['missing']
+      args = { root:, ref:, repository: 'shakacode/shaka', pull: { 'head' => { 'sha' => head } } }
+      assert_equal 'local_only', Shaka::PublicationSettings.verify(**args, options: paths.merge(root:))['status']
+    end
+  end
+
+  def assert_full_then_stale(root, ref, head)
+    with_results(validation: run_check(root, ref, command: 'validate'), review: review_check(root, head)) do |paths|
+      assert_equal 'ready', verify(root, head, ref:, **paths)['status']
+      newer = edit(root, 'code.rb')
+      assert_equal 'not_ready', verify(root, newer, ref:, **paths)['status']
+      assert_raises(Shaka::Error) { gate_for(root, ref, client(newer), **paths).verify!(newer) }
+    end
+  end
+
+  def edit(root, name)
+    File.write(File.join(root, name), git(root, 'rev-parse', 'HEAD'))
+    git(root, 'add', name)
+    commit(root)
+    git(root, 'rev-parse', 'HEAD')
+  end
+end
+
+class HostedValidationTest < Minitest::Test
+  include EvidenceFixture
+
+  def merge_policy = super.merge('require_full_validation' => true)
+
+  CHECK = { 'name' => 'ci', 'state' => 'SUCCESS', 'bucket' => 'pass' }.freeze
+
+  def test_only_a_successful_required_check_on_the_same_head_can_replace_validate
+    with_checkout do |root, ref|
+      github = FullValidationClient.new(ref).tap { it.files = ['code.rb'] }
+      gate = Shaka::Evidence::FinalValidation.for(github, { root:, equivalent_check: 'ci' }, ref:)
+      assert_raises(Shaka::Error) { gate.verify!(ref, []) }
+      %w[SKIPPED NEUTRAL].each do |state|
+        assert_raises(Shaka::Error) { gate.verify!(ref, [CHECK.merge('state' => state, 'bucket' => 'skipping')]) }
+      end
+      assert_raises(Shaka::Error) { gate.verify!('b' * 40, [CHECK]) }
+      gate.verify!(ref, [CHECK])
+    end
+  end
+
+  def test_checkpoint_reads_the_live_required_checks
+    with_checkout do |root, ref|
+      github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+      def github.required_checks = [HostedValidationTest::CHECK]
+      def github.configured_required_checks = []
+
+      options = { root:, equivalent_check: 'ci', criteria_ref: ref }
+      Shaka::Evidence::FinalValidation.checkpoint!(github, options, { 'head' => ref })
+      options[:equivalent_check] = 'lint'
+      assert_raises(Shaka::Error) { Shaka::Evidence::FinalValidation.checkpoint!(github, options, { 'head' => ref }) }
+    end
+  end
+
+  def test_hosted_check_cannot_cover_workflow_or_script_changes
+    with_checkout do |root, ref|
+      github = FullValidationClient.new(ref).tap { it.files = ['code.rb'] }
+      gate = Shaka::Evidence::FinalValidation.for(github, { root:, equivalent_check: 'ci' }, ref:)
+      %w[.github/workflows/test.yml .agents/shaka/bin/validate].each do |name|
+        github.files = [name]
+        assert_raises(Shaka::Error) { gate.verify!(ref, [CHECK]) }
+      end
+    end
+  end
+end
+
+class StrictEvidenceTest < Minitest::Test
+  include EvidenceFixture
+
+  def test_failed_or_narrowed_full_run_cannot_authorize_readiness
+    with_checkout('merge' => merge_policy.merge('require_full_validation' => true)) do |root, ref|
+      failed = run_check(root, ref, command: 'validate').merge('exit_code' => 1)
+      narrowed = run_check(root, ref, command: 'validate', arguments: ['--', 'one'])
+      [failed, narrowed].each do |validation|
+        with_results(validation:, review: review_check(root, ref)) do |paths|
+          assert_equal 'not_ready', verify(root, ref, **paths)['status']
+        end
+      end
+    end
+  end
+
+  def test_setting_requires_a_boolean
+    config = merge_policy.merge('require_full_validation' => 'false')
+    assert_raises(Shaka::Error) { Shaka::RepositoryConfig::MergeSchema.new(config).validate }
+  end
+end
+
+class FullValidationMergeTest < Minitest::Test
+  include CliMergeFixture
+
+  def test_merge_accepts_a_verified_required_run_and_rejects_an_optional_name
+    with_merge_repository(merge_policy.merge('require_full_validation' => true)) do |root, ref, mutation|
+      supply_changed_files(root)
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, '--equivalent-check', 'optional')
+      refute_predicate status, :success?, error
+      refute_path_exists mutation
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, '--equivalent-check', 'checks')
+      assert_predicate status, :success?, error
+      assert_path_exists mutation
+    end
+  end
+
+  def supply_changed_files(root)
+    script = FAKE_GH.sub("if ARGV[0, 2] == ['api', 'graphql']", <<~RUBY)
+      if ARGV[1].to_s.start_with?('repos/owner/repo/pulls/1/files?')
+        puts JSON.generate([{ 'filename' => 'code.rb' }])
+      elsif ARGV[1] == 'repos/owner/repo/pulls/1'
+        puts JSON.generate('changed_files' => 1, 'head' => { 'sha' => head }, 'base' => { 'sha' => 'b' * 40 })
+      elsif ARGV[0, 2] == ['api', 'graphql']
+    RUBY
+    File.write(File.join(root, 'fake-bin/gh'), script)
+  end
+
+  def test_confirmation_and_checkpoint_opt_out_do_not_waive_full_validation
+    with_merge_repository(merge_policy.merge('require_full_validation' => true)) do |root, ref, mutation|
+      _, error, status = run_merge(root, ref, mutation, *CONFIRMED)
+      refute_predicate status, :success?
+      assert_includes error, 'Full validation'
+      refute_path_exists mutation
+    end
+  end
+end
