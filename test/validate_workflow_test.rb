@@ -30,8 +30,9 @@ class ValidateWorkflowTest < Minitest::Test
     assert_equal "${{ github.event_name == 'pull_request' }}", concurrency.fetch('cancel-in-progress')
   end
 
+  # The shards fetch their own checkout; see validate_workflow_checkout_test.rb.
   def test_checkout_has_the_history_needed_for_comparison
-    %w[changes test rubocop].each do |job|
+    %w[changes rubocop].each do |job|
       checkout = step_using('actions/checkout@', @workflow.dig('jobs', job, 'steps'))
 
       assert_equal 0, checkout.dig('with', 'fetch-depth'), "expected fetch-depth: 0 in #{job}"
