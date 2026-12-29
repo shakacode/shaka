@@ -149,9 +149,11 @@ class FullValidationCheckpointTest < Minitest::Test
   def test_live_default_branch_preserves_ready_publication_without_ref_for_non_strict_teams
     with_checkout do |root, ref|
       github = checkpoint_client(ref)
-      github.tip = non_strict_commit(root)
-      with_checkpoint(ref) do |result, path|
-        assert_equal 0, publish(result, path, github:, flags: ['--root', root])[1]
+      remote_default(root) do |tip|
+        github.tip = tip
+        with_checkpoint(ref) do |result, path|
+          assert_equal 0, publish(result, path, github:, flags: ['--root', root])[1]
+        end
       end
     end
   end
@@ -182,6 +184,15 @@ class FullValidationCheckpointTest < Minitest::Test
   end
 
   def checkpoint_client(ref) = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+
+  def remote_default(root)
+    with_checkout do |origin, _|
+      tip = non_strict_commit(origin)
+      git(origin, 'branch', '-M', 'main')
+      git(root, 'remote', 'add', 'origin', origin)
+      yield tip
+    end
+  end
 
   def non_strict_commit(root)
     config_path = File.join(root, '.agents/shaka/config.yml')
@@ -251,6 +262,25 @@ class HostedValidationTest < Minitest::Test
       Shaka::Evidence::FinalValidation.new(github, options, ref:).verify!(ref)
       options[:equivalent_check] = 'lint'
       assert_raises(Shaka::Error) { Shaka::Evidence::FinalValidation.new(github, options, ref:).verify!(ref) }
+    end
+  end
+
+  def implicit_client(ref)
+    github = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+    github.tip = ref
+    github
+  end
+
+  def test_handoff_without_ref_includes_settings_required_jobs
+    with_checkout('merge' => merge_policy.merge('required_checks' => ['ci'])) do |root, ref|
+      github = implicit_client(ref)
+      def github.required_checks = []
+      def github.configured_required_checks = []
+      def github.checks = [HostedValidationTest::CHECK]
+      gate = Shaka::Evidence::FinalValidation.new(github, { root:, equivalent_check: 'ci' }, ref: nil)
+      gate.verify!(ref, [])
+      def github.checks = []
+      assert_raises(Shaka::Error) { gate.verify!(ref, []) }
     end
   end
 

@@ -1749,6 +1749,8 @@ local result after checking the documentation changes. Shaka checks that the
 PR comes from the same repository and only ordinary Markdown changed.
 After a clean rebase, Shaka compares against the validated changes applied to
 the new base. Your agent checks whether incoming changes affect validation.
+An accepted failure can carry forward as a known limitation. It cannot supply
+the passing full result this setting requires.
 
 ### Run the scripts in a CI container
 

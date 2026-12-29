@@ -51,6 +51,9 @@ evidence to ready publication, `attention --state merge` and `merge`:
 - `--validation-result PATH` from full `validate`. For an eligible
   [documentation update](documentation-verification.md#skip-code-validation-for-documentation-only-changes),
   include `--docs-since TESTED_SHA` after checking the documentation delta.
+  Carry forward applicable maintainer decisions on failed checks separately.
+  An accepted failure stays failed. Meet the independent full-validation requirement
+  with a passing full result or a qualifying hosted job.
 - Or `--equivalent-check NAME` after verifying a successful required job ran the full
   command on this head without skipping steps. Check that the default branch defines it
   and the PR changes no workflow or script it runs.
