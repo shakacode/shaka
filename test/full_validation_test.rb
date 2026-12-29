@@ -21,9 +21,8 @@ class FullValidationClient < PostImplementationPublicationFixture::GitHub
   def compare(*) = { 'status' => 'ahead', 'files' => files.map { { 'filename' => it } } }
 end
 
-class FullValidationTest < Minitest::Test
+module FullValidationFixture
   include EvidenceFixture
-  include PostImplementationDispositionFixture
 
   def merge_policy = super.merge('require_full_validation' => true)
 
@@ -31,6 +30,10 @@ class FullValidationTest < Minitest::Test
     super
     create_command(root, 'validate_local')
   end
+end
+
+class FullValidationTest < Minitest::Test
+  include FullValidationFixture
 
   def test_repairs_can_publish_with_bound_local_results_until_full_validation
     with_checkout do |root, ref|
@@ -40,18 +43,6 @@ class FullValidationTest < Minitest::Test
         head = edit(root, 'code.rb')
       end
       assert_full_then_stale(root, ref, head)
-    end
-  end
-
-  def test_checkpoint_rechecks_bound_full_evidence_even_without_a_repeated_ref
-    with_checkout do |root, ref|
-      github = client(ref)
-      with_checkpoint(ref) do |result, path|
-        assert_equal 1, checkpoint(root, result, path, github, 'validate_local')
-        assert_empty github.bodies
-        assert_equal 0, checkpoint(root, result, path, github, 'validate')
-        assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call(ref)['basis']
-      end
     end
   end
 
@@ -79,23 +70,6 @@ class FullValidationTest < Minitest::Test
 
   def gate_for(root, ref, github, **options)
     Shaka::Evidence::FinalValidation.for(github, options.merge(root:), ref:)
-  end
-
-  def with_checkpoint(ref)
-    with_result do |result, path|
-      result['head'] = ref
-      result['settings_ref'] = ref
-      report = JSON.parse(File.read(result['report'])).merge('head' => ref)
-      File.write(result['report'], JSON.generate(report))
-      yield result, path
-    end
-  end
-
-  def checkpoint(root, result, path, github, command)
-    with_results(validation: run_check(root, result['head'], command:), review: nil) do |paths|
-      flags = ['--root', root, '--validation-result', paths[:validation]]
-      publish(result, path, github:, flags:)[1]
-    end
   end
 
   def assert_local_only(root, ref, head)
@@ -126,6 +100,66 @@ class FullValidationTest < Minitest::Test
   end
 end
 
+class FullValidationCheckpointTest < Minitest::Test
+  include FullValidationFixture
+  include PostImplementationDispositionFixture
+
+  def test_checkpoint_rechecks_bound_full_evidence_even_without_a_repeated_ref
+    with_checkout do |root, ref|
+      git(root, 'update-ref', 'refs/remotes/origin/main', ref)
+      github = checkpoint_client(ref)
+      with_checkpoint(ref) do |result, path|
+        assert_equal 1, checkpoint(root, result, path, github, 'validate_local')
+        assert_empty github.bodies
+        assert_equal 0, checkpoint(root, result, path, github, 'validate')
+        assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call(ref)['basis']
+      end
+    end
+  end
+
+  def test_report_cannot_select_an_older_policy_or_bypass_an_unreadable_ref
+    with_checkout do |root, ref|
+      with_checkpoint(ref) do |result, path|
+        github = checkpoint_client(ref)
+        assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
+        git(root, 'update-ref', 'refs/remotes/origin/main', ref)
+        result['settings_ref'] = non_strict_commit(root)
+        assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
+        assert_empty github.bodies
+      end
+    end
+  end
+
+  private
+
+  def checkpoint_client(ref) = FullValidationClient.new(ref).tap { it.files = ['app.rb'] }
+
+  def non_strict_commit(root)
+    config_path = File.join(root, '.agents/shaka/config.yml')
+    File.write(config_path, YAML.dump(config.merge('merge' => { 'preference' => 'ask' })))
+    git(root, 'add', '.')
+    commit(root)
+    git(root, 'rev-parse', 'HEAD')
+  end
+
+  def with_checkpoint(ref)
+    with_result do |result, path|
+      result['head'] = ref
+      result['settings_ref'] = ref
+      report = JSON.parse(File.read(result['report'])).merge('head' => ref)
+      File.write(result['report'], JSON.generate(report))
+      yield result, path
+    end
+  end
+
+  def checkpoint(root, result, path, github, command)
+    with_results(validation: run_check(root, result['head'], command:), review: nil) do |paths|
+      flags = ['--root', root, '--validation-result', paths[:validation]]
+      publish(result, path, github:, flags:)[1]
+    end
+  end
+end
+
 class HostedValidationTest < Minitest::Test
   include EvidenceFixture
 
@@ -153,9 +187,9 @@ class HostedValidationTest < Minitest::Test
       def github.configured_required_checks = []
 
       options = { root:, equivalent_check: 'ci', criteria_ref: ref }
-      Shaka::Evidence::FinalValidation.checkpoint!(github, options, { 'head' => ref })
+      Shaka::Evidence::FinalValidation.checkpoint!(github, options, ref)
       options[:equivalent_check] = 'lint'
-      assert_raises(Shaka::Error) { Shaka::Evidence::FinalValidation.checkpoint!(github, options, { 'head' => ref }) }
+      assert_raises(Shaka::Error) { Shaka::Evidence::FinalValidation.checkpoint!(github, options, ref) }
     end
   end
 

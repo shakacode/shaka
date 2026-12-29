@@ -60,7 +60,7 @@ module AutoMergePreviewFixture
     system('git', '-C', root, 'init', '--quiet', exception: true)
     system('git', '-C', root, 'add', '.', exception: true)
     system('git', '-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
-           'commit', '--quiet', '-m', 'trusted', exception: true)
+           'commit', '--quiet', '--allow-empty', '-m', 'trusted', exception: true)
   end
 
   def publish_at(root, result, path, github)
@@ -148,12 +148,15 @@ class CheckpointAutoMergePreviewTest < Minitest::Test
     refute_includes body_for(%w[lib/fix.rb], merge: { 'preference' => 'auto' }, labels: ['hold']), PREVIEW
   end
 
-  def test_unreadable_settings_leave_the_preview_out_and_still_publish
+  def test_absent_settings_leave_the_preview_out_and_still_publish
     with_result do |result, path|
       github = PreviewGitHub.new('a' * 40)
       github.files = %w[lib/fix.rb]
       github.labels = ['hold']
-      Dir.mktmpdir { |empty| publish_at(empty, result, path, github) }
+      Dir.mktmpdir do |empty|
+        trust!(empty)
+        publish_at(empty, result, path, github)
+      end
 
       refute_includes github.bodies.first.first, PREVIEW
     end

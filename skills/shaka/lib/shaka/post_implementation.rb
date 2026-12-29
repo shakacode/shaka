@@ -82,7 +82,7 @@ module Shaka
 
     def publish_body(github, result, head, pull)
       renderer = result.key?('disposition') ? PostImplementationDispositionPublication : PostImplementationPublication
-      message = -> { ready_message(github, head, pull, result) }
+      message = -> { ready_message(github, head, pull) }
       previews = PostImplementationRisk.previews(method(:trusted_seam), github, pull, head)
       publication = renderer.new(result, head:, repository: @arguments.first, message:, previews:)
       published = github.reply(body: publication.render, key: "#{KEY}-#{head[0, 7]}-#{result.fetch('execution_id')}")
@@ -112,8 +112,8 @@ module Shaka
     # A ready checkpoint closes the PR's reports, so a due walkthrough it follows has to be there already,
     # and neither an open question nor an unreadable QA record can stand beside it.
     # A merge queue takes no message, so its checkpoint says what the queue writes instead.
-    def ready_message(github, head, pull, result)
-      Evidence::FinalValidation.checkpoint!(github, @options, result)
+    def ready_message(github, head, pull)
+      Evidence::FinalValidation.checkpoint!(github, @options, head)
       if WalkthroughDue.new(github, publish: RepositoryConfig::WalkthroughSchema.gate(trusted_seam)).missing_for?(head)
         raise Error, "Ready checkpoint follows this account's walkthrough for #{head}; publish the walkthrough first."
       end

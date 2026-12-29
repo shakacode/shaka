@@ -390,7 +390,8 @@ phases:
         validation applicability and current review binding when it applies. Otherwise, use `shaka evidence verify --root DIR --ref TRUSTED_SHA
         --repository OWNER/REPO --head SHA --validation PATH --review PATH` with the actual
         validation and review JSON results. For `local_only` (exit 1), proceed with push and
-        description, deferring full validation through Review. Otherwise rerun missing or superseded results.
+        description. Keep full validation in `verification.not_verified` until it passes.
+        Otherwise rerun missing or superseded results.
         Supply those results to `description` with `--validation-result PATH --review-result PATH`,
         plus `--root DIR --ref TRUSTED_SHA`.
         For a separate configuration PR, also pass `--publication-flow setup` or `migration`.
@@ -883,10 +884,6 @@ phases:
         on the pushed head as the full validation. Run the local `validate` instead when this PR
         adds, removes, or changes any workflow or the script it runs, or when the run skipped steps
         the local `validate` would run.
-        When the trusted team sets `merge.require_full_validation`, pass `--validation-result PATH`
-        from full `validate` to both ready `post-implementation publish` and `merge`. For a qualifying
-        hosted run, pass `--equivalent-check NAME` instead to attest the equivalence above.
-        For a documentation-only carry-forward, pair the prior full result with `--docs-since TESTED_SHA`.
       - When the user expressly asks to resolve PR comments, follow the packaged
         [settlement procedure](<{{package_root}}/skills/shaka/references/comment-settlement.md>). Keep
         ownership until each known optional review settles or reaches its bounded handoff. Do not

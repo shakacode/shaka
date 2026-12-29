@@ -18,8 +18,10 @@ why its prompts and reviewer count differ from the defaults.
 
 ## Which settings apply?
 
-Shaka selects a configuration source for the task. For [tasks that require QA](#mergerequired_labels),
-the team’s default-branch settings determine the approval labels, including during a settings preview.
+Even during a settings preview, the team’s default branch determines the
+[QA approval labels](#mergerequired_labels) and
+[whether full validation is required](#mergerequire_full_validation).
+Individual settings cannot change either rule.
 
 | Repository setup | Settings used |
 | --- | --- |

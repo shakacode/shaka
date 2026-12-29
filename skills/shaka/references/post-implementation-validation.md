@@ -45,6 +45,19 @@ shaka post-implementation publish OWNER/REPO NUMBER --content-file checkpoint.js
   --squash-message message.json --root DIR --ref TRUSTED_DEFAULT_SHA
 ```
 
+When the team’s default branch sets `merge.require_full_validation`, pass the same
+evidence to ready publication and `merge`:
+
+- `--validation-result PATH` from full `validate`. For an eligible
+  [documentation update](documentation-verification.md#skip-code-validation-for-documentation-only-changes),
+  include `--docs-since TESTED_SHA` after checking the documentation delta.
+- Or `--equivalent-check NAME` after verifying a successful required job ran the full
+  command on this head without skipping steps. Check that the default branch defines it
+  and the PR changes no workflow or script it runs.
+
+During polish, use existing evidence or the hosted job. If neither qualifies,
+report the missing validation and withhold the ready recommendation.
+
 For a ready result, supply `message.json` with the same `title` and plain-text `body`
 used by `merge --squash-message`, as defined in the workflow's publication commands.
 Publication refuses a ready checkpoint without this message, or, when a walkthrough is

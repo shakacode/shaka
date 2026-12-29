@@ -18,19 +18,12 @@ module Shaka
         end
       end
 
-      def self.checkpoint!(github, options, result)
-        ref = options[:criteria_ref] || result['settings_ref']
-        ref = legacy_ref(options) unless ref.to_s.match?(Result::SHA) || result['settings_ref']
-        self.for(github, options, ref:)&.verify!(result.fetch('head')) if ref
-      end
-
-      # Older reports lack a pinned settings ref. Their optional preview can run outside a checkout.
-      def self.legacy_ref(options)
+      # A report can predate a team policy change, so it cannot supply the trusted ref.
+      def self.checkpoint!(github, options, head)
         root = options[:root] || Dir.pwd
         ref = options[:criteria_ref] || Configuration.default_ref(root:)
-        Configuration.resolve_commit(root:, ref:, label: 'checkpoint settings')
-      rescue Error
-        nil
+        sha = Configuration.resolve_commit(root:, ref:, label: 'checkpoint settings')
+        self.for(github, options, ref: sha)&.verify!(head)
       end
 
       def self.checkpoint_flags(flags, options)
