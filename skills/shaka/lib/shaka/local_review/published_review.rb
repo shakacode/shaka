@@ -20,15 +20,12 @@ module Shaka
     module_function
 
     def read(url, github)
-      url = url.to_s.strip
-      return unless on_pr?(url, github)
-
-      current = fetch(url, github)
-      return unless current
-
-      chain = follow(current, url, github)
+      chain = follow(url.to_s.strip, github)
       history = chain.select { it.key?('commits') }
-      combine(history, incomplete: history.size < chain.size || !chain.last['previous'].nil?)
+      return if history.empty?
+
+      combine(history).merge('incomplete' => history.size < chain.size || !chain.last['previous'].nil?,
+                             'earlier_only' => history.first != chain.first)
     end
 
     def on_pr?(url, github)
@@ -36,44 +33,46 @@ module Shaka
         url.split('#').first.casecmp?("https://github.com/#{github.repository}/pull/#{github.number}")
     end
 
-    def follow(current, url, github)
-      history = [current]
-      while (previous = history.last['previous'])
-        break if history.size >= LIMIT || !earlier?(previous, url)
+    def follow(url, github)
+      return [] unless on_pr?(url, github)
 
-        earlier = fetch(previous, github, history: true)
-        break unless earlier
+      history = []
+      LIMIT.times do
+        entry = fetch(url, github, history: history.any?)
+        break unless entry
 
-        history << earlier
-        url = previous
+        history << entry
+        break unless earlier?(entry['previous'], url)
+
+        url = entry['previous']
       end
       history
     end
 
     def earlier?(previous, url)
       prefix, id = url.split('#issuecomment-')
-      previous.match?(ReviewTotals::COMMENT_URL) && previous.split('#').first.casecmp?(prefix) &&
+      previous.to_s.match?(ReviewTotals::COMMENT_URL) && previous.split('#').first.casecmp?(prefix) &&
         previous[/\d+\z/].to_i < id.to_i
     end
 
-    def fetch(url, github, history: false)
+    def fetch(url, github, history:)
       comment = github.api("repos/#{github.repository}/issues/comments/#{url[/\d+\z/]}")
       return unless comment['html_url'].to_s.casecmp?(url) && own_review?(comment, github)
 
       body = comment['body'].gsub("\r\n", "\n")
       body = body.sub(ARCHIVE, '') if history
-      read_header(body, history:)
+      read_header(body)
     rescue Error, SystemCallError
       nil
     end
 
-    def read_header(body, history:)
+    def read_header(body)
       header = body.partition('<details>').first
       totals = LocalReviewTally.read(body)
       return totals.merge(metadata(header, totals)) if totals
 
       # The publisher fits the earlier link before trying to add the optional tally.
-      { 'previous' => header[PREVIOUS, 1] } if history && header.match?(LocalReviewEvidence::OUTCOME)
+      { 'previous' => header[PREVIOUS, 1] } if header.match?(LocalReviewEvidence::OUTCOME)
     end
 
     def own_review?(comment, github)
@@ -83,10 +82,9 @@ module Shaka
 
     # The generated header precedes all quoted reports. Older tallies lack names and completions.
     def metadata(header, totals)
-      completed = header[/^\*\*Commits reviewed:\*\* .*\((\d+) completed\)$/, 1]&.to_i
-      names = reviewer_names(header, totals['reviewers'], completed)
+      names = reviewer_names(header, totals['reviewers'])
       coverage = header[/^\*\*Coverage:\*\* (.*)$/, 1].to_s
-      { 'previous' => header[PREVIOUS, 1], 'completed' => completed, 'names' => names,
+      { 'previous' => header[PREVIOUS, 1], 'completed' => names&.size, 'names' => names,
         'council' => council?(coverage) }
     end
 
@@ -97,17 +95,17 @@ module Shaka
     end
 
     # The commit table includes reviewers who only reviewed earlier commits in this ledger.
-    def reviewer_names(header, count, completed)
+    def reviewer_names(header, count)
       table = header.partition("**Reviewed commits:**\n\n").last
       names = table.lines.flat_map do |row|
         cell = row.split(' | ')[1].to_s
         cell.scan(/(?:\A| · )([^\s|]+): \d+/).flatten.map(&:downcase)
       end
-      names.uniq if names.size == completed && names.uniq.size == count
+      names if names.uniq.size == count
     end
 
-    def combine(history, incomplete:)
-      latest = history.first.merge('incomplete' => incomplete)
+    def combine(history)
+      latest = history.first
       return latest if history.one?
 
       latest.merge(sums(history), 'cost' => total_cost(history),
@@ -140,6 +138,6 @@ module Shaka
     end
 
     private_class_method :on_pr?, :follow, :sums, :earlier?, :fetch, :read_header, :own_review?, :metadata,
-                         :reviewer_names, :combine, :reviewers, :completed, :total_cost, :price
+                         :council?, :reviewer_names, :combine, :reviewers, :completed, :total_cost, :price
   end
 end

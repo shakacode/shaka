@@ -27,10 +27,16 @@ module Shaka
     end
 
     def parts(totals, url, head)
-      [pending(totals['pending']), ('Incomplete review history' if totals['incomplete']),
+      [pending(totals['pending']), coverage(totals),
        outcome(totals), nits(totals['nits']),
        "[#{work(totals)}](#{url})", council(totals), totals['cost']&.gsub('<', '&lt;'),
-       older_commit(totals['head'], head)].compact
+       (older_commit(totals['head'], head) unless totals['earlier_only'])].compact
+    end
+
+    def coverage(totals)
+      return 'Earlier reviews only' if totals['earlier_only']
+
+      'Incomplete review history' if totals['incomplete']
     end
 
     def outcome(totals)
@@ -74,6 +80,6 @@ module Shaka
     def count(number, noun) = "#{number} #{noun}#{'s' unless number == 1}"
 
     private_class_method :review_line, :outcome, :work, :council, :parts, :pending, :findings, :nits, :older_commit,
-                         :count
+                         :coverage, :count
   end
 end

@@ -98,7 +98,8 @@ another comment counts again. A clean review leaves earlier open findings visibl
 
 Shaka reads up to eight linked comments. **Incomplete review history** means a link
 failed, an earlier comment lacked totals or Shaka reached the limit. Figures cover only available totals.
-Unlinked reviews are absent. If the linked comment itself lacks totals, you see just the link.
+Unlinked reviews are absent. If the latest comment lacks totals, **Earlier reviews only**
+marks the figures Shaka could recover. With no totals, you see just the link.
 
 A `+` marks a minimum cost. When prices are missing or can't be combined, Shaka
 omits the price or shows **Total cost unknown**.

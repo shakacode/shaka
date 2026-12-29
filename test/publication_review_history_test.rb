@@ -145,6 +145,27 @@ end
 class PublicationReviewChainTest < Minitest::Test
   include ReviewHistoryFixture
 
+  def test_oversize_latest_comment_does_not_hide_an_archived_open_finding
+    first = ledger(2, panel(EARLIER, findings: [DEFECT.merge('disposition' => 'open')]))
+    archive!(first)
+    latest = ledger(5, panel(HEAD), earlier: [first])
+    latest['body'].sub!(/^<!-- shaka:review-tally .*-->\n\n/, '')
+    result = summary(first, latest)
+
+    assert_includes result, 'Earlier reviews only'
+    assert_includes result, '1 round · 2 reviewers · 2 completed reviews'
+    assert_includes result, '**1 finding needs attention**'
+    refute_includes result, 'Last reviewed commit'
+  end
+
+  def test_commit_table_counts_reports_when_the_progress_block_did_not_fit
+    first = ledger(3, panel(EARLIER))
+    first['body'].sub!(/^\*\*Commits reviewed:.*?^\*\*Coverage:/m, '**Coverage:')
+    latest = ledger(5, panel(HEAD), earlier: [first])
+
+    assert_includes summary(first, latest), '2 rounds · 2 reviewers · 4 completed reviews'
+  end
+
   def test_untallied_middle_comment_keeps_the_link_to_older_findings
     first = ledger(2, panel(TRUSTED, findings: [DEFECT.merge('disposition' => 'open')]))
     archive!(first)
