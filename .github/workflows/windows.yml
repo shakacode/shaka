@@ -28,9 +28,8 @@ permissions:
 jobs:
   exercise:
     if: github.event_name != 'schedule' || github.repository == 'shakacode/shaka'
-    # A pull request waits for its slowest part. windows-latest gives some parts a machine half as fast as
-    # others; windows-2022 is steadier, so its slowest part ends about ten seconds sooner. Every merged commit
-    # and the nightly suite still run on windows-latest.
+    # A pull request waits for its slowest part, and the machines behind windows-latest vary more in speed than
+    # those behind windows-2022. Every merged commit and the nightly suite still run on windows-latest.
     runs-on: ${{ github.event_name == 'pull_request' && 'windows-2022' || 'windows-latest' }}
     strategy:
       fail-fast: false
@@ -150,9 +149,16 @@ jobs:
     # runs on windows-2022 and saves the gems the pull request parts need, compiling any that lack a prebuilt copy.
     runs-on: windows-2022
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash --noprofile --norc -eo pipefail {0}
     steps:
       - name: Keep Git line endings as stored
         run: git config --global core.autocrlf false
+
+      # Listing this folder from the runner's PATH corrupts Ruby's memory, which then crashes at random (issue 799).
+      - name: Remove the folder that crashes Ruby
+        run: rm -rf "/c/Program Files (x86)/pipx_bin"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -30,6 +30,7 @@ class WindowsWorkflowTest < Minitest::Test
     assert_equal "github.event_name == 'push' && github.ref == 'refs/heads/main'", job['if']
     assert_equal 'windows-2022', job['runs-on']
     assert_equal fallback.slice('uses', 'with'), job.fetch('steps').last
+    assert_equal @steps.first(2), job.fetch('steps').first(2)
   end
 
   def test_runs_the_quick_steps_and_fails_when_a_step_fails
