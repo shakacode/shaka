@@ -162,13 +162,23 @@ class FullValidationCheckpointTest < Minitest::Test
   end
 
   def test_live_default_branch_preserves_ready_publication_without_ref_for_non_strict_teams
-    Dir.mktmpdir do |root|
-      github = checkpoint_client('a' * 40)
-      github.policy = { 'preference' => 'ask' }
-      with_checkpoint('a' * 40) do |result, path|
-        assert_equal 0, publish(result, path, github:, flags: ['--root', root])[1]
-        github.policy = merge_policy
-        assert_equal 1, publish(result, path, github:, flags: ['--root', root])[1]
+    github = checkpoint_client('a' * 40)
+    github.policy = { 'preference' => 'ask' }
+    with_checkpoint('a' * 40) do |result, path|
+      flags = ['--root', Dir.tmpdir]
+      assert_equal 0, publish(result, path, github:, flags:)[1]
+      github.policy = merge_policy
+      assert_equal 1, publish(result, path, github:, flags:)[1]
+    end
+  end
+
+  def test_a_local_replacement_cannot_hide_the_team_requirement
+    with_checkout do |root, ref|
+      github = checkpoint_client(ref)
+      git(root, 'replace', ref, non_strict_commit(root))
+      with_checkpoint(ref) do |result, path|
+        assert_equal 1, publish(result, path, github:, flags: ['--root', root, '--ref', ref])[1]
+        assert_empty github.bodies
       end
     end
   end

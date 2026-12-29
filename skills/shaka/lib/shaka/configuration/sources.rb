@@ -46,6 +46,26 @@ module Shaka
       PATHSPEC_ENV = %w[GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS]
                      .to_h { |name| [name, nil] }.freeze
 
+      # Read immutable objects only. A partial clone may have the tree without the blob.
+      def local_contract(root:, ref:)
+        env = PATHSPEC_ENV.merge('GIT_NO_REPLACE_OBJECTS' => '1', 'GIT_NO_LAZY_FETCH' => '1')
+        git = [env, 'git', '-C', root]
+        path = Paths::CONTRACT
+        entry, _, listed = Open3.capture3(*git, 'ls-tree', '--full-tree', ref, '--', path)
+        return yield unless listed.success?
+        return nil if entry.empty?
+
+        source, _, read = Open3.capture3(*git, 'cat-file', 'blob', contract_blob(entry))
+        read.success? ? source : yield
+      end
+
+      def contract_blob(entry)
+        mode, type, id = entry.split
+        return id if type == 'blob' && %w[100644 100755].include?(mode)
+
+        raise Error, 'Team validation settings must be a regular file.'
+      end
+
       def contract_at_commit?(root:, ref:, git: ->(*arguments) { Open3.capture3(PATHSPEC_ENV, 'git', *arguments) })
         sha, error, status = git.call('-C', root, 'rev-parse', '--verify', '--end-of-options', "#{ref}^{commit}")
         raise Error, "Invalid trusted ref #{ref}: #{error.strip}" unless status.success?
@@ -120,7 +140,7 @@ module Shaka
         text
       end
 
-      private :commit_exists?, :resolved_prompt_path, :prompt_source
+      private :contract_blob, :commit_exists?, :resolved_prompt_path, :prompt_source
     end
   end
 end

@@ -20,22 +20,20 @@ module Shaka
       attr_reader :ref
 
       def read(root, ref)
-        @ref = ref || @github.branch_tip(@github.api(@repo).fetch('default_branch'))
-        raise Error, 'Invalid trusted settings commit.' unless @ref.to_s.match?(Result::SHA)
+        return resolve(nil, ref) unless OpeningCheckout.root(root)
 
-        local?(root) ? local(root, @ref) : at(@ref)
-      rescue Error, ArgumentError, KeyError => e
-        raise Error, "Cannot read team validation policy (#{e.message}). Retry with --root and a verified local --ref."
+        OpeningPublication.with_safe_path(root:, select_gh: false) { resolve(root, ref) }
       end
 
       private
 
-      def local?(root)
-        return false unless OpeningCheckout.root(root)
+      def resolve(root, ref)
+        @ref = ref || @github.branch_tip(@github.api(@repo).fetch('default_branch'))
+        raise Error, 'Invalid trusted settings commit.' unless @ref.to_s.match?(Result::SHA)
 
-        Configuration.resolve_commit(root:, ref: @ref, label: 'team settings') == @ref
-      rescue Error
-        false
+        root ? local(root, @ref) : at(@ref)
+      rescue Error, ArgumentError, KeyError => e
+        raise Error, "Cannot read team validation policy (#{e.message}). Retry with --root and a verified local --ref."
       end
 
       def at(sha)
@@ -49,10 +47,8 @@ module Shaka
       end
 
       def local(root, ref)
-        return {} unless Configuration.contract_at_commit?(root:, ref:)
-
-        Configuration::Layout.commit(root:, sha: ref)
-        validation_policy(Configuration.read_at_commit(root:, sha: ref))
+        source = Configuration.local_contract(root:, ref:) { return at(ref) }
+        source ? validation_policy(source) : {}
       end
 
       def config_blob(sha)
@@ -133,7 +129,7 @@ module Shaka
       private
 
       def required?
-        @policy ||= safe_read do
+        @policy ||= begin
           reader = ValidationPolicy.new(@github)
           reader.read(@root, @ref).tap { @ref = reader.ref }
         end
@@ -148,7 +144,7 @@ module Shaka
         snapshot['requiredChecks']
       end
 
-      def safe_read(&) = OpeningPublication.with_safe_path(root: @root, select_gh: false, allow_directory: true, &)
+      def safe_read(&) = OpeningPublication.with_safe_path(root: @root, select_gh: false, &)
 
       def applicable?(head)
         prior = @options[:docs_since]
@@ -208,9 +204,11 @@ module Shaka
       end
 
       def required_names
+        return @policy['required_checks'] unless OpeningCheckout.root(@root)
+
         safe_read do
           preview = Configuration::SettingsPreview
-          ref = preview.ref(root: @root) if OpeningCheckout.root(@root)
+          ref = preview.ref(root: @root)
           merge = ref ? preview.load_config(root: @root, ref:).merge : @policy
           merge['required_checks']
         end
