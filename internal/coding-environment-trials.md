@@ -168,8 +168,8 @@ operating systems.
 These observations cover Claude Code (`claude-opus-5-6`) and Codex (`gpt-6.3-astra`)
 threads in one T3 Code environment on macOS, for
 [#1616](https://github.com/shakacode/shaka/issues/1616). Dates are UTC. The December 29
-runs in the table used Shaka 1.1.1 (`e44d9382`) and T3 Code `t3 v0.1.18` in delegated threads. The Shaka
-and T3 Code versions for the earlier runs were not recorded.
+runs in the table used Shaka 1.1.1 (`e44d9382`) and T3 Code `t3 v0.1.18` in delegated threads.
+The Shaka and T3 Code versions for the earlier runs were not recorded.
 
 | Date | Case | Provider | Result |
 | --- | --- | --- | --- |
@@ -198,11 +198,12 @@ and T3 Code versions for the earlier runs were not recorded.
 
 ### Retest with the tower fix
 
-With the instructions from [#1778](https://github.com/shakacode/shaka/pull/1778),
-Codex refused the duplicate setup because the repository already had a tower.
-A read-only master check verified two active repository towers and rejected
-inherited messages in a fork. T3 still identified those messages as inherited
-and supplied their original thread.
+On December 29 UTC, Codex used the revised instructions in
+[#1778](https://github.com/shakacode/shaka/pull/1778) at `8a68b607`.
+It refused the duplicate setup because the repository already had a tower.
+In a read-only master check, Codex verified one active tower in each of two
+repositories and rejected inherited messages in a fork. T3 still identified
+those messages as inherited and supplied their original thread.
 
 ## December 2026 T3 Code and Tstack trials
 
@@ -215,9 +216,10 @@ a transfer of ownership.
 
 ### CI notifications in the owning thread
 
-Each provider watched a separate disposable PR with one required check.
-The test used T3's native watch directly. A wake means T3 resumed the owning
-thread without another user message.
+On December 29 UTC, each provider used `watch_pull_request` in a top-level
+T3 thread on a separate disposable PR with one required check. The earlier
+delegated probes lacked this tool. A wake means T3 resumed the owning thread
+without another user message.
 
 - **Claude Code** woke after a workflow setup failure and again after a
   replacement commit passed, without a second watch registration. A superseded
