@@ -10,6 +10,35 @@ from working is a major version.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
+### Added
+- Use `shaka pr OWNER/REPO NUMBER --compact` to preview checks, reviews, risk
+  and next steps on an open PR, with links to the full evidence.
+- The PR description counts review rounds across rebases, flags earlier open
+  findings and summarizes Council feedback and missing reports.
+- Pinned installs notify you when a newer stable release is available on
+  GitHub. Your installed version stays pinned until you choose to upgrade.
+- Follow [your first Shaka PR in T3 Code](https://shaka.shakacode.com/docs/t3-code)
+  from setup through the merge decision.
+
+### Changed
+- Agents load the workflow one phase at a time. This avoids reading a partial
+  copy first when the host cuts off long output.
+- Codex waits longer for running commands to finish, reducing the number of
+  model turns spent checking their progress.
+- During non-interactive work on an existing draft PR, Shaka can push a
+  validated conflict-only fix before local review finishes. The PR stays
+  in draft and still needs the required reviews and checks before merging.
+
+### Fixed
+- Shaka reports malformed Git tree listings when checking trusted paths.
+  A filename with invalid UTF-8 bytes no longer hides other files.
+- Control towers recognize existing setup records in T3 Code 0.1.18 when
+  the host omits fields that have their default values.
+- `shaka install --status` recognizes official release pins instead of
+  reporting them as forks.
+
 ## [1.1.1] - 2026-12-28
 
 ### Fixed
@@ -346,7 +375,8 @@ Reserved the `shaka` name on RubyGems. This prerelease does not include the
 current workflow; install from source as described in
 [getting started](https://shaka.shakacode.com/docs/getting-started).
 
-[Unreleased]: https://github.com/shakacode/shaka/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/shakacode/shaka/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/shakacode/shaka/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/shakacode/shaka/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/shakacode/shaka/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/shakacode/shaka/compare/v0.1.0.pre.1...v1.0.0

@@ -1,7 +1,7 @@
 # Releasing the Gem
 
 Shaka uses an explicit RubyGems release flow adapted from
-`shakacode/control-plane-flow`. The source prepares `1.1.1`.
+`shakacode/control-plane-flow`. The source prepares `1.2.0`.
 Gem versions before `1.0.0` lack the current workflow.
 A release starts from an approved version on `main`, tests a candidate tag of that commit
 against the previous release, validates the packaged artifact, tags the tested commit,

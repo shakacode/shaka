@@ -162,3 +162,4 @@ gave `f2441b6` 12,251 words and 30,051 Claude tokens.
 | 2026-12-23 | `98d3b3b` | 13,817 | 34,229 | 23,135 | 23,190 | 2,901 | 10,505 | 27,050 | 1.1.0 preparation. Since `8524c3e`, startup grew by 435 Claude, 347 GPT and 322 Gemini tokens. CLI prompts also changed. |
 | 2026-12-27 | `8accf69` | 13,861 | 34,531 | 23,502 | 23,408 | 2,901 | 10,505 | 27,042 | 1.1.0 rc.3 preparation. Compared with `98d3b3b`, startup grew by 302 Claude, 367 GPT and 218 Gemini tokens. |
 | 2026-12-28 | `abd2c59` | 13,861 | 34,519 | 23,508 | 23,405 | 2,904 | 10,505 | 27,195 | 1.1.1 preparation. Compared with `8accf69`, startup changed by −12 Claude, +6 GPT and −3 Gemini tokens. The workflow word count stayed the same. |
+| 2026-12-30 | `5569a26` | 13,964 | 34,794 | 23,688 | 23,598 | 2,901 | 10,835 | 27,337 | 1.2.0 preparation. Compared with `abd2c59`, startup grew by 275 Claude, 180 GPT and 193 Gemini tokens. The workflow grew by 103 words. |
