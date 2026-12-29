@@ -1,6 +1,6 @@
 name: Windows
 
-# Free windows-latest runners. Pull requests and pushes run the quick steps, split among the
+# Free GitHub runners. Pull requests and pushes run the quick steps, split among the
 # jobs in `exercise`, and the `windows` job fails when any of them fails. Once Ruby is set up,
 # each later step runs even when an earlier one failed, so one Windows bug does not hide the
 # others. The full test suite runs in the `suite` job, nightly in upstream Shaka or when someone
@@ -28,7 +28,10 @@ permissions:
 jobs:
   exercise:
     if: github.event_name != 'schedule' || github.repository == 'shakacode/shaka'
-    runs-on: windows-latest
+    # A pull request waits for its slowest part. windows-latest gives some parts a machine half as fast as
+    # others; windows-2022 is steadier, so its slowest part ends about ten seconds sooner. Every merged commit
+    # and the nightly suite still run on windows-latest.
+    runs-on: ${{ github.event_name == 'pull_request' && 'windows-2022' || 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -140,6 +143,26 @@ jobs:
         run: |
           $ruby = (Get-Command ruby.exe -CommandType Application).Source
           & $ruby --disable-gems --disable-rubyopt "$PWD\skills\shaka\scripts\shaka.rb" workflow > $null
+
+  pull-request-gems:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Pull requests can reuse only gem caches saved on main, where the parts run on windows-latest. So this job
+    # runs on windows-2022 and saves the gems the pull request parts need, compiling any that lack a prebuilt copy.
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Keep Git line endings as stored
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
 
   suite:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.repository == 'shakacode/shaka')
