@@ -14,13 +14,15 @@ class ValidateWorkflowCheckoutTest < Minitest::Test
   SH
 
   def setup
+    skip 'The shards run on Linux' if Gem.win_platform?
+
     workflow = YAML.load_file(File.expand_path('../.github/workflows/validate.yml', __dir__))
     @script = workflow.dig('jobs', 'test', 'steps').find { |step| step['id'] == 'checkout' }.fetch('run')
     @directory = Dir.mktmpdir('validate-checkout')
     @work = File.join(@directory, 'work').tap { |path| FileUtils.mkdir_p(path) }
   end
 
-  def teardown = FileUtils.remove_entry(@directory)
+  def teardown = @directory && FileUtils.remove_entry(@directory)
 
   # The detector compares with the base branch. actions/checkout with full history brings the tags too.
   def test_checks_out_the_tested_commit_with_every_branch_and_tag

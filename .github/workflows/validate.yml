@@ -72,9 +72,9 @@ jobs:
         # Main uploads eight duration files for bin/update-class-times. PRs and merge groups use more ARM runners.
         shard: ${{ fromJSON(github.event_name == 'push' && '[1,2,3,4,5,6,7,8]' || '[1,2,3,4,5,6,7,8,9,10,11,12]') }}
     steps:
-      # The same files and history as actions/checkout, with a time limit. One fetch in about 250 takes 40 to
-      # 190 seconds instead of 2, and the pull request then waits for that shard. The runner's network is fine
-      # at that moment, so a new connection finishes sooner than the slow one. The last try gets ten minutes.
+      # The same files and history as actions/checkout, with a time limit. About one fetch in 250 takes 40 to
+      # 190 seconds instead of 2, and the pull request then waits for that shard. The gem cache downloads at
+      # full speed right after, so only that connection seems slow. The last try gets ten minutes.
       - name: Check out the full history
         id: checkout
         run: |
