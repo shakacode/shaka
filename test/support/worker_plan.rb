@@ -11,6 +11,7 @@ require 'open3'
 # each class runs in exactly one shard and one worker.
 module WorkerPlan
   SHARD = %r{\A([1-9]\d*)/([1-9]\d*)\z}
+  LONG = 1
 
   module_function
 
@@ -35,29 +36,28 @@ module WorkerPlan
 
   def assign(names, shards, seconds)
     names = names.sort
-    return Array.new(shards) { |shard| names.select.with_index { |_, i| i % shards == shard } } if
-      names.none? { seconds.key?(it) }
+    if names.none? { seconds.key?(it) }
+      return Array.new(shards) { |shard| names.select.with_index { |_, i| i % shards == shard } }
+    end
 
-    balance(estimates(names, seconds), shards)
+    # A class the record lacks, such as a new one, counts as an average class.
+    estimate = average(names, seconds)
+    balance(names.to_h { [it, seconds.fetch(it, estimate)] }, shards)
   end
 
-  def longest_first(names, seconds)
-    return names.sort if names.none? { seconds.key?(it) }
-
-    estimates(names, seconds).map(&:first)
+  # Classes that take over a second go first, longest first, so no long one starts last. The seed shuffles
+  # the rest, so tests that depend on what ran before them still show up.
+  def order(names, seconds, random)
+    long, rest = names.sort.partition { seconds.fetch(it, 0) > LONG }
+    long.sort_by { [-seconds[it], it] } + rest.shuffle(random:)
   end
 
-  # Longest first. A class the record lacks, such as a new one, counts as an average class.
-  def estimates(names, seconds)
-    known = names.filter_map { seconds[it] }
-    average = known.sum / known.size
-    names.map { [it, seconds.fetch(it, average)] }.sort_by { |name, value| [-value, name] }
-  end
+  def average(names, seconds) = names.filter_map { seconds[it] }.then { it.sum / it.size }
 
   def balance(estimates, shards)
     loads = Array.new(shards, 0.0)
     shares = Array.new(shards) { [] }
-    estimates.each do |name, value|
+    estimates.sort_by { |name, value| [-value, name] }.each do |name, value|
       shard = loads.each_index.min_by { [loads[it], it] }
       loads[shard] += value
       shares[shard] << name
