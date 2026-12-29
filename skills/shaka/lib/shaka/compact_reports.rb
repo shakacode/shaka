@@ -75,10 +75,17 @@ module Shaka
       raw = text.to_s.gsub(/\r\n?/, "\n")
       # If the reader drops a final marker line, an open block could hide the rest of the report.
       visible ||= DescriptionState::VisibleText.call("#{raw}\n.").delete_suffix!("\n.")
-      visible&.gsub!(/^<!-- (?:(?!<!--|-->).)* -->$/, '')
+      visible = visible&.gsub(/^.+$/) { |line| marker_line?(line) ? '' : line }
       return { 'ambiguousExcerpts' => true, 'url' => url }.compact if !visible || ambiguous_comments?(raw, visible)
 
       yield flatten_code(visible)
+    end
+
+    def marker_line?(line)
+      return false unless line.start_with?('<!-- ') && line.end_with?(' -->') && line.size >= 9
+
+      content = line[5...-4]
+      !content.include?('<!--') && !content.include?('-->')
     end
 
     def ambiguous_comments?(raw, visible)
@@ -123,14 +130,6 @@ module Shaka
     def findings(rows)
       other, unassessed = rows.partition { |line| line.split(' | ', 3)[1] != 'Unassessed' }
       sample(other + unassessed) { |line| line.split(' | ', 3).map { |cell| excerpt(cell) }.join(' | ') }
-    end
-
-    # The gate reader also returns zero for unknown outcome text. Only expose an explicit zero.
-    def pending_count(body)
-      count = LocalReviewEvidence.pending_count(body)
-      return count if count&.positive?
-
-      0 if body[LocalReviewEvidence::OUTCOME, 1] == 'No open findings; closed and optional findings are in history.'
     end
 
     def notice_sample(lines)
@@ -231,6 +230,14 @@ module Shaka
       blocks = visible.lines.drop_while { |line| !line.match?(REPORT_LINE) }.slice_before(REPORT_LINE)
       { 'excerpts' => checkpoint_sample(blocks.map(&:join)),
         'highRiskNoticeMention' => visible[PostImplementationRisk::UNREAD_FILES] }.compact
+    end
+
+    # The gate reader also returns zero for unknown outcome text. Only expose an explicit zero.
+    def pending_count(body)
+      count = LocalReviewEvidence.pending_count(body)
+      return count if count&.positive?
+
+      0 if body[LocalReviewEvidence::OUTCOME, 1] == 'No open findings; closed and optional findings are in history.'
     end
 
     def local_review(row)
