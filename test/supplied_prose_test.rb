@@ -8,6 +8,10 @@ require 'shaka/supplied_prose'
 # about 30% of the limit, and a higher risk rating took more (issue #1336). The length limit now counts the prose the
 # agent supplied, so the same text fits whatever the rating.
 class SuppliedProseTest < Minitest::Test
+  def test_council_note_counts_toward_the_description_budget
+    assert_equal 3, Shaka::SuppliedProse.words('verification' => { 'council' => 'Advisory. Two reviewers.' })
+  end
+
   def test_counts_the_authors_words_without_the_helpers_labels
     content = { 'summary' => 'Count `these words` here.',
                 'intent' => INTENT.merge('task_understanding' => { 'goal' => 'One two.', 'done_when' => 'Three.' }),

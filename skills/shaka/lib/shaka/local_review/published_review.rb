@@ -21,14 +21,19 @@ module Shaka
 
     def read(url, github)
       url = url.to_s.strip
-      return unless url.match?(ReviewTotals::COMMENT_URL)
-      return unless url.start_with?("https://github.com/#{github.repository}/pull/#{github.number}#")
+      return unless on_pr?(url, github)
 
       current = fetch(url, github)
       return unless current
 
-      history = follow(current, url, github)
-      combine(history, incomplete: !history.last['previous'].nil?)
+      chain = follow(current, url, github)
+      history = chain.select { it.key?('commits') }
+      combine(history, incomplete: history.size < chain.size || !chain.last['previous'].nil?)
+    end
+
+    def on_pr?(url, github)
+      url.match?(ReviewTotals::COMMENT_URL) &&
+        url.split('#').first.casecmp?("https://github.com/#{github.repository}/pull/#{github.number}")
     end
 
     def follow(current, url, github)
@@ -47,20 +52,28 @@ module Shaka
 
     def earlier?(previous, url)
       prefix, id = url.split('#issuecomment-')
-      previous.match?(ReviewTotals::COMMENT_URL) && previous.start_with?("#{prefix}#issuecomment-") &&
+      previous.match?(ReviewTotals::COMMENT_URL) && previous.split('#').first.casecmp?(prefix) &&
         previous[/\d+\z/].to_i < id.to_i
     end
 
     def fetch(url, github, history: false)
       comment = github.api("repos/#{github.repository}/issues/comments/#{url[/\d+\z/]}")
-      return unless comment['html_url'] == url && own_review?(comment, github)
+      return unless comment['html_url'].to_s.casecmp?(url) && own_review?(comment, github)
 
       body = comment['body'].gsub("\r\n", "\n")
       body = body.sub(ARCHIVE, '') if history
-      totals = LocalReviewTally.read(body)
-      totals&.merge(metadata(body.partition('<details>').first, totals))
+      read_header(body, history:)
     rescue Error, SystemCallError
       nil
+    end
+
+    def read_header(body, history:)
+      header = body.partition('<details>').first
+      totals = LocalReviewTally.read(body)
+      return totals.merge(metadata(header, totals)) if totals
+
+      # The publisher fits the earlier link before trying to add the optional tally.
+      { 'previous' => header[PREVIOUS, 1] } if history && header.match?(LocalReviewEvidence::OUTCOME)
     end
 
     def own_review?(comment, github)
@@ -78,7 +91,9 @@ module Shaka
     end
 
     def council?(coverage)
-      coverage.split(' · ').any? { it.end_with?("#{LocalReviewEvidence::HOST_LABEL}T3 council delegate") }
+      coverage.split(' · ').any? do |group|
+        group.partition(', relayed by ').first.end_with?("#{LocalReviewEvidence::HOST_LABEL}T3 council delegate")
+      end
     end
 
     # The commit table includes reviewers who only reviewed earlier commits in this ledger.
@@ -106,13 +121,9 @@ module Shaka
       totals
     end
 
-    def reviewers(history)
-      history.flat_map { it['names'] }.uniq.size if history.all? { it['names'] }
-    end
+    def reviewers(history) = (history.flat_map { it['names'] }.uniq.size if history.all? { it['names'] })
 
-    def completed(history)
-      history.sum { it['completed'] } if history.all? { it['completed'] }
-    end
+    def completed(history) = (history.sum { it['completed'] } if history.all? { it['completed'] })
 
     # Never turn mixed, partial or missing prices into an exact amount.
     def total_cost(history)
@@ -128,7 +139,7 @@ module Shaka
       format('$%<usd>d.%<cents>02d %<kind>s', usd: dollars, cents: remainder, kind:)
     end
 
-    private_class_method :follow, :sums, :earlier?, :fetch, :own_review?, :metadata, :reviewer_names,
-                         :combine, :reviewers, :completed, :total_cost, :price
+    private_class_method :on_pr?, :follow, :sums, :earlier?, :fetch, :read_header, :own_review?, :metadata,
+                         :reviewer_names, :combine, :reviewers, :completed, :total_cost, :price
   end
 end

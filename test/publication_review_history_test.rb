@@ -140,3 +140,45 @@ class PublicationReviewHistoryTest < Minitest::Test
     assert_raises(Shaka::Error) { Shaka::RiskReview.render(content, nil) }
   end
 end
+
+# A comment can have room for the earlier link but no room for its optional tally.
+class PublicationReviewChainTest < Minitest::Test
+  include ReviewHistoryFixture
+
+  def test_untallied_middle_comment_keeps_the_link_to_older_findings
+    first = ledger(2, panel(TRUSTED, findings: [DEFECT.merge('disposition' => 'open')]))
+    archive!(first)
+    middle = ledger(3, panel(EARLIER), earlier: [first])
+    middle['body'].sub!(/^<!-- shaka:review-tally .*-->\n\n/, '')
+    latest = ledger(5, panel(HEAD), earlier: [middle])
+    result = summary(first, middle, latest)
+
+    assert_includes result, 'Incomplete review history'
+    assert_includes result, '2 rounds · 2 reviewers · 4 completed reviews'
+    assert_includes result, '**1 finding needs attention**'
+  end
+
+  def test_limit_keeps_the_eight_most_recent_ledgers
+    comments = {}
+    (1..9).each do |id|
+      comments[id] = ledger(id, panel(id.to_s * 40), earlier: comments.values.last(1))
+    end
+    totals = Shaka::PublishedReview.read(comments[9]['html_url'], HistoryGitHub.new(comments))
+
+    assert_equal 8, totals['commits']
+    assert totals['incomplete']
+  end
+
+  def test_mixed_case_repository_name_still_identifies_the_same_pr
+    github = HistoryGitHub.new({ 5 => ledger(5, panel(HEAD)) })
+    def github.repository = 'Owner/Repo'
+
+    assert_equal 1, Shaka::PublishedReview.read(URL, github)&.fetch('commits')
+  end
+
+  def test_relayed_council
+    panel = panel(HEAD).map { it.merge('evidence' => 'host_report', 'coverage' => 'T3 council delegate, relayed by X') }
+
+    assert_includes summary(ledger(5, panel)), 'Council review included'
+  end
+end

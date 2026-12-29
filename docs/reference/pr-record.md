@@ -97,7 +97,7 @@ this PR. Each comment counts a finding once, by its latest outcome there. A repe
 another comment counts again. A clean review leaves earlier open findings visible.
 
 Shaka reads up to eight linked comments. **Incomplete review history** means a link
-couldn't be followed or the limit was reached. The figures cover only the comments read.
+failed, an earlier comment lacked totals or Shaka reached the limit. Figures cover only available totals.
 Unlinked reviews are absent. If the linked comment itself lacks totals, you see just the link.
 
 A `+` marks a minimum cost. When prices are missing or can't be combined, Shaka
