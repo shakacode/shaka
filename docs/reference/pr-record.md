@@ -97,9 +97,10 @@ the linked comment alone. A `+` marks a minimum cost. Open the comment for earli
 results. **Earlier reviews flagged open findings** means you should check whether
 the latest changes addressed them.
 
-Shaka reads up to eight linked comments. **Incomplete review history** means a link
-failed, a comment lacked totals or Shaka reached the limit. The round count covers
-only available totals. Unlinked reviews are absent.
+If Shaka cannot read the linked comment, you see just the link. **Incomplete review
+history** means an earlier link failed, a comment lacked totals or Shaka reached
+its limit of eight comments. The count covers only available totals. Unlinked
+reviews are absent.
 
 For a [Council review](../t3-review-council.md), look for the agent's **Council** line
 for the outcome and any gaps. Open **Verification** for the findings and decisions.

@@ -77,7 +77,7 @@ module Shaka
 
       # The outcome and history link can survive even when the optional totals do not fit.
       header = body.partition("\n<details>\n").first
-      totals = LocalReviewTally.read(body) || { 'pending' => pending }
+      totals = LocalReviewTally.read(body) || { 'pending' => pending, 'head' => ReviewAttestation.read(body)&.head }
       totals.merge('previous' => header[PREVIOUS, 1])
     end
 
