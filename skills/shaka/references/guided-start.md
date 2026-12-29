@@ -20,7 +20,7 @@ request; the diagnostic itself changes nothing.
 For the empty invocation, or an invocation that is not a task, show one copyable task example and the setup or resume
 prompt that fits the report. Ask one question about what the user wants to do
 next. For `doctor`, finish with the next steps and stop. Neither path begins
-task planning or PR delivery. Continue through `workflow` only once the user
+task planning or PR delivery. Load the workflow only once the user
 gives a task.
 
 For repository setup, `seam init` writes under `.agents/shaka/`.

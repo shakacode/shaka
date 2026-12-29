@@ -2,8 +2,8 @@
 
 Follow this procedure when the user asks to review documentation with them: together,
 one topic at a time, or as a walkthrough. The target is a PR or a documentation path.
-When the user asks for a complete or noninteractive review, run the `workflow` command
-and follow its review-only path.
+When the user asks for a complete or noninteractive review, load the workflow
+as [SKILL.md](../SKILL.md) describes and follow its review-only path.
 
 The request authorizes reading and conversation. Do not edit files, commit, publish
 comments, file issues, or merge. “Continue”, `n`, `q`, and accepted wording authorize none of

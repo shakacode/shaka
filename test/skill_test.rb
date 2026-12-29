@@ -29,9 +29,8 @@ class SkillTest < Minitest::Test
 
   def test_shaka_skill_is_only_the_trusted_workflow_bootstrap
     skill = File.read(SKILL, encoding: 'UTF-8')
-
-    Shaka::Workflow::PARTS.each { |part| assert_includes skill, "`#{part}`" }
-    assert_includes skill, '`workflow --phase ID` with the trusted helper'
+    loading = skill.split("\n\n").last
+    ['workflow --phase ID', *Shaka::Workflow::PARTS].each { |text| assert_includes loading, "`#{text}`" }
     # Optional entry routes can grow; delivery phases remain in the rendered workflow.
     refute_match(/^## \d+\. /, skill)
   end

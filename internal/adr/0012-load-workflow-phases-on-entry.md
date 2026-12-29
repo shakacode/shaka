@@ -451,3 +451,10 @@ medium effort) all printed the cut copy and then loaded all eight parts, one per
 calls together. Every part is still loaded before Intake, so nothing is deferred and the
 cross-phase rules that keep deferral on hold stay in context. Bare `shaka workflow` still
 prints everything for people and reports.
+
+With the new wording, one fresh session each of Claude Code (`claude-opus-5-6`) and Codex
+received all eight parts whole, started them in one step, and printed no full copy. A third
+session, on Codex with a low automatic limit, was summarized twice while its task sat in
+Verify. It reloaded all eight parts whole both times and named `evidence guard` before staging
+as its next workflow step, not Intake. An earlier draft said to follow the procedure from
+Intake after every load; review caught that it would restart a summarized task.
