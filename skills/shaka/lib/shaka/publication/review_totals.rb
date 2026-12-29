@@ -27,27 +27,26 @@ module Shaka
     end
 
     def parts(totals, url, head)
-      [pending(totals['pending']), coverage(totals),
-       outcome(totals), nits(totals['nits']),
-       "[#{work(totals)}](#{url})", council(totals), totals['cost']&.gsub('<', '&lt;'),
-       (older_commit(totals['head'], head) unless totals['earlier_only'])].compact
+      [pending(totals['pending']), ('**Earlier reviews flagged open findings**' if totals['earlier_pending']),
+       ('Incomplete review history' if totals['incomplete']), *summary(totals, url),
+       council(totals), older_commit(totals['head'], head)].compact
     end
 
-    def coverage(totals)
-      return 'Earlier reviews only' if totals['earlier_only']
-
-      'Incomplete review history' if totals['incomplete']
+    def round_label(totals)
+      rounds = totals['rounds'] || totals['commits']
+      rounds.positive? ? count(rounds, 'round') : 'review comment'
     end
 
-    def outcome(totals)
-      return if totals['incomplete'] && totals['findings'].empty?
+    def summary(totals, url)
+      label = round_label(totals)
+      return ["[#{label}](#{url})"] unless totals['commits']
 
-      findings(totals['findings'], totals['pending'])
-    end
+      reviewers = count(totals['reviewers'], 'reviewer')
+      result = [findings(totals['findings'], totals['pending']), nits(totals['nits'])].compact
+      cost = totals['cost']&.gsub('<', '&lt;')
+      return [*result, "[#{label} · #{reviewers}](#{url})", cost] unless totals['previous']
 
-    def work(totals)
-      [count(totals['commits'], 'round'), (count(totals['reviewers'], 'reviewer') if totals['reviewers']),
-       (count(totals['completed'], 'completed review') if totals['completed'])].compact.join(' · ')
+      ["[#{label}](#{url})", "Latest review: #{reviewers}", *result, cost]
     end
 
     def council(totals)
@@ -79,7 +78,7 @@ module Shaka
 
     def count(number, noun) = "#{number} #{noun}#{'s' unless number == 1}"
 
-    private_class_method :review_line, :outcome, :work, :council, :parts, :pending, :findings, :nits, :older_commit,
-                         :coverage, :count
+    private_class_method :review_line, :summary, :council, :parts, :pending, :findings, :nits, :older_commit,
+                         :round_label, :count
   end
 end

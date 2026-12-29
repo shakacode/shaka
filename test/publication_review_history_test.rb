@@ -43,25 +43,25 @@ end
 class PublicationReviewHistoryTest < Minitest::Test
   include ReviewHistoryFixture
 
-  def test_a_clean_rebase_keeps_the_earlier_findings_and_counts_each_reviewer_once
+  def test_a_clean_rebase_counts_both_rounds_and_labels_the_latest_result
     dismissed = DEFECT.merge('disposition' => 'dismissed', 'note' => 'Cannot happen.')
     first = ledger(3, panel(EARLIER, findings: [dismissed]))
     latest = ledger(5, panel(HEAD), earlier: [first])
     archive!(first)
     result = summary(first, latest)
 
-    assert_includes result, '2 rounds · 2 reviewers · 4 completed reviews'
-    assert_includes result, '1 dismissed'
-    assert_includes result, '$2.20 cost'
+    assert_includes result, "[2 rounds](#{URL}). Latest review: 2 reviewers"
+    refute_includes result, '1 dismissed'
+    assert_includes result, '$1.10 cost'
     assert_includes result, URL
-    refute_includes result, 'No defects'
+    assert_includes result, 'No defects'
   end
 
   def test_earlier_open_findings_stay_visible
     first = ledger(3, panel(EARLIER, findings: [DEFECT.merge('disposition' => 'open')]))
     latest = ledger(5, panel(HEAD), earlier: [first])
 
-    assert_includes summary(first, latest), '**1 finding needs attention**'
+    assert_includes summary(first, latest), '**Earlier reviews flagged open findings**'
   end
 
   def test_missing_or_foreign_history_does_not_erase_the_current_result
@@ -69,7 +69,7 @@ class PublicationReviewHistoryTest < Minitest::Test
     latest = ledger(5, panel(HEAD), earlier: [first])
     [[], [first.merge('user' => { 'login' => 'other' })], [first.merge('html_url' => URL)]].each do |earlier|
       result = summary(*earlier, latest)
-      assert_includes result, '1 round · 2 reviewers · 2 completed reviews'
+      assert_includes result, "[1 round](#{URL}). Latest review: 2 reviewers"
       assert_includes result, 'Incomplete review history'
     end
   end
@@ -98,18 +98,8 @@ class PublicationReviewHistoryTest < Minitest::Test
                     earlier: [first])
     result = summary(first, latest)
 
-    assert_includes result, '2 rounds · 3 reviewers · 3 completed reviews'
-    assert_includes result, 'Total cost unknown'
+    assert_includes result, "[2 rounds](#{URL}). Latest review: 1 reviewer"
     refute_includes result, '$1.10'
-  end
-
-  def test_partial_or_mixed_prices_never_look_complete
-    first = ledger(3, panel(EARLIER))
-    latest = ledger(5, panel(HEAD), earlier: [first])
-    ['$1.10+ estimated', '<$0.01 estimated', '$1.10 estimated'].each do |price|
-      earlier = first.merge('body' => first['body'].sub('$1.10 cost', price))
-      assert_includes summary(earlier, latest), 'Total cost unknown'
-    end
   end
 
   def test_a_link_cannot_loop_or_change_pull_requests
@@ -127,7 +117,7 @@ class PublicationReviewHistoryTest < Minitest::Test
             "**Coverage:** codex: #{Shaka::LocalReviewEvidence::HOST_LABEL}T3 council delegate"
     result = summary(first, ledger(5, [round(report: report(body: quote))]))
 
-    assert_includes result, '1 round · 1 reviewer · 1 completed review'
+    assert_includes result, '1 round · 1 reviewer'
     refute_includes result, 'Council'
     refute_includes result, 'Incomplete'
   end
@@ -145,6 +135,29 @@ end
 class PublicationReviewChainTest < Minitest::Test
   include ReviewHistoryFixture
 
+  def test_missing_tally_keeps_the_current_warning_apart_from_earlier_resolutions
+    first = ledger(2, panel(EARLIER, findings: [DEFECT.merge('disposition' => 'dismissed', 'note' => 'Invalid.')]))
+    latest = ledger(5, panel(HEAD, findings: [DEFECT.merge('disposition' => 'open')]), earlier: [first])
+    archive!(first)
+    latest['body'].sub!(/^<!-- shaka:review-tally .*-->\n\n/, '')
+    result = summary(first, latest)
+
+    assert_includes result, '**1 finding needs attention**'
+    refute_includes result, 'resolved'
+  end
+
+  def test_untallied_archived_council
+    council = panel(EARLIER).map { it.merge('evidence' => 'host_report', 'coverage' => 'T3 council delegate') }
+    first = ledger(2, council)
+    latest = ledger(5, panel(HEAD), earlier: [first])
+    first['body'].sub!(/^<!-- shaka:review-tally .*-->\n\n/, '')
+    archive!(first)
+    result = summary(first, latest)
+
+    assert_includes result, 'Earlier Council review'
+    assert_includes result, 'Incomplete review history'
+  end
+
   def test_oversize_latest_comment_does_not_hide_an_archived_open_finding
     first = ledger(2, panel(EARLIER, findings: [DEFECT.merge('disposition' => 'open')]))
     archive!(first)
@@ -152,18 +165,18 @@ class PublicationReviewChainTest < Minitest::Test
     latest['body'].sub!(/^<!-- shaka:review-tally .*-->\n\n/, '')
     result = summary(first, latest)
 
-    assert_includes result, 'Earlier reviews only'
-    assert_includes result, '1 round · 2 reviewers · 2 completed reviews'
-    assert_includes result, '**1 finding needs attention**'
+    assert_includes result, 'Incomplete review history'
+    assert_includes result, '[1 round]'
+    assert_includes result, '**Earlier reviews flagged open findings**'
     refute_includes result, 'Last reviewed commit'
   end
 
-  def test_commit_table_counts_reports_when_the_progress_block_did_not_fit
+  def test_rounds_do_not_depend_on_the_progress_block
     first = ledger(3, panel(EARLIER))
     first['body'].sub!(/^\*\*Commits reviewed:.*?^\*\*Coverage:/m, '**Coverage:')
     latest = ledger(5, panel(HEAD), earlier: [first])
 
-    assert_includes summary(first, latest), '2 rounds · 2 reviewers · 4 completed reviews'
+    assert_includes summary(first, latest), "[2 rounds](#{URL}). Latest review: 2 reviewers"
   end
 
   def test_untallied_middle_comment_keeps_the_link_to_older_findings
@@ -175,8 +188,8 @@ class PublicationReviewChainTest < Minitest::Test
     result = summary(first, middle, latest)
 
     assert_includes result, 'Incomplete review history'
-    assert_includes result, '2 rounds · 2 reviewers · 4 completed reviews'
-    assert_includes result, '**1 finding needs attention**'
+    assert_includes result, "[2 rounds](#{URL}). Latest review: 2 reviewers"
+    assert_includes result, '**Earlier reviews flagged open findings**'
   end
 
   def test_limit_keeps_the_eight_most_recent_ledgers
@@ -186,7 +199,7 @@ class PublicationReviewChainTest < Minitest::Test
     end
     totals = Shaka::PublishedReview.read(comments[9]['html_url'], HistoryGitHub.new(comments))
 
-    assert_equal 8, totals['commits']
+    assert_equal 8, totals['rounds']
     assert totals['incomplete']
   end
 

@@ -77,7 +77,7 @@ would be held, such as a hold label or a size limit.
 Use the **Linked code review** line to decide whether to open the review:
 
 > 7 defects and risks, all resolved: 5 fixed, 2 dismissed. 4 nits.
-> 3 rounds · 2 reviewers · 6 completed reviews. $1.24 estimated.
+> 3 rounds · 2 reviewers. $1.24 estimated.
 
 - **Needs attention**, in bold at the start, counts findings that still need a fix or a
   decision. Open the review.
@@ -88,21 +88,18 @@ Use the **Linked code review** line to decide whether to open the review:
 - **Nits** are small suggestions your agent recorded without fixing. **Needs attention**
   includes one that is waiting for a decision.
 
-A round is one reviewed commit within a review comment. Two reviewers reading the same
-commit complete two reviews in one round. Shaka counts each tool and model pair once
-across comments when it can identify all the reviewers.
+A round is one reviewed commit within a review comment. Two reviewers reading the
+same commit count as one round. A reviewer is one tool and model pair.
 
-After a rebase, Shaka follows links to earlier review comments from the same account on
-this PR. Each comment counts a finding once, by its latest outcome there. A repeat in
-another comment counts again. A clean review leaves earlier open findings visible.
+After a rebase, Shaka counts rounds across linked review comments from the same
+account on this PR. **Latest review** gives the reviewers, findings and cost for
+the linked comment alone. A `+` marks a minimum cost. Open the comment for earlier
+results. **Earlier reviews flagged open findings** means you should check whether
+the latest changes addressed them.
 
 Shaka reads up to eight linked comments. **Incomplete review history** means a link
-failed, an earlier comment lacked totals or Shaka reached the limit. Figures cover only available totals.
-Unlinked reviews are absent. If the latest comment lacks totals, **Earlier reviews only**
-marks the figures Shaka could recover. With no totals, you see just the link.
-
-A `+` marks a minimum cost. When prices are missing or can't be combined, Shaka
-omits the price or shows **Total cost unknown**.
+failed, a comment lacked totals or Shaka reached the limit. The round count covers
+only available totals. Unlinked reviews are absent.
 
 For a [Council review](../t3-review-council.md), look for the agent's **Council** line
 for the outcome and any gaps. Open **Verification** for the findings and decisions.

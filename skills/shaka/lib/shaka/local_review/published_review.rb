@@ -21,11 +21,17 @@ module Shaka
 
     def read(url, github)
       chain = follow(url.to_s.strip, github)
-      history = chain.select { it.key?('commits') }
-      return if history.empty?
+      return if chain.empty?
 
-      combine(history).merge('incomplete' => history.size < chain.size || !chain.last['previous'].nil?,
-                             'earlier_only' => history.first != chain.first)
+      latest, *earlier = chain
+      latest.merge('rounds' => chain.sum { it['commits'].to_i },
+                   'incomplete' => incomplete?(chain),
+                   'earlier_pending' => earlier.any? { it['pending'].positive? },
+                   'earlier_council' => earlier.any? { it['council'] })
+    end
+
+    def incomplete?(chain)
+      chain.any? { !it['commits'] } || !chain.last['previous'].nil?
     end
 
     def on_pr?(url, github)
@@ -67,12 +73,13 @@ module Shaka
     end
 
     def read_header(body)
-      header = body.partition('<details>').first
-      totals = LocalReviewTally.read(body)
-      return totals.merge(metadata(header, totals)) if totals
+      pending = LocalReviewEvidence.pending_count(body)
+      return unless pending
 
-      # The publisher fits the earlier link before trying to add the optional tally.
-      { 'previous' => header[PREVIOUS, 1] } if header.match?(LocalReviewEvidence::OUTCOME)
+      # Outcome, coverage and the history link can survive even when the optional totals do not fit.
+      header = body.partition('<details>').first
+      totals = LocalReviewTally.read(body) || { 'pending' => pending }
+      totals.merge('previous' => header[PREVIOUS, 1], 'council' => council?(header))
     end
 
     def own_review?(comment, github)
@@ -80,64 +87,13 @@ module Shaka
         comment.dig('user', 'login') == github.viewer_login
     end
 
-    # The generated header precedes all quoted reports. Older tallies lack names and completions.
-    def metadata(header, totals)
-      names = reviewer_names(header, totals['reviewers'])
+    def council?(header)
       coverage = header[/^\*\*Coverage:\*\* (.*)$/, 1].to_s
-      { 'previous' => header[PREVIOUS, 1], 'completed' => names&.size, 'names' => names,
-        'council' => council?(coverage) }
-    end
-
-    def council?(coverage)
       coverage.split(' · ').any? do |group|
         group.partition(', relayed by ').first.end_with?("#{LocalReviewEvidence::HOST_LABEL}T3 council delegate")
       end
     end
 
-    # The commit table includes reviewers who only reviewed earlier commits in this ledger.
-    def reviewer_names(header, count)
-      table = header.partition("**Reviewed commits:**\n\n").last
-      names = table.lines.flat_map do |row|
-        cell = row.split(' | ')[1].to_s
-        cell.scan(/(?:\A| · )([^\s|]+): \d+/).flatten.map(&:downcase)
-      end
-      names if names.uniq.size == count
-    end
-
-    def combine(history)
-      latest = history.first
-      return latest if history.one?
-
-      latest.merge(sums(history), 'cost' => total_cost(history),
-                                  'reviewers' => reviewers(history), 'completed' => completed(history),
-                                  'earlier_council' => history.drop(1).any? { it['council'] })
-    end
-
-    def sums(history)
-      totals = %w[commits nits pending].to_h { |key| [key, history.sum { it[key] }] }
-      totals['findings'] = history.map { it['findings'] }.reduce { |a, b| a.merge(b) { |_, x, y| x + y } }
-      totals
-    end
-
-    def reviewers(history) = (history.flat_map { it['names'] }.uniq.size if history.all? { it['names'] })
-
-    def completed(history) = (history.sum { it['completed'] } if history.all? { it['completed'] })
-
-    # Never turn mixed, partial or missing prices into an exact amount.
-    def total_cost(history)
-      prices = history.map { it['cost'].to_s.match(/\A\$([\d,]+\.\d\d) (.+)\z/) }
-      return 'Total cost unknown' unless prices.all? && prices.map { it[2] }.uniq.one?
-
-      cents = prices.sum { it[1].delete(',.').to_i }
-      price(cents, prices.first[2])
-    end
-
-    def price(cents, kind)
-      dollars, remainder = cents.divmod(100)
-      format('$%<usd>d.%<cents>02d %<kind>s', usd: dollars, cents: remainder, kind:)
-    end
-
-    private_class_method :on_pr?, :follow, :sums, :earlier?, :fetch, :read_header, :own_review?, :metadata,
-                         :council?, :reviewer_names, :combine, :reviewers, :completed, :total_cost, :price
+    private_class_method :incomplete?, :on_pr?, :follow, :earlier?, :fetch, :read_header, :own_review?, :council?
   end
 end
