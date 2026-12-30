@@ -106,10 +106,21 @@ thread context they can see. Use it only on material you may share with every on
 
 ### Build and review with `/council`, then ask for a Shaka polish
 
-Use this when you iterate in T3 Code outside Shaka, run `/council` until real bugs are
-fixed, and open a PR with your `## Council review` table labeled with the reviewed commit
-SHA. Then ask Shaka to polish the PR without
-rewriting your commits or merging:
+When you work outside Shaka, ask the agent that will open the PR to track costs
+before the first round. A later polish can carry the original estimate but can't
+recover the delegate list from scores.
+
+```text
+Keep a private list of child thread and run IDs, providers, rounds and reviewed commits.
+When you open the PR, follow Shaka's “Report Council costs” procedure in council-summary.md.
+Publish the returned usage and advisory summary in Shaka's description before polish.
+Name any missing providers
+```
+
+Run `/council` until real bugs are fixed. Keep the `## Council review` score table
+and reviewed commit SHA outside Shaka's section. Check that the PR shows the
+Council subtotal or explains what is missing. Then ask Shaka to polish it
+without rewriting your commits or merging.
 
 ```text
 /shaka polish https://github.com/OWNER/REPO/pull/N with review
