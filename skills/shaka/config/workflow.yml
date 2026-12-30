@@ -320,7 +320,8 @@ phases:
         For an item in another tracker, such as Linear, Jira, or Shortcut, instead
         [claim it there](<{{package_root}}/skills/shaka/references/claim-work-item.md#claim-an-item-in-another-tracker>)
         at the same point. Skip both for a described task, a private trial, a resumed or adopted
-        PR, or when the user asked not to comment.
+        PR, or when the user asked not to comment. When comments are declined, still check for
+        another owner again before the first edit.
       - Choose routine, reversible approaches yourself. Ask consequential questions with a
         recommendation, await required answers before dependent work, and continue independent work
         meanwhile. Retain decisions in the task or PR within its privacy; silence is not approval.

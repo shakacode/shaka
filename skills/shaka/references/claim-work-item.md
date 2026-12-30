@@ -10,8 +10,8 @@ start and progress comments below and, in another tracker, setting its assignee 
 Make no other write to the item.
 Skip a write that the user or trusted `AGENTS.md` declines, and tell the user about any stale
 comment that leaves. Use only the connection that read the item. In every comment, begin with
-the workflow's AI identity line, and leave out local paths and any detail or link the item's
-readers are not authorized to see.
+the workflow's AI identity line, and leave out any detail or link the item's readers are not
+authorized to see. In another tracker, also leave out local paths.
 
 ## Check for another owner
 
