@@ -1,7 +1,7 @@
 # Claim the work item
 
-The claim shows people and other agents that a task is taken before its branch or PR
-exists. It lowers the chance of double work; no tracker gives Shaka a lock.
+A claim shows people and other agents that a task is taken before its PR exists. It is a
+note, not a lock.
 
 ## Check for another owner
 
@@ -16,7 +16,8 @@ with `comments OWNER/REPO ISSUE --issue`. Each of these is a collision:
   comment is on the item.
 
 A start comment stays active until its work merges or closes, or its owner's comments say it
-stopped or was handed over. This task's own claim ends the same way.
+stopped or was handed over. When this task's own comments say so, stop until the user gives
+the item back.
 
 An item assigned to the user, even one already in progress, is otherwise free. Continue past
 a collision the user already settled. On any other, report who holds the item, since when,
