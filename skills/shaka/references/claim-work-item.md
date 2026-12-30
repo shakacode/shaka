@@ -6,7 +6,8 @@ note, not a lock.
 ## Check for another owner
 
 Read the item's assignee, status, comments, and linked PRs. Read GitHub issue comments
-with `comments OWNER/REPO ISSUE --issue`. Each of these is a collision:
+with `comments OWNER/REPO ISSUE --issue`; tell the user about any it withheld, which are not
+collisions. Each of these is a collision:
 
 - An assignee other than the user.
 - A linked open PR that this task does not own.
@@ -52,8 +53,8 @@ ran, and post no second start comment.
 
 ## Post daily progress
 
-Post a progress comment when the item has no start or progress comment from this task today,
-in the user's time zone, and work happened since the last one. Give what was finished, what
+Within the write limits above, post a progress comment when the item has no start or progress
+comment from this task today, in the user's time zone, and work happened since the last one. Give what was finished, what
 comes next, any blocker, and the PR link once one exists. Keep it to a few lines.
 
 Post only from a turn that did work. A scheduled comment would report a stalled task as active.
