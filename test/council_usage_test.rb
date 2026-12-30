@@ -403,7 +403,22 @@ class CouncilOverlapTest < Minitest::Test
     assert_includes detail['estimate'], '$0.35+'
   end
 
+  def test_older_writers_can_sum_saved_columns_without_counting_overlap
+    prior = overlapping_review
+    [@journal.collect, { 'records' => [record('extra')], 'note' => '' }].each do |usage|
+      content, = Shaka::UsageRecords.carry({ 'usage' => usage }, prior)
+      body = Shaka::UsageDetails.new(content['usage']).detail['body']
+      assert_equal 1, saved_council_prices(body)
+      prior = [Shaka::Publishing::OPEN_MARK, body, Shaka::Publishing::CLOSE_MARK].join("\n")
+    end
+  end
+
   private
+
+  def saved_council_prices(body)
+    columns = body.scan(Shaka::UsageDetails::HIDDEN).flat_map { |json,| JSON.parse(json) }
+    columns.count { |column| Shaka::UsageColumnCheck.council?(column) && Shaka::UsageRows.priced?(column['usd']) }
+  end
 
   def unpriced_file
     rows = [prompt('turn'), reply('reply1', 10_000)]
