@@ -145,32 +145,28 @@ sessions, `agy` runs with a separate `GEMINI_HOME` directory that does not load
 there).
 
 If your provider has Tstack's [`babysit-pr` skill](https://github.com/t3dotgg/tstack/tree/main/skills/babysit-pr),
-start a fresh T3 thread just for monitoring. Include the PR link.
+try this in the thread that owns your PR.
 
 ```text
-Use Shaka with babysit-pr to watch CI on <PR URL>. Report failures and open review findings without changing the PR
+Use Shaka with babysit-pr to watch this PR. Report failures and open review findings without changing the PR
 ```
 
-The agent asks T3 to watch the current checks and verifies the latest
-commit before reporting. Check GitHub again after a push. You still decide
-whether to authorize fixes or replies.
-
-In the thread delivering the PR, the same request gives you a status
-report and leaves the existing watch alone. The agent gives you a prompt
-to resume manually there, when watching is unavailable or for a time limit.
+Shaka tells your agent to check failures and review findings against the
+latest commit. For example, if a test failed before your last push, the
+agent should check the new run before recommending a retry. For this report-only
+request, you get a status update and a prompt to check again manually.
+The agent leaves existing watches alone. You still decide whether to
+authorize fixes or replies.
 
 Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
 open **WIP Details** and read **Next action** to see who should act next.
 Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
 Shaka has no verified way to open a T3 thread from outside the app.
 
-Check GitHub for new comments and reviews even while the agent watches CI.
-For a missed notification or later feedback on a report-only request,
-repeat the original request or use the chat resume prompt in that thread.
-
-To resume delivery on a PR labeled `awaiting-resume`, paste the prompt from
-**Next action** into the delivery thread. For later delivery feedback, use
-the prompt in the agent’s handoff message.
+Check GitHub for new feedback. To repeat a report-only check, use the
+prompt in chat. To resume delivery on a PR labeled `awaiting-resume`,
+paste the prompt from **Next action** into the original thread. For later
+delivery feedback, use the resume prompt in the agent’s handoff message.
 
 ### Write review replies with Tstack
 

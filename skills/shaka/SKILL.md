@@ -17,9 +17,9 @@ material.
 On native Windows, use the [PowerShell invocation](references/official-installation.md#run-the-helper-in-powershell).
 
 In T3 Code, use [`pull_request_read` and related tools](references/t3-code.md#read-prs)
-for PR lookups. For report-only requests, skip delivery Intake and leave
-GitHub and the checkout unchanged. For an explicit T3 monitoring request,
-[watch the PR](references/t3-code.md#watch-the-pr). Otherwise stop after the report.
+for PR lookups. For a report-only request, leave state unchanged and stop
+after the report, before delivery Intake. For requested T3 monitoring,
+include the [manual follow-up](references/t3-code.md#watch-the-pr) in that report.
 
 Once per chat, run the saved helper's `update-check`; relay its guidance for `available`, `drift`, and `uninstalled`. Continue with the saved helper; updating is a separate user action.
 
