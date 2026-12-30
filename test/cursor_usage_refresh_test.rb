@@ -234,6 +234,18 @@ class CursorUsageRefreshCarryTest < Minitest::Test
 
   LATER = '00000000-0000-4000-8000-000000000003'
 
+  def test_stop_hook_preserves_a_council_gap
+    Dir.mktmpdir do |directory|
+      usage = JSON.parse(empty_usage(directory))
+      records = [usage['record'], edited_record]
+      with_cursor(directory) do
+        Shaka::CursorUsageRefresh.bind('owner/repo', 42, 'note' => '', 'records' => records, 'council_partial' => true)
+      end
+      body = patched_after(directory, published_pull(usage, records:))
+      assert_includes body, 'Unmeasured Council work'
+    end
+  end
+
   def test_stop_hook_keeps_an_edited_non_cursor_row
     Dir.mktmpdir do |directory|
       body = edited_body(directory)

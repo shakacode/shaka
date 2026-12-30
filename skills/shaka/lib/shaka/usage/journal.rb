@@ -142,7 +142,10 @@ module Shaka
     # on the PR. Earlier v1 placeholders and incomplete unreadable records prove no usage was saved. Combining first
     # raises on the conflicts `collect` refuses, so a journal no successor can read never passes.
     def covers?(commit)
-      response_records.any? do |record|
+      snapshots = stored_records
+      UsageJournalRecords.combine(snapshots)
+      # A later Council label cannot revoke the original contributor's handoff.
+      snapshots.any? do |record|
         next if UsageColumnCheck.council?(record['columns'].first)
 
         record['responses'].any? && record['commits'].any? { |named| named.casecmp?(commit) }
@@ -185,9 +188,7 @@ module Shaka
 
     def comment_path = "repos/#{@github.repository}/issues/#{@github.number}/comments"
 
-    def comments
-      PublicComments::BoundedList.new(@github, max_pages: 100, label: 'Usage journal').call(comment_path)
-    end
+    def comments = PublicComments::BoundedList.new(@github, max_pages: 100, label: 'Usage journal').call(comment_path)
 
     # Comment authors need current write access. A marker from an outside commenter is not evidence.
     def writer?(comment)

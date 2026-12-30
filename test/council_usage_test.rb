@@ -225,16 +225,6 @@ class CouncilRefreshTest < Minitest::Test
     assert_includes publish['summary'], '$0.10 estimated (complete for listed delegates)'
   end
 
-  def test_codex_task_start_without_context_is_a_boundary
-    create_tables
-    add_delegate('codex', 1)
-    file = Shaka::CodexUsage.session_file(@native, environment: @env)
-    start = { type: 'event_msg', payload: { type: 'task_started', turn_id: 'second' } }
-    File.write(file, "\n#{start.to_json}", mode: 'a')
-    assert_match(/UNKNOWN.*codex/, publish['summary'])
-    assert_empty @github.writes
-  end
-
   def test_claude_sidecar_is_a_gap_without_reading_it
     create_tables
     add_delegate('claude-code', 1)
@@ -272,6 +262,14 @@ class CouncilRefreshTest < Minitest::Test
     File.write(file, "\n#{rewrite.to_json}", mode: 'a')
     add_delegate('codex', 1)
     assert_match(/partial.*antigravity/, publish['summary'])
+  end
+
+  def test_ordinary_coverage_survives_relabelling
+    ordinary_snapshot
+    publish
+    assert @journal.covers?('b' * 40)
+    refute @journal.covers?(COMMIT)
+    assert_equal 1, @journal.response_records.size
   end
 
   def test_council_attribution_survives_an_earlier_regular_snapshot
@@ -314,6 +312,16 @@ end
 
 class CouncilCoverageTest < Minitest::Test
   include CouncilUsageFixture
+
+  def test_codex_task_start_without_context_is_a_boundary
+    create_tables
+    add_delegate('codex', 1)
+    file = Shaka::CodexUsage.session_file(@native, environment: @env)
+    start = { type: 'event_msg', payload: { type: 'task_started', turn_id: 'second' } }
+    File.write(file, "\n#{start.to_json}", mode: 'a')
+    assert_match(/UNKNOWN.*codex/, publish['summary'])
+    assert_empty @github.writes
+  end
 
   def test_known_gap_marks_the_headline_and_total_as_minimums
     create_tables
