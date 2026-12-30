@@ -100,26 +100,29 @@ missing or stale answer. If inconclusive, report the uncertainty and leave the t
 
 ## Watch the PR
 
-Use the owning thread. On each pass, including wakes, check ownership,
-the live head, checks and [trusted feedback](public-comments-safety.md).
-When Tstack’s `babysit-pr` is active, apply its [scope and triage rules](t3-babysit-pr.md)
-before acting. Handle existing feedback before registering a watch.
+On each pass, including wakes, check the live head, checks and
+[trusted feedback](public-comments-safety.md). When Tstack’s `babysit-pr`
+is active, apply its [scope and triage rules](t3-babysit-pr.md) before acting.
+Handle existing feedback first.
 
-- **Report only:** For an explicit request to monitor pending checks, use
-  `watch_pull_request` with the PR URL and `until: checks`. Finish when
-  checks on the live head finish. For a deadline or other unsupported stop,
-  use manual follow-up instead. Change only the thread’s watch. Report in
-  chat alone. In the resume prompt repeat the PR URL, monitoring request,
-  stop condition and “report only, no changes”.
-- **Delivery:** Register `watch_pull_request` only when T3 requires it.
-  Keep the workflow’s handoff, attention, QA and CI review rules. Omit
-  `--woken-by`. Keep the delivery resume prompt in WIP Details and the reply.
+- **Report only:** An explicit request to monitor pending checks in this
+  thread authorizes only its watch, even without WIP Details. Keep delivery
+  ownership unchanged. Request `until: checks`. For deadlines or other
+  unsupported stops, use manual follow-up instead. On wake, report completion
+  only for the verified live head. If the head moved, report the new status
+  and leave further monitoring to the user. Give the fallback in chat alone.
+  Repeat the PR URL, monitoring request, stop condition and “report only,
+  no changes” in the resume prompt.
+- **Delivery:** In the owning thread, run the full `handoff` check and
+  address owed items before registration. Keep attention, QA and CI review
+  rules. Omit `--woken-by`. Watch only when T3 requires it. Keep the delivery
+  resume prompt in WIP Details and the reply.
 
-Reuse an active watch across pushes and wakes. Never register twice.
-Skip heartbeats, `shaka pr watch`, polling and companion wait scripts.
-End the turn while waiting with a watch active. Before a question, blocker,
-transfer, final report or handoff, call `unwatch_pull_request` on this
-thread’s active watch.
+If still waiting, reuse the active watch across pushes and wakes. Only if
+none is active, call `watch_pull_request` with the PR URL. End the turn
+with the watch active. Skip heartbeats, `shaka pr watch`, polling and
+companion wait scripts. Before a question, blocker, transfer, final report
+or handoff, call `unwatch_pull_request` on this thread’s active watch.
 
 Report missing, failed or interrupted watches. Use [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
 for those gaps and for comments and reviews even during CI.
