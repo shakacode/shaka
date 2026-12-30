@@ -2,8 +2,8 @@
 
 Keep one watch in the owning Shaka thread. A watch request alone grants
 no write authority. On the first pass and every wake, [check PR state and ownership](continued-feedback.md#3-handle-the-monitors-result).
-On closure, merge or confirmed transfer, unregister this thread’s watch
-if active and stop. Preserve local work unpushed.
+On closure, merge or confirmed transfer, stop and [clean up only this task’s watch](t3-code.md#watch-the-pr).
+Preserve local work unpushed.
 
 ## Apply the task scope
 

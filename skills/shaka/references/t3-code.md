@@ -103,7 +103,11 @@ missing or stale answer. If inconclusive, report the uncertainty and leave the t
 On each pass, including wakes, check the live head, checks and
 [trusted feedback](public-comments-safety.md). When Tstack’s `babysit-pr`
 is active, apply its [scope and triage rules](t3-babysit-pr.md) before acting.
-Handle existing feedback first.
+Triage existing feedback first. In report-only mode, report it in chat.
+
+Manage only a watch confirmed to belong to this task, PR and thread.
+If a watch for this PR here belongs to another task or its scope is unclear,
+leave it untouched, use manual follow-up and skip registration and cleanup.
 
 - **Report only:** An explicit request to monitor pending checks in this
   thread authorizes only its watch, even without WIP Details. Keep delivery
@@ -118,11 +122,11 @@ Handle existing feedback first.
   rules. Omit `--woken-by`. Watch only when T3 requires it. Keep the delivery
   resume prompt in WIP Details and the reply.
 
-If still waiting, reuse the active watch across pushes and wakes. Only if
-none is active, call `watch_pull_request` with the PR URL. End the turn
+If still waiting, reuse this task’s watch across pushes and wakes. Only
+if none is active, call `watch_pull_request` with the PR URL. End the turn
 with the watch active. Skip heartbeats, `shaka pr watch`, polling and
 companion wait scripts. Before a question, blocker, transfer, final report
-or handoff, call `unwatch_pull_request` on this thread’s active watch.
+or handoff, call `unwatch_pull_request` only on this task’s active watch.
 
 Report missing, failed or interrupted watches. Use [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
 for those gaps and for comments and reviews even during CI.
