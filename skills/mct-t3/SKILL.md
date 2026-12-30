@@ -50,7 +50,7 @@ State `master setup recorded` in plain text with the thread link, title, and pin
 
 On setup and when the user asks for a refresh or coordination, apply
 [T3 Code discovery](../shaka/references/control-towers.md#discover-t3-code-towers)
-to every active `<PREFIX> RCT — Shaka` candidate.
+to every active thread whose title ends in `RCT — Shaka`, regardless of the prefix.
 For each candidate, bind the discovery check to both its recorded
 `OWNER/REPOSITORY` (when present) and its live native-workspace
 `OWNER/REPOSITORY` (when resolvable): report a candidate as a **verified owner**

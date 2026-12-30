@@ -48,8 +48,9 @@ mutating the thread.
 ## Verify ownership and record setup
 
 Use [T3 Code discovery](../shaka/references/control-towers.md#discover-t3-code-towers)
-to classify `$T3CODE_THREAD_ID` and every active `<PREFIX> RCT — Shaka` candidate
-against this repository. Skip master discovery and registration.
+to classify `$T3CODE_THREAD_ID` and every active thread whose title ends in
+`RCT — Shaka` against this repository, regardless of the prefix.
+Skip master discovery and registration.
 Stop with `RCT setup error: tower ownership is unverified` if
 `$T3CODE_THREAD_ID` is unavailable, the listing or any required transcript read (including older
 pages of this thread) fails or remains incomplete, or any other RCT
