@@ -39,7 +39,11 @@ session from a directory, timestamp or conversation.
 
 Use `codex`, `claude-code` or `antigravity` with that provider's local `CODEX_HOME`,
 `CLAUDE_CONFIG_DIR` or `ANTIGRAVITY_APP_DATA_DIR`. List `grok` as unavailable.
-With permission to publish usage, save other contributors’ [snapshots](usage-reporting.md#save-usage-on-the-pr) first, then run
+
+With permission to publish usage, save the [ordinary snapshots](usage-reporting.md#save-usage-on-the-pr)
+for handoff first. Have one task owner publish Council costs, one call at a time.
+For every refresh or polish, even after rollback, use a version supporting
+`--council`. Older writers can add overlapping charges back into the total.
 
 ```text
 shaka usage publish OWNER/REPO NUMBER --council FILE
@@ -52,6 +56,6 @@ carrying a partial or unknown Council estimate through polish or refresh.
 If there are no records, add the [usual task report](usage-reporting.md)
 and retain the named Council gaps. Retry with the full list. A conflicting round
 or commit leaves the original charge in place and the new attribution missing.
-Keep IDs and paths private. Without
-the list or a known revision, preserve earlier estimates as previously reported
-and name the gaps. Usage never establishes formal review.
+
+Keep IDs and paths private. Without the list or a known revision, preserve earlier
+estimates as previously reported and name the gaps. Usage never establishes formal review.

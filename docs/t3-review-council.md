@@ -31,6 +31,10 @@ in the matching Codex, Claude Code or Antigravity session. If T3's storage forma
 changes or a session is ambiguous, expect a partial estimate or `UNKNOWN`.
 The PR shows which providers are missing.
 
+When switching machines or reverting Shaka, ask your agent to refresh the PR
+with a version that supports `--council`. Older versions can count a response
+twice when a previous estimate already includes it.
+
 For what an agent merge checks, see [review settings](settings.md#reviewrequired). A person who
 clicks **Merge** on GitHub skips those checks unless you
 [require a Shaka checkpoint](settings.md#require-a-shaka-checkpoint-before-merge).

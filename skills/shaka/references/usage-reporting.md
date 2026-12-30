@@ -78,7 +78,8 @@ snapshot stays saved and `publish` reports `minimized: false` without retrying m
 on later runs. `collect` reads both v1 and minimized v2 comments; older Shaka installs ignore
 v2 comments until updated.
 
-`handoff` owes a snapshot with a measured response for the current head. When no measured
+`handoff` requires a measured response for the current head in an ordinary
+snapshot. Council snapshots alone do not qualify. When no measured
 response can be published, as for a host without a reader or an aggregate-only source, pass
 it `--usage-gap REASON`.
 
