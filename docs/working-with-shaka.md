@@ -185,6 +185,38 @@ deliberate wait, such as for your answer or merge. A check that can't be sure, o
 a PR whose WIP Details is gone, leaves the comment as it is. To pick a PR back up,
 [resume unfinished work](#resume-unfinished-work).
 
+## Avoid two people doing the same task
+
+Give your agent the task's link instead of describing it. The link lets the agent see
+who already has the task:
+
+```text
+/shaka https://linear.app/ACME/issue/ENG-123
+```
+
+Before it edits anything, the agent looks for an open PR, a pushed branch, another person
+assigned, or a start comment from another chat, even one of yours. If it finds one, it
+tells you who has the task and waits for your decision.
+
+If the task is free, the agent claims it:
+
+| Where the task lives | What the agent does |
+| --- | --- |
+| GitHub issue | Posts a start comment naming the chat and branch |
+| Linear, Jira, Shortcut, or a similar tracker | Assigns the task to you, moves it to in progress, and posts a start comment |
+
+In those other trackers, the agent also posts a short progress comment on each day it
+works on the task, until the PR merges or closes. A day without a comment means the agent did no work
+that day, so you can spot a stalled task. On GitHub, the linked PR shows progress.
+
+The agent needs a connection that can write to your tracker. Without one, it tells you the
+task is unclaimed and continues. To keep it from writing there, say so in your prompt, or
+in `AGENTS.md` for every task.
+
+A claim is a visible note, not a lock. The agent rereads the comments after posting, and the
+earlier claim wins, but two agents that start without the link can still overlap.
+For the least overlap, assign each task to one person before anyone starts an agent on it.
+
 ## Resume unfinished work
 
 To return to the original chat, open **🤙 Shaka details** in the PR description.
