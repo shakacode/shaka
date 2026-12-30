@@ -216,7 +216,7 @@ a transfer of ownership.
 
 ### CI notifications in the owning thread
 
-On December 29 UTC, each provider used `watch_pull_request` in a top-level
+On December 29 UTC, each provider registered one watch in a top-level
 T3 thread on a separate disposable PR with one required check. The earlier
 delegated probes lacked this tool. A wake means T3 resumed the owning thread
 without another user message.
@@ -224,10 +224,10 @@ without another user message.
 - **Claude Code** woke after a workflow setup failure and again after a
   replacement commit passed, without a second watch registration. A superseded
   failure produced no separate wake during the trial.
-- **Codex** woke after the intended test failure and pushed a correction under
-  the original watch. The second wake was unconfirmed when T3 reported a
-  GitHub rate limit. That observation cannot establish whether a notification
-  was lost.
+- **Codex** used `watch_pull_request` with `until: merged`. It woke on the
+  intended test failure at `1bc561cd` and again on December 30 UTC when
+  T3 reported that the correction at `36d4dda7` passed. Both notifications
+  came from the same watch. Codex closed the PR without merging it.
 
 These checks did not cover comments, reviews or feedback after a merge
 decision was handed back to the user.
