@@ -1,8 +1,9 @@
 # Watch a PR in T3 with Tstack’s babysit-pr
 
 A watch request alone grants no write authority. On the first pass and every wake, [check PR state and ownership](continued-feedback.md#3-handle-the-monitors-result).
-On closure, merge or confirmed transfer, stop and preserve local work unpushed.
-Only the delivery owner acting on a delivery task unregisters its active watch.
+On closure, merge or confirmed transfer, preserve local work unpushed.
+For delivery, unregister the outgoing thread’s own active watch before
+stopping. For a report-only check, stop without changing any watch.
 
 ## Apply the task scope
 

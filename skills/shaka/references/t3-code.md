@@ -103,8 +103,8 @@ missing or stale answer. If inconclusive, report the uncertainty and leave the t
 For report-only monitoring, including Tstack’s [babysit-pr](t3-babysit-pr.md),
 check the live head, checks and [trusted feedback](public-comments-safety.md).
 Report in chat and stop. Leave all watches, GitHub and the checkout unchanged.
-Say follow-up is manual. Give a prompt to repeat the check with the PR URL,
-requested scope, stop condition and “report only, no changes”.
+Say follow-up is manual. Give a prompt requesting another monitoring pass
+with the PR URL, scope, stop condition and “report only, no changes”.
 
 ### Delivery
 
