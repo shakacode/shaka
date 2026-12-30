@@ -47,6 +47,9 @@ shaka usage collect OWNER/REPO NUMBER
 ```
 
 Use the first result's `summary` for cost in `verification.summary` and the second
-result as `usage`. Retry with the full list. Keep IDs and paths private. Without
+result as `usage`. If collection has no records, use the [usual task report](usage-reporting.md)
+and retain the named Council gaps. Retry with the full list. A conflicting round
+or commit leaves the original charge in place and the new attribution missing.
+Keep IDs and paths private. Without
 the list or a known revision, preserve earlier estimates as previously reported
 and name the gaps. Usage never establishes formal review.

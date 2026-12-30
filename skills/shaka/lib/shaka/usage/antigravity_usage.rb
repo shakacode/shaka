@@ -44,6 +44,7 @@ module Shaka
       skipped = 0
       File.foreach(file, encoding: 'UTF-8') do |line|
         step = parse(line, subagents:)
+        step['nested'] = true if step && found.dig(step['step_index'], 'nested')
         step ? found[step['step_index']] = step : skipped += 1
       end
       [found.sort.map(&:last), skipped]

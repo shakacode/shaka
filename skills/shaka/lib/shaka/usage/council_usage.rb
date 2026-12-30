@@ -20,10 +20,12 @@ module Shaka
     end
 
     def publish(journal)
-      selected = selections
+      stored = journal.response_records
+      selected = selections(stored)
       records = selected.values.flatten
       comments = records.empty? ? [] : journal.publish(records, event: 'review')
-      { 'comments' => comments, 'summary' => summary(selected, journal.response_records) }
+      stored = journal.response_records if comments.any?
+      { 'comments' => comments, 'summary' => summary(selected, stored) }
     end
 
     private
@@ -34,10 +36,29 @@ module Shaka
         row['commit'].is_a?(String) && row['commit'].match?(UsageOptions::FULL_SHA)
     end
 
-    def selections
+    def council_rows(stored)
+      stored.select { |row| UsageJournalColumns.council?(row['columns'].first) }
+    end
+
+    def selections(stored)
       files = @delegates.to_h { |delegate| [delegate, @sessions.file(delegate)] }
       counts = files.values.tally
-      files.to_h { |delegate, file| [delegate, file && counts[file] == 1 ? responses(delegate, file) : []] }
+      index = council_rows(stored).to_h { |row| [row.values_at('host', 'responses'), row] }
+      files.to_h do |delegate, file|
+        rows = file && counts[file] == 1 ? responses(delegate, file) : []
+        [delegate, compatible(rows, index, delegate)]
+      end
+    end
+
+    # Journal snapshots are immutable. A retry cannot move one to a different round or revision.
+    def compatible(rows, index, delegate)
+      rows.each do |row|
+        old = index[row.values_at('host', 'responses')]
+        next unless old
+        return [] unless old['commits'] == row['commits']
+        return [] unless old.dig('columns', 0, 'label').start_with?("Council R#{delegate['round']} ")
+      end
+      rows
     end
 
     def sidecars?(delegate, file)
@@ -59,7 +80,7 @@ module Shaka
     # The journal keeps the first price, including on retries after a rate change.
     # Include earlier rounds even when the native files are no longer available.
     def summary(selected, stored)
-      council = stored.select { |row| UsageJournalColumns.council?(row['columns'].first) }
+      council = council_rows(stored)
       describe(subtotal(council), missing_providers(selected))
     end
 

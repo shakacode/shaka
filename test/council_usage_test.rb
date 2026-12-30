@@ -205,6 +205,26 @@ end
 class CouncilRefreshTest < Minitest::Test
   include CouncilUsageFixture
 
+  def test_retry_cannot_reassign_a_published_response
+    create_tables
+    add_delegate('codex', 1)
+    assert_includes publish['summary'], 'complete'
+    @delegates.first.merge!(round: 2, commit: 'b' * 40)
+    assert_match(/partial.*codex R2/, publish['summary'])
+    assert_equal [COMMIT], @journal.collect.dig('records', 0, 'commits')
+  end
+
+  def test_claude_tool_result_in_one_prompt
+    create_tables
+    add_delegate('claude-code', 1)
+    call = priced_reply('tool', 10_000)
+    call[:message][:content] = [{ type: 'tool_use', id: 'tool1' }]
+    result = prompt('turn', [{ type: 'tool_result', tool_use_id: 'tool1', content: 'SENSITIVE' }])
+    records = [prompt('turn'), call, result, priced_reply('reply', 10_000)]
+    transcript(@directory, "#{@native}.jsonl", records.map { |row| row.merge(sessionId: @native) })
+    assert_includes publish['summary'], '$0.10 estimated (complete)'
+  end
+
   def test_codex_task_start_without_context_is_a_boundary
     create_tables
     add_delegate('codex', 1)
@@ -234,6 +254,9 @@ class CouncilRefreshTest < Minitest::Test
     add_antigravity_step(type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'invoke_subagent' }],
                          model: 'gemini-4-argon-high', input_tokens: 100, cache_read_tokens: 10, output_tokens: 30,
                          created_at: '2026-11-22T16:57:12Z')
+    file = File.join(@directory, "brain/#{@native}/.system_generated/logs/transcript.jsonl")
+    rewrite = JSON.parse(File.readlines(file).last).except('tool_calls')
+    File.write(file, "\n#{rewrite.to_json}", mode: 'a')
     add_delegate('codex', 1)
     assert_match(/partial.*antigravity/, publish['summary'])
   end
