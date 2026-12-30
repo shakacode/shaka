@@ -25,7 +25,7 @@ module Shaka
     # the hidden records so later refreshes can reconcile them when coverage improves.
     def counted_columns(reports)
       council, ordinary = reports.partition { |columns, _| council_label(columns) }
-      seen = {}
+      seen = Hash.new([].freeze)
       (ordinary + council).flat_map { |columns, identity| hosted(columns, identity, seen) }
     end
 
@@ -37,11 +37,25 @@ module Shaka
     # The contribution orders the rows; neither key reaches the hidden record.
     def hosted(columns, identity, seen)
       keys = identity['responses'].map { |response| [identity['host'], response] }
-      label = council_label(columns)
-      return [{ 'label' => "#{label} (overlap, excluded from total)" }] if label && keys.any? { |key| seen.key?(key) }
+      overlap = keys.flat_map { |key| seen[key] }.uniq
+      measured = measured_metrics(columns)
+      keys.each { |key| seen[key] |= measured }
+      columns.map do |column|
+        without_overlap(column, overlap).merge(identity.slice('host', 'contribution'))
+      end
+    end
 
-      keys.each { |key| seen[key] = true }
-      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
+    def measured_metrics(columns)
+      UsageRows::METRICS.filter_map do |metric, _|
+        metric if columns.any? { |column| UsageRows::AMOUNT.match?(column[metric]) }
+      end
+    end
+
+    # An older report may have counted tokens but have no price for them.
+    def without_overlap(column, overlap)
+      return column if overlap.empty? || !UsageColumnCheck.council?(column)
+
+      column.except(*overlap).merge('label' => "#{column['label']} (overlap, repeated values excluded)")
     end
 
     def parse_hidden(text)

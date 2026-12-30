@@ -360,6 +360,18 @@ end
 class CouncilOverlapTest < Minitest::Test
   include CouncilUsageFixture
 
+  def test_unpriced_prior_review_keeps_the_new_price
+    create_tables
+    add_delegate('claude-code', 1)
+    publish
+    prior = description_with_extra_response('UNKNOWN')
+    @journal.publish([record('first')], event: 'commit')
+    content, = Shaka::UsageRecords.carry({ 'usage' => @journal.collect }, prior)
+    detail = Shaka::UsageDetails.new(content['usage']).detail
+    assert_includes detail['body'], '| **Total** | $0.15+'
+    assert_equal '$0.15+', detail['estimate']
+  end
+
   def test_overlap_preserves_the_prior_estimate_and_names_the_excluded_council_row
     prior = overlapping_review
     content, = Shaka::UsageRecords.carry({ 'usage' => @journal.collect }, prior)
@@ -382,11 +394,11 @@ class CouncilOverlapTest < Minitest::Test
     prior
   end
 
-  def description_with_extra_response
+  def description_with_extra_response(price = '$0.10')
     usage = @journal.collect
     row = usage['records'].first
     row['responses'] << 'other'
-    row['columns'].first.merge!('label' => 'Claude review', 'usd' => '$0.10')
+    row['columns'].first.merge!('label' => 'Claude review', 'usd' => price)
     body = Shaka::UsageDetails.new(usage).detail['body']
     [Shaka::Publishing::OPEN_MARK, body, Shaka::Publishing::CLOSE_MARK].join("\n")
   end
