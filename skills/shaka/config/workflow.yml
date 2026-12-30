@@ -1175,7 +1175,8 @@ always: |-
   adding `--rewrite` only for an intended rebase.
   When resuming a task on an issue or tracker item that has no PR yet, first
   [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>).
-  If its branch exists, then finish Implement's start comment or claim, with its exceptions.
+  If the task already reached Implement, then finish its start comment or claim, with the same
+  exceptions.
   When this task claimed an item in another tracker, update its
   [daily progress](<{{package_root}}/skills/shaka/references/claim-work-item.md#post-daily-progress>)
   before ending a turn that did work, or that paused or stopped the task.

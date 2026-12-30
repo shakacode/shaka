@@ -5,8 +5,9 @@ note, not a lock.
 
 ## Stay within the write limits
 
-These limits cover every write below. A user's request to work on an item authorizes comments
-on it and, in another tracker, setting its assignee and status. Leave every other field alone.
+These limits cover every write below. A user's request to work on an item authorizes the
+start and progress comments below and, in another tracker, setting its assignee and status.
+Make no other write to the item.
 Skip a write that the user or trusted `AGENTS.md` declines, and tell the user about any stale
 comment that leaves. Use only the connection that read the item. In every comment, begin with
 the workflow's AI identity line, and leave out local paths and any detail or link the item's
