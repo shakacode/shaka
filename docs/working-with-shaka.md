@@ -215,8 +215,7 @@ in `AGENTS.md` for every task.
 
 A claim is a visible note, not a lock. The agent checks again after posting, and if another
 chat claimed the task at the same moment, it stops and asks you. Two agents that start
-without the link can still overlap.
-For the least overlap, assign each task to one person before anyone starts an agent on it.
+without the link can still overlap. For the least overlap, assign each task to one person before anyone starts an agent on it.
 
 ## Resume unfinished work
 

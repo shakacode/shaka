@@ -15,8 +15,8 @@ with `comments OWNER/REPO ISSUE --issue`. Each of these is a collision:
 - In another tracker, a started status with no assignee, unless this task's active start
   comment is on the item.
 
-A start comment stays active until its work merges or closes, or its owner's comments say it
-stopped or was handed over. When this task's own comments say so, stop until the user gives
+A start comment stays active until the task's last PR merges or closes, or its owner's comments
+say it stopped or was handed over. When a merged PR leaves that unclear, ask. When this task's own comments say so, stop until the user gives
 the item back, then edit the latest one to say the task resumed.
 
 An item assigned to the user, even one already in progress, is otherwise free. Continue past
