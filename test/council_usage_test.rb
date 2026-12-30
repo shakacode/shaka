@@ -343,6 +343,7 @@ class CouncilCoverageTest < Minitest::Test
     add_delegate('codex', 1)
     publish
     refute @journal.covers?(COMMIT)
+    refute @github.comments.first['body'].start_with?(Shaka::UsageJournal::MARK, Shaka::UsageJournal::V1_MARK)
     @journal.publish([record('other')], event: 'commit')
     assert @journal.covers?(COMMIT)
   end
@@ -524,5 +525,31 @@ class CouncilCopyTest < Minitest::Test
   def copy_first_response(*extra)
     records = [prompt('turn'), priced_reply('reply1', 10_000), *extra]
     transcript(@directory, "#{@native}.jsonl", records.map { |row| row.merge(sessionId: @native) })
+  end
+end
+
+class CouncilAntigravityTest < Minitest::Test
+  include CouncilUsageFixture
+
+  def test_redirected_transcript_cannot_charge_another_conversation
+    create_tables
+    redirect(conversation(1), conversation(2))
+    assert_match(/0.02.*partial.*antigravity R1/, publish['summary'])
+    assert_equal ['b' * 40], @journal.response_records.first['commits']
+    assert_empty publish['comments']
+  end
+
+  private
+
+  def redirect(first, second)
+    File.unlink(first)
+    File.symlink(second, first)
+  rescue NotImplementedError, Errno::EPERM, Errno::EACCES
+    skip 'symlinks unavailable'
+  end
+
+  def conversation(round)
+    add_delegate('antigravity', round)
+    File.join(@directory, "brain/#{@native}/.system_generated/logs/transcript.jsonl")
   end
 end

@@ -102,7 +102,16 @@ module Shaka
   module UsageJournalSnapshots
     module_function
 
+    # Older readers must skip Council-only records when checking ordinary handoff coverage.
+    COUNCIL_MARK = '<!-- shaka:usage-journal:council:v2 -->'
+
     def council?(row) = UsageColumnCheck.council?(row['columns'].first)
+
+    def marker(records) = council?(records.first) ? COUNCIL_MARK : UsageJournal::MARK
+
+    def snapshot?(body)
+      body.start_with?("#{UsageJournal::MARK}\n", "#{UsageJournal::V1_MARK}\n", "#{COUNCIL_MARK}\n")
+    end
 
     def unpublished(stored, incoming)
       previous = stored.group_by { |row| council?(row) }
@@ -110,6 +119,9 @@ module Shaka
       UsageJournalRecords.combine(stored + incoming) if (previous.keys | groups.keys).size > 1
       groups.flat_map { |kind, rows| changes(previous.fetch(kind, []), rows) }
     end
+
+    # An empty complete read found no responses and cannot satisfy handoff; keep incomplete unreadable gaps.
+    def empty_placeholder?(record) = record['responses'].empty? && record['complete'] == true
 
     def changes(stored, incoming)
       previous = UsageJournalRecords.combine(stored)
@@ -180,21 +192,18 @@ module Shaka
       combined = UsageJournalRecords.combine(records)
       raise Error, 'Usage journal requires nonempty records.' if combined.empty?
 
-      publishable = combined.reject { |record| empty_placeholder?(record) }
+      publishable = combined.reject { |record| UsageJournalSnapshots.empty_placeholder?(record) }
       return [] if publishable.empty?
 
       normalized = publishable.map { |record| UsageJournalCodec.canonical(record) }
       UsageJournalSnapshots.unpublished(stored_records, normalized)
     end
 
-    # An empty complete read found no responses and cannot satisfy handoff; keep incomplete unreadable gaps.
-    def empty_placeholder?(record) = record['responses'].empty? && record['complete'] == true
-
     def stored_records
       comments.flat_map do |comment|
         # GitHub's web editor stores CRLF line endings.
         body = comment['body'].to_s.gsub("\r\n", "\n")
-        next [] unless body.start_with?("#{MARK}\n", "#{V1_MARK}\n") && writer?(comment)
+        next [] unless UsageJournalSnapshots.snapshot?(body) && writer?(comment)
 
         parsed(comment, body)
       end
@@ -202,7 +211,7 @@ module Shaka
 
     # One unreadable comment stops every read, so name it: its owner has to repair or delete it.
     def parsed(comment, body)
-      body.start_with?("#{MARK}\n") ? UsageJournalCodec.decode(body) : UsageJournalRecords.parse(body)
+      body.start_with?("#{V1_MARK}\n") ? UsageJournalRecords.parse(body) : UsageJournalCodec.decode(body)
     rescue Error => e
       raise Error, "#{e.message} Comment: #{comment['html_url'] || comment['id']}."
     end
@@ -252,7 +261,9 @@ module Shaka
     # Read only when writing: a receiving host collects without the earlier machine's transcripts.
     def identity = @identity ||= @supplied_identity || UsageJournalWriter.identity
 
-    def text(records, event) = "#{MARK}\n#{identity}\n\nUsage snapshot: #{event}.\n\n#{snapshot(records)}"
+    def text(records, event)
+      "#{UsageJournalSnapshots.marker(records)}\n#{identity}\n\nUsage snapshot: #{event}.\n\n#{snapshot(records)}"
+    end
 
     def body(records, event)
       text = text(records, event)

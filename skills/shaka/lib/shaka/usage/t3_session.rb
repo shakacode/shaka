@@ -37,7 +37,13 @@ module Shaka
 
     def antigravity_file(id)
       root = @environment.fetch('ANTIGRAVITY_APP_DATA_DIR', File.expand_path('~/.gemini/antigravity-cli'))
-      AntigravityTranscript.session_file('ANTIGRAVITY_APP_DATA_DIR' => root, 'ANTIGRAVITY_CONVERSATION_ID' => id)
+      return unless File.absolute_path?(root)
+
+      # The directory is the only conversation identity in this format.
+      file = AntigravitySubagents.transcript_file(File.realpath(File.join(root, 'brain')), id)
+      file if file && File.stat(file).nlink == 1
+    rescue SystemCallError
+      nil
     end
 
     def native_id(sql)
