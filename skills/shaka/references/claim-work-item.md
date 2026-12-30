@@ -23,8 +23,10 @@ it stopped, ask the user who holds the item.
 
 An item assigned to the user, even one already in progress, is otherwise free. Continue past
 a collision the user already settled. On any other, report who holds the item, since when,
-and the latest activity, then stop for the user's decision. An old claim may be abandoned,
-but only a person can release it.
+and the latest activity, then stop for the user's decision. If this task's start comment is
+already on the item, first change it to say this task stopped: edit it, or on GitHub rerun
+`start` with Stopped because `interrupted` and State naming the other owner. An old claim
+may be abandoned, but only a person can release it.
 
 ## Claim an item in another tracker
 
@@ -42,10 +44,8 @@ ran, and post no second start comment.
 2. Post one start comment with the outcome this task will deliver, the Owner value
    [WIP Details](delivery.md#recover-an-unfinished-pr) uses, and the branch, noting that it
    is not pushed yet.
-3. Repeat the check, even if posting failed. On a collision that stops the task, first edit
-   your comment, if it posted, to say this task stopped. With no collision but without
-   your start comment on the item, make no other write, report that the item is unclaimed,
-   and continue.
+3. Repeat the check, even if posting failed. With no collision but without your start
+   comment on the item, make no other write, report that the item is unclaimed, and continue.
 4. Assign the item to the user when it has no assignee. When the connection signs in as a bot
    and the user's own tracker account is unclear, leave it unassigned and tell the user.
 5. Move an item that has not started to the team's in-progress status. When several

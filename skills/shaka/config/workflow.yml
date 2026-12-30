@@ -1174,8 +1174,8 @@ always: |-
   governs that and orders its own check. Push the task branch with `branch push --root DIR`,
   adding `--rewrite` only for an intended rebase.
   When resuming a task on an issue or tracker item that has no PR yet, first
-  [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>),
-  then finish Implement's start comment or claim, with its exceptions, if it did not finish.
+  [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>).
+  If its branch exists, then finish Implement's start comment or claim, with its exceptions.
   When this task claimed an item in another tracker, update its
   [daily progress](<{{package_root}}/skills/shaka/references/claim-work-item.md#post-daily-progress>)
   before ending a turn that did work, or that paused or stopped the task.
