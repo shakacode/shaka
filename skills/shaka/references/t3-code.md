@@ -100,11 +100,23 @@ missing or stale answer. If inconclusive, report the uncertainty and leave the t
 
 ## Watch the PR
 
-Use the workflow's full handoff command and attention rules, including QA and
-the configured CI review threshold. Omit `--woken-by` and use
-[manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
-in WIP Details and the reply. Skip `shaka pr watch` and optional
-`watch_pull_request` registration until cross-provider wake behavior is verified.
+When Tstack’s `babysit-pr` is active, apply its [scope and triage rules](t3-babysit-pr.md)
+before acting, including on wakes. Check ownership, the live head, checks
+and [trusted feedback](public-comments-safety.md) on each pass. A watch
+grants no permission to edit or merge.
 
-When Tstack’s `babysit-pr` is active, apply [its scope, triage and host-required watch steps](t3-babysit-pr.md)
-before acting on branch or handoff results, including on every wake.
+Keep the workflow’s handoff and attention rules, including QA and CI review.
+Omit `--woken-by`. When the user requests monitoring or T3 requires it,
+handle existing feedback first. If still waiting in the owning thread:
+
+- Reuse this PR’s active watch across pushes and wakes. Otherwise call
+  `watch_pull_request` with the PR URL. Use `until: checks` for a handoff
+  after checks or `until: merged` when responsible through merge.
+- End the turn with the watch active. Skip `shaka pr watch`, polling and
+  companion wait scripts.
+
+If watching is unavailable or fails, report the gap. Before asking a
+question, reporting a blocker or handing back, call `unwatch_pull_request`
+on this thread’s active watch. Use [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
+in WIP Details and the reply when watching fails or ends. For report-only
+tasks, give the fallback in chat alone.

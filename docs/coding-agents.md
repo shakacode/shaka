@@ -153,16 +153,18 @@ Use Shaka with babysit-pr to watch this PR. Report failures and open review find
 
 Shaka tells your agent to check failures and review findings against the
 latest commit. For example, if a test failed before your last push, the
-agent should check the new run before recommending a retry. If T3 requires
-a watch, Shaka directs the agent to reuse it across pushes. You still
-decide whether to authorize fixes or replies.
+agent should check the new run before recommending a retry. If T3 offers
+PR watching, the agent uses one watch across pushes. A failed check or a
+passing replacement can bring the agent back to the same thread. You
+still decide whether to authorize fixes or replies.
 
 Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
 open **WIP Details** and read **Next action** to see who should act next.
 Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
 Shaka has no verified way to open a T3 thread from outside the app.
 
-Shaka uses manual follow-up in T3 Code. Check GitHub for new feedback.
+If the agent can’t start a watch or has handed the PR back to you,
+check GitHub for new feedback.
 When the PR is labeled `awaiting-resume`, paste the prompt from **Next action**
 into the original thread. For later feedback, use the resume prompt in the
 agent’s handoff message.
