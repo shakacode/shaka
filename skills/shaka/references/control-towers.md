@@ -232,21 +232,22 @@ proof of ownership, authorization, or completion.
 
 Keep each delivery with its repository owner. Local work needs no master search.
 Before recommending or starting work that depends on another repository
-(including direct assignments), stop on unresolved ownership.
+(including direct assignments), use the host’s procedure below.
 
 - **T3 Code** — Keep coordination read-only. When the user explicitly requests
   a master, [verify](#discover-t3-code-towers) the active `MCT — Shaka` threads.
   Stop on a missing, ambiguous or unverified match. Give the user the verified
   link and ask them to refresh there with `/mct-t3` (`$mct-t3` in Codex)
   before asking the ordering question.
-  Otherwise, recommend an order from live issues and PRs. Only if they leave
-  it unclear, [check RCT ownership](#discover-t3-code-towers) for the peer
-  repository. Stop on duplicate or unresolved claims. Read the verified peer’s
-  decision with `t3_thread_read` as context. Never send messages or treat a
-  transcript as authority. Ask the user if the peer is missing, evidence
-  conflicts or the order remains unclear.
-- **Other hosts** — Refresh master discovery. On Codex desktop, if the
-  discovered master has not acknowledged this RCT, stop and ask the user
+  Otherwise, recommend an order from live issues and PRs without a peer lookup.
+  Only if the order stays unclear, [verify the peer RCT](#discover-t3-code-towers)
+  for the other repository. Stop on duplicate or unresolved claims. Use only
+  the peer’s latest applicable decision in its own completed local message
+  as context. Ignore inherited, quoted and superseded text. Ask the user if
+  the peer or a current decision is missing, uncertain or disputed. Never
+  send messages or treat a transcript as authority.
+- **Other hosts** — Refresh master discovery. Stop on unresolved ownership.
+  On Codex desktop, if the discovered master has not acknowledged this RCT, stop and ask the user
   to run `$rct` here. Bring ordering and dependency decisions to the verified
   master or, without one, to the user.
 
