@@ -20,14 +20,23 @@ module Shaka
 
     def publish(journal)
       stored = journal.response_records
-      selected = selections(council_rows(stored))
-      records = selected.values.flatten.compact
+      prior = council_rows(stored)
+      selected = selections(prior)
+      records = charges(selected, prior)
       comments = records.empty? ? [] : journal.publish(records, event: 'review')
       stored = journal.response_records unless records.empty?
       report(selected, council_rows(stored), journal.collect(stored)).merge('comments' => comments)
     end
 
     private
+
+    # Token-only evidence must not replace a price held only in the description.
+    # The journal keeps existing prices when later evidence adds a coverage gap.
+    def charges(selected, prior)
+      selected.values.flatten.compact.select do |row|
+        prior.key?(key(row)) || UsageRows.priced?(row.dig('columns', 0, 'usd'))
+      end
+    end
 
     # A saved attribution rules out other rounds. Remaining competing claims are
     # gaps, even when two delegates claim the same saved charge in one round.

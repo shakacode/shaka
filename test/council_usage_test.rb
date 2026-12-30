@@ -360,6 +360,17 @@ end
 class CouncilOverlapTest < Minitest::Test
   include CouncilUsageFixture
 
+  def test_missing_rate_cannot_replace_a_price_saved_only_in_the_description
+    create_tables
+    add_delegate('claude-code', 1)
+    prior = Shaka::UsageDetails.new(publish['usage']).detail['body']
+    @journal = reader(UsageJournalTest::GitHub.new)
+    @journal.publish([record('first')], event: 'commit')
+    refreshed = without_rate(prior)
+    assert_includes refreshed['body'], '| **Total** | $0.15+'
+    assert_equal '$0.15+', refreshed['estimate']
+  end
+
   def test_unpriced_prior_review_keeps_the_new_price
     create_tables
     add_delegate('claude-code', 1)
@@ -382,6 +393,14 @@ class CouncilOverlapTest < Minitest::Test
   end
 
   private
+
+  def without_rate(prior)
+    rows = [prompt('turn'), reply('reply1', 10_000)]
+    transcript(@directory, "#{@native}.jsonl", rows.map { |row| row.merge(sessionId: @native) })
+    body = [Shaka::Publishing::OPEN_MARK, prior, Shaka::Publishing::CLOSE_MARK].join("\n")
+    content, = Shaka::UsageRecords.carry({ 'usage' => publish['usage'] }, body)
+    Shaka::UsageDetails.new(content['usage']).detail
+  end
 
   def overlapping_review
     create_tables
