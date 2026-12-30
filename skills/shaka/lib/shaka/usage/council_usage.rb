@@ -20,8 +20,8 @@ module Shaka
 
     def publish(journal)
       stored = journal.response_records
-      selected = selections(council_rows(stored))
-      records = charges(selected)
+      selected = @delegates.to_h { |delegate| [delegate, responses(delegate)] }
+      records = charges(selected, council_rows(stored))
       comments = records.empty? ? [] : journal.publish(records, event: 'review')
       stored = journal.response_records unless records.empty?
       report(selected, council_rows(stored), journal.collect(stored)).merge('comments' => comments)
@@ -29,8 +29,21 @@ module Shaka
 
     private
 
-    # A missing counter carries no response identity. Keep the gap in coverage only.
-    def charges(selected) = selected.values.flatten.reject { |row| row['responses'].empty? }
+    # Resolve competing claims before writing anything. A missing ID is a coverage gap,
+    # and a copied response cannot establish which delegate incurred the charge.
+    def charges(selected, stored)
+      counts = selected.values.flatten.map { |row| key(row) }.tally
+      selected.flat_map do |delegate, rows|
+        rows.select do |row|
+          next false if row['responses'].empty?
+
+          old = stored[key(row)]
+          old ? attributed?(old, delegate) : counts[key(row)] == 1
+        end
+      end
+    end
+
+    def key(row) = row.values_at('host', 'responses')
 
     def valid?(row)
       row.is_a?(Hash) && %w[codex claude-code antigravity grok].include?(row['host']) &&
@@ -40,37 +53,21 @@ module Shaka
 
     def council_rows(stored)
       stored.select { |row| UsageColumnCheck.council?(row['columns'].first) }
-            .to_h { |row| [row.values_at('host', 'responses'), row] }
-    end
-
-    def selections(stored)
-      files = @delegates.to_h { |delegate| [delegate, @sessions.file(delegate)] }
-      counts = files.values.tally
-      files.to_h do |delegate, file|
-        rows = file ? responses(delegate, file) : []
-        [delegate, compatible(rows, stored, delegate, counts[file] > 1)]
-      end
+            .to_h { |row| [key(row), row] }
     end
 
     # Ordinary snapshots can share a response and add other commits. Keep the reviewed SHA distinct.
     def attribution(delegate) = "Council R#{delegate['round']} #{delegate['commit'].downcase} "
 
-    def compatible(rows, index, delegate, ambiguous)
-      rows.each do |row|
-        next if row['responses'].empty?
-
-        old = index[row.values_at('host', 'responses')]
-        return [] if ambiguous && !old
-        return [] if old && !old.dig('columns', 0, 'label').start_with?(attribution(delegate))
-      end
-      rows
-    end
+    def attributed?(row, delegate) = row.dig('columns', 0, 'label').start_with?(attribution(delegate))
 
     def sidecars?(delegate, file)
       delegate['host'] == 'claude-code' && Dir.glob('subagents/*.jsonl', base: file.delete_suffix('.jsonl')).any?
     end
 
-    def responses(delegate, file)
+    def responses(delegate, file = @sessions.file(delegate))
+      return [] unless file
+
       usage = Usage.new(host: delegate['host'], files: [file], turns: [], all_turns: true, council: true,
                         commit: delegate['commit'], contribution: 'review', nested: sidecars?(delegate, file))
       return [] unless usage.single_turn?
@@ -100,7 +97,7 @@ module Shaka
 
     def missing_providers(selected, stored)
       selected.filter_map do |delegate, rows|
-        saved = rows.map { |row| stored[row.values_at('host', 'responses')] }
+        saved = rows.map { |row| stored[key(row)] }
         next if priced?(saved, delegate)
 
         "#{delegate['host']} R#{delegate['round']}"
@@ -110,7 +107,7 @@ module Shaka
     def priced?(rows, delegate)
       rows.any? && rows.all? do |row|
         column = row&.dig('columns', 0)
-        column && column['label'].start_with?(attribution(delegate)) &&
+        column && attributed?(row, delegate) &&
           !UsageColumnCheck.nested_gap?(column) && UsageRows.priced?(column['usd'])
       end
     end

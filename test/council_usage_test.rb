@@ -433,3 +433,31 @@ class CouncilGapTest < Minitest::Test
     File.write(file, lines.map(&:to_json).join("\n"))
   end
 end
+
+class CouncilCopyTest < Minitest::Test
+  include CouncilUsageFixture
+
+  def test_disputed_response_has_no_first_writer_but_distinct_work_still_counts
+    create_tables
+    add_copies
+    assert_match(/UNKNOWN.*R1.*R2/, publish['summary'])
+    @delegates.reverse!
+    assert_match(/UNKNOWN.*R2.*R1/, publish['summary'])
+    assert_empty @github.writes
+    copy_first_response(priced_reply('other', 10_000))
+    assert_match(/0.05.*partial.*R2.*R1/, publish['summary'])
+  end
+
+  private
+
+  def add_copies
+    add_delegate('claude-code', 1)
+    add_delegate('claude-code', 2)
+    copy_first_response
+  end
+
+  def copy_first_response(*extra)
+    records = [prompt('turn'), priced_reply('reply1', 10_000), *extra]
+    transcript(@directory, "#{@native}.jsonl", records.map { |row| row.merge(sessionId: @native) })
+  end
+end
