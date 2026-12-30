@@ -37,7 +37,9 @@ module Shaka
     def native_settings
       require_relative 'usage'
       reader = Usage::READERS.fetch(Usage.detected_host)
-      reader.new(reader.discover, [], all_turns: false).responses.values.last.to_h.fetch('configuration', [])
+      options = reader == AntigravityUsage ? { subagents: false } : {}
+      files = reader == ClaudeUsage ? reader.discover.take(1) : reader.discover
+      reader.new(files, [], all_turns: false, **options).responses.values.last.to_h.fetch('configuration', [])
     end
   end
 

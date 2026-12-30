@@ -109,7 +109,7 @@ class CouncilUsageTest < Minitest::Test
     two_rounds
     @journal.publish([record('other')], event: 'commit')
     first = publish
-    assert_equal '$0.22 estimated (complete)', first['summary']
+    assert_equal '$0.22 estimated (complete for listed delegates)', first['summary']
     assert_equal first['summary'], publish['summary']
     assert_equal 2, @github.writes.size
     assert_totals
@@ -222,7 +222,7 @@ class CouncilRefreshTest < Minitest::Test
     result = prompt('turn', [{ type: 'tool_result', tool_use_id: 'tool1', content: 'SENSITIVE' }])
     records = [prompt('turn'), call, result, priced_reply('reply', 10_000)]
     transcript(@directory, "#{@native}.jsonl", records.map { |row| row.merge(sessionId: @native) })
-    assert_includes publish['summary'], '$0.10 estimated (complete)'
+    assert_includes publish['summary'], '$0.10 estimated (complete for listed delegates)'
   end
 
   def test_codex_task_start_without_context_is_a_boundary
@@ -262,19 +262,26 @@ class CouncilRefreshTest < Minitest::Test
   end
 
   def test_council_attribution_survives_an_earlier_regular_snapshot
-    create_tables
-    add_delegate('claude-code', 1)
-    file = Shaka::ClaudeUsage.session_file(@native, environment: @env)
-    prior = Shaka::Usage.new(host: 'claude-code', files: [file], all_turns: true, turns: [],
-                             commit: COMMIT, contribution: 'review')
-    @journal.publish(prior.response_records, event: 'review')
-    assert_includes publish['summary'], '$0.05'
+    file = ordinary_snapshot
+    publish
+    assert_includes publish['summary'], 'complete'
+    assert_includes @journal.response_records.first.dig('columns', 0, 'label'), COMMIT
     File.unlink(file)
     assert_match(/\$0.05.*partial/, publish['summary'])
     assert_equal 1, @journal.response_records.size
   end
 
   private
+
+  def ordinary_snapshot
+    create_tables
+    add_delegate('claude-code', 1)
+    file = Shaka::ClaudeUsage.session_file(@native, environment: @env)
+    prior = Shaka::Usage.new(host: 'claude-code', files: [file], all_turns: true, turns: [],
+                             commit: 'b' * 40, contribution: 'review')
+    @journal.publish(prior.response_records, event: 'review')
+    file
+  end
 
   def add_antigravity_step(**fields)
     create_tables

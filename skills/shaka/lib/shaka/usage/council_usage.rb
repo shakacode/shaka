@@ -20,11 +20,11 @@ module Shaka
     end
 
     def publish(journal)
-      stored = journal.response_records
+      stored = council_rows(journal.response_records)
       selected = selections(stored)
       records = selected.values.flatten
       comments = records.empty? ? [] : journal.publish(records, event: 'review')
-      stored = journal.response_records if comments.any?
+      stored = council_rows(journal.response_records) unless records.empty?
       { 'comments' => comments, 'summary' => summary(selected, stored) }
     end
 
@@ -38,25 +38,25 @@ module Shaka
 
     def council_rows(stored)
       stored.select { |row| UsageJournalColumns.council?(row['columns'].first) }
+            .to_h { |row| [row.values_at('host', 'responses'), row] }
     end
 
     def selections(stored)
       files = @delegates.to_h { |delegate| [delegate, @sessions.file(delegate)] }
       counts = files.values.tally
-      index = council_rows(stored).to_h { |row| [row.values_at('host', 'responses'), row] }
       files.to_h do |delegate, file|
         rows = file && counts[file] == 1 ? responses(delegate, file) : []
-        [delegate, compatible(rows, index, delegate)]
+        [delegate, compatible(rows, stored, delegate)]
       end
     end
 
-    # Journal snapshots are immutable. A retry cannot move one to a different round or revision.
+    # Ordinary snapshots can share a response and add other commits. Keep the reviewed SHA distinct.
+    def attribution(delegate) = "Council R#{delegate['round']} #{delegate['commit'].downcase} "
+
     def compatible(rows, index, delegate)
       rows.each do |row|
         old = index[row.values_at('host', 'responses')]
-        next unless old
-        return [] unless old['commits'] == row['commits']
-        return [] unless old.dig('columns', 0, 'label').start_with?("Council R#{delegate['round']} ")
+        return [] if old && !old.dig('columns', 0, 'label').start_with?(attribution(delegate))
       end
       rows
     end
@@ -73,15 +73,14 @@ module Shaka
       @nested << delegate if usage.nested_gap?
       usage.response_records.each do |record|
         column = record['columns'].first
-        column['label'] = "Council R#{delegate['round']} #{column['label']}"
+        column['label'] = attribution(delegate) + column['label']
       end
     end
 
     # The journal keeps the first price, including on retries after a rate change.
     # Include earlier rounds even when the native files are no longer available.
     def summary(selected, stored)
-      council = council_rows(stored)
-      describe(subtotal(council), missing_providers(selected))
+      describe(subtotal(stored.values), missing_providers(selected, stored))
     end
 
     def subtotal(council)
@@ -91,20 +90,24 @@ module Shaka
       UsageRows.new(columns).summary
     end
 
-    def missing_providers(selected)
+    def missing_providers(selected, stored)
       selected.filter_map do |delegate, rows|
-        next if !@nested.include?(delegate) && priced?(rows)
+        saved = rows.map { |row| stored[row.values_at('host', 'responses')] }
+        next if !@nested.include?(delegate) && priced?(saved, delegate)
 
         "#{delegate['host']} R#{delegate['round']}"
       end
     end
 
-    def priced?(rows)
-      rows.any? && rows.all? { |row| UsageRows.priced?(row['columns'].first['usd']) }
+    def priced?(rows, delegate)
+      rows.any? && rows.all? do |row|
+        column = row&.dig('columns', 0)
+        column && column['label'].start_with?(attribution(delegate)) && UsageRows.priced?(column['usd'])
+      end
     end
 
     def describe(amount, missing)
-      return "#{amount} (complete)" if amount && missing.empty?
+      return "#{amount} (complete for listed delegates)" if amount && missing.empty?
 
       estimate = amount ? "#{amount} (partial)" : 'UNKNOWN'
       "#{estimate} — missing #{missing.join(', ')}"
