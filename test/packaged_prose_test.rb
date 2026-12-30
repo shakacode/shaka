@@ -13,6 +13,8 @@ class PackagedProseTest < Minitest::Test
   WORDS = (['word'] * 13).join(' ')
   # Heredocs allowed to stay in Ruby, keyed by path and their first words, with the reason.
   ALLOWED = {
+    ['shaka/usage/t3_session.rb', 'SELECT json_extract(p.payload_json'] =>
+      'read-only SQL that matches a T3 run to a provider session',
     ['shaka/issue_create.rb', 'Usage: shaka issue-create'] =>
       '--help text for one command, printed by that command and read beside its options',
     ['shaka/usage/command.rb', 'Native usage is PARTIAL.'] =>

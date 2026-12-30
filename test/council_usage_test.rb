@@ -240,8 +240,21 @@ class CouncilRefreshTest < Minitest::Test
     add_delegate('claude-code', 1)
     transcript(@directory, "#{@native}/subagents/agent.jsonl", [prompt('turn'), priced_reply('nested', 100_000)])
     assert_match(/\$0.05.*partial.*claude-code/, publish['summary'])
-    assert_empty publish['comments']
-    assert_equal 1, @journal.response_records.size
+    FileUtils.remove_entry(File.join(@directory, 'projects/repo', @native))
+    retry_result = publish
+    assert_match(/partial.*claude-code/, retry_result['summary'])
+    assert_empty retry_result['comments']
+  end
+
+  def test_partial_overlap_with_a_carried_review_refuses_a_double_charge
+    create_tables
+    add_delegate('claude-code', 1)
+    publish
+    usage = @journal.collect
+    prior = description_with_extra_response(@journal.collect)
+    content, = Shaka::UsageRecords.carry({ 'usage' => usage }, prior)
+    error = assert_raises(Shaka::Error) { Shaka::UsageDetails.new(content['usage']).detail }
+    assert_match(/overlap/i, error.message)
   end
 
   def test_unanswered_second_turn_prevents_attribution
@@ -272,6 +285,14 @@ class CouncilRefreshTest < Minitest::Test
   end
 
   private
+
+  def description_with_extra_response(usage)
+    row = usage['records'].first
+    row['responses'] << 'other'
+    row['columns'].first.merge!('label' => 'Claude review', 'usd' => '$0.10')
+    body = Shaka::UsageDetails.new(usage).detail['body']
+    [Shaka::Publishing::OPEN_MARK, body, Shaka::Publishing::CLOSE_MARK].join("\n")
+  end
 
   def ordinary_snapshot
     create_tables

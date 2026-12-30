@@ -13,7 +13,6 @@ module Shaka
       raise Error, INVALID unless rows.is_a?(Array) && rows.any? && rows.all? { |row| valid?(row) }
 
       @delegates = rows.uniq
-      @nested = []
       @sessions = T3Session.new(environment)
     rescue SystemCallError, JSON::ParserError, ArgumentError
       raise Error, INVALID
@@ -37,7 +36,7 @@ module Shaka
     end
 
     def council_rows(stored)
-      stored.select { |row| UsageJournalColumns.council?(row['columns'].first) }
+      stored.select { |row| UsageColumnCheck.council?(row['columns'].first) }
             .to_h { |row| [row.values_at('host', 'responses'), row] }
     end
 
@@ -70,10 +69,11 @@ module Shaka
                         commit: delegate['commit'], contribution: 'review', nested: sidecars?(delegate, file))
       return [] unless usage.single_turn?
 
-      @nested << delegate if usage.nested_gap?
+      label = attribution(delegate)
+      label += UsageColumnCheck::NESTED_GAP if usage.nested_gap?
       usage.response_records.each do |record|
         column = record['columns'].first
-        column['label'] = attribution(delegate) + column['label']
+        column['label'] = label + column['label']
       end
     end
 
@@ -93,7 +93,7 @@ module Shaka
     def missing_providers(selected, stored)
       selected.filter_map do |delegate, rows|
         saved = rows.map { |row| stored[row.values_at('host', 'responses')] }
-        next if !@nested.include?(delegate) && priced?(saved, delegate)
+        next if priced?(saved, delegate)
 
         "#{delegate['host']} R#{delegate['round']}"
       end
@@ -102,7 +102,8 @@ module Shaka
     def priced?(rows, delegate)
       rows.any? && rows.all? do |row|
         column = row&.dig('columns', 0)
-        column && column['label'].start_with?(attribution(delegate)) && UsageRows.priced?(column['usd'])
+        column && column['label'].start_with?(attribution(delegate)) &&
+          !UsageColumnCheck.nested_gap?(column) && UsageRows.priced?(column['usd'])
       end
     end
 

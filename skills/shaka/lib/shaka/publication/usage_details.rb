@@ -10,10 +10,41 @@ require_relative 'usage_pricing'
 module Shaka
   # Checks each usage column is the flat, single-line record `shaka usage --format json` prints.
   module UsageColumnCheck
+    COUNCIL = /\ACouncil R\d+ [0-9a-f]{40} /
+    NESTED_GAP = '(nested work omitted) '
+
+    def self.council?(column) = column['label'].match?(COUNCIL)
+    def self.nested_gap?(column) = council?(column) && column['label'].include?(NESTED_GAP)
+
     KEYS = %w[label provider model routed effort credits usd input cached_input output reasoning_output
               cache_writes].freeze
 
     private
+
+    # Hosts count input differently, so rows only combine reports from one host.
+    # The contribution orders the rows; neither key reaches the hidden record.
+    def hosted(columns, identity)
+      unless identity
+        raise Error,
+              'A carried usage record has an unreadable identity; restore or remove it in the PR body.'
+      end
+
+      check_council_overlap(columns, identity)
+      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
+    end
+
+    # A carried aggregate cannot be split into individual prices. Refuse to count it twice.
+    def check_council_overlap(columns, identity)
+      council = columns.any? { |column| UsageColumnCheck.council?(column) }
+      identity['responses'].uniq.each do |response|
+        key = [identity['host'], response]
+        if @seen_responses.key?(key) && (council || @seen_responses[key])
+          raise Error, 'Council usage overlaps another report. Reconcile the original responses before publishing.'
+        end
+
+        @seen_responses[key] = council
+      end
+    end
 
     def columns(value)
       raise Error, 'Publication usage record columns must be a list.' unless value.is_a?(Array)
@@ -116,6 +147,7 @@ module Shaka
 
     def detail(include_records: true)
       checked
+      @seen_responses = {}
       columns = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) } + carried_columns
       rows = UsageRows.new(columns, earlier: earlier_reports.any?)
       { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
@@ -169,17 +201,6 @@ module Shaka
         hidden = block[HIDDEN, 1]
         hidden ? hosted(columns(parse_hidden(hidden)), UsageRecords.text_records(block).first) : []
       end
-    end
-
-    # Hosts count input differently, so rows only combine reports from one host.
-    # The contribution orders the rows; neither key reaches the hidden record.
-    def hosted(columns, identity)
-      unless identity
-        raise Error,
-              'A carried usage record has an unreadable identity; restore or remove it in the PR body.'
-      end
-
-      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
     end
 
     def parse_hidden(text)
