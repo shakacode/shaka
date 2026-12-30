@@ -90,7 +90,7 @@ module Shaka
     private
 
     def load_with_subagents(file, turns, all_turns)
-      parent = AntigravityTranscript.new(file)
+      parent = AntigravityTranscript.new(file, subagents: @include_subagents)
       @gaps.concat(parent.gaps)
       @source_kind = parent.gaps.empty? ? :transcript : :unavailable
       sources = [parent.source]

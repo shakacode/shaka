@@ -78,9 +78,12 @@ module Shaka
       @inferred = options[:files].empty?
       @options[:files] = reader.discover if @inferred
       all_turns = @options[:all_turns] || @options.key?(:since_time)
-      @source = reader.new(@options[:files], @options[:turns], all_turns:)
+      extra = options[:council] && reader == AntigravityUsage ? { subagents: false } : {}
+      @source = reader.new(@options[:files], @options[:turns], all_turns:, **extra)
       load_responses
     end
+
+    def single_turn? = @source.gaps.empty? && @source.matched_turns.uniq.one?
 
     def report = "#{UsageRecords.begin_mark(record_identity)}\n#{report_body}#{UsageRecords::END_MARK}\n"
 

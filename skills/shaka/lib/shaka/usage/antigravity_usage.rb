@@ -39,19 +39,22 @@ module Shaka
 
     # Steps in index order, so a step written again keeps its last line and its place, and the
     # number of lines that are not steps. Only usage metadata leaves this method.
-    def self.steps(file)
+    def self.steps(file, subagents: true)
       found = {}
       skipped = 0
       File.foreach(file, encoding: 'UTF-8') do |line|
-        step = parse(line)
+        step = parse(line, subagents:)
         step ? found[step['step_index']] = step : skipped += 1
       end
       [found.sort.map(&:last), skipped]
     end
 
-    def self.parse(line)
+    def self.parse(line, subagents: true)
       record = JSON.parse(line) if line.valid_encoding?
-      AntigravitySubagents.annotate(record.slice(*KEPT), record) if step?(record)
+      return unless step?(record)
+
+      step = record.slice(*KEPT)
+      subagents ? AntigravitySubagents.annotate(step, record) : step
     rescue JSON::ParserError, EncodingError
       nil
     end
@@ -92,7 +95,8 @@ module Shaka
       level if EFFORTS.include?(level)
     end
 
-    def initialize(file, fixed_turn: nil)
+    def initialize(file, fixed_turn: nil, subagents: true)
+      @include_subagents = subagents
       @gaps = []
       @subagents = []
       @fixed_turn = fixed_turn
@@ -105,7 +109,7 @@ module Shaka
     private
 
     def read(file)
-      steps, skipped = self.class.steps(file)
+      steps, skipped = self.class.steps(file, subagents: @include_subagents)
       # A line that cannot be read could be a user step, so no response has a known turn.
       skipped.positive? ? unavailable : responses(steps)
     rescue SystemCallError
@@ -169,7 +173,8 @@ module Shaka
 
     def self.discover = [AntigravityTranscript.session_file(ENV)].compact
 
-    def initialize(files, turns, all_turns: false)
+    def initialize(files, turns, all_turns: false, subagents: true)
+      @include_subagents = subagents
       @responses = {}
       @versions = []
       @gaps = []

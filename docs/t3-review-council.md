@@ -24,6 +24,13 @@ For either route, look under **Risk and review** for the council type, the commi
 reviewed, the result and any gaps. Your agent explains the findings under **Verification**.
 For a formal council, open the review link to see which reports count toward merge.
 
+The Council estimate is part of the PR total. To recover it, your agent can use
+`shaka usage publish --council` with a private list of delegate runs. This reads
+local T3 metadata with `sqlite3` in read-only mode and checks for a single turn
+in the matching Codex, Claude Code or Antigravity session. If T3's storage format
+changes or a session is ambiguous, expect a partial estimate or `UNKNOWN`.
+The PR shows which providers are missing.
+
 For what an agent merge checks, see [review settings](settings.md#reviewrequired). A person who
 clicks **Merge** on GitHub skips those checks unless you
 [require a Shaka checkpoint](settings.md#require-a-shaka-checkpoint-before-merge).

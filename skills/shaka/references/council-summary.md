@@ -24,3 +24,28 @@ Keep the details and required evidence on one line in `verification.summary` und
 Fold supporting detail, earlier rounds and scores into Review history in `details`. Link to an
 external score table instead of copying it.
 Leave sections outside Shaka's markers intact. Keep private discussion out.
+
+## Report Council costs
+
+For either type, keep a private JSON array outside the checkout. Include every requested
+delegate across rounds, using the full reviewed commit and the exact `childThreadId`
+and `childRunId` from T3. Omit the IDs for missing or remote runs. Never infer a
+session from a directory, timestamp or conversation.
+
+```json
+[{"round":1,"commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","host":"codex","thread":"child","run":"run"}]
+```
+
+Use `codex`, `claude-code` or `antigravity` with that provider's local `CODEX_HOME`,
+`CLAUDE_CONFIG_DIR` or `ANTIGRAVITY_APP_DATA_DIR`. List `grok` as unavailable.
+When authorized to publish usage, run:
+
+```text
+shaka usage publish OWNER/REPO NUMBER --council FILE
+shaka usage collect OWNER/REPO NUMBER
+```
+
+Use the first result's `summary` for cost in `verification.summary` and the second
+result as `usage`. Retry with the full list. Keep IDs and paths private. Without
+the list or a known revision, preserve earlier estimates as previously reported
+and name the gaps. Usage never establishes formal review.

@@ -114,8 +114,5 @@ because `review collapse` refuses it, and say on the PR which comment is current
 
 ## Report usage
 
-Read each child thread's `worktreePath` with `t3_thread_read` and find the native session
-recorded for that directory: Claude's under `~/.claude/projects/`, Codex's under the
-`CODEX_HOME` T3 uses, which can differ from `~/.codex`. Pass it to `shaka usage --host HOST
---file SESSION --commit HEAD_SHA --contribution review --all-turns --format json`, where `HEAD_SHA`
-is the full commit that delegate reviewed. Report `UNKNOWN` when none is found.
+Save each delegate's child thread and run IDs with its round and reviewed commit
+as it finishes. [Report Council costs](council-summary.md#report-council-costs) when the PR opens and after each round.

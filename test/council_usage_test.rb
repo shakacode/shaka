@@ -1,0 +1,202 @@
+# frozen_string_literal: true
+
+require_relative 'usage_journal_test'
+require_relative 'claude_usage_fixture'
+require 'shaka/usage/journal_command'
+require 'securerandom'
+
+module CouncilUsageFixture
+  include ClaudeUsageFixture
+  include UsageJournalFixture
+
+  DRIVERS = { 'codex' => 'codex', 'claude-code' => 'claudeAgent', 'antigravity' => 'antigravity' }.freeze
+
+  def setup
+    @directory = Dir.mktmpdir
+    @database = File.join(@directory, 'userdata/statev2.sqlite')
+    FileUtils.mkdir_p(File.dirname(@database))
+    @github = UsageJournalTest::GitHub.new
+    @journal = reader(@github)
+    @env = %w[T3CODE_HOME CODEX_HOME CLAUDE_CONFIG_DIR ANTIGRAVITY_APP_DATA_DIR].to_h { |key| [key, @directory] }
+    @env['T3CODE_THREAD_ID'] = 'parent'
+    @file = File.join(@directory, 'private.json')
+    @delegates = []
+  end
+
+  def teardown
+    FileUtils.remove_entry(@directory)
+  end
+
+  def sql(statement)
+    _, error, status = Open3.capture3('sqlite3', @database, stdin_data: statement)
+    assert_predicate status, :success?, error
+  rescue Errno::ENOENT
+    skip 'sqlite3 unavailable'
+  end
+
+  def create_tables
+    sql(<<~SQL)
+      CREATE TABLE orchestration_v2_projection_run_attempts(thread_id,run_id,attempt_id,provider_thread_id,provider,status);
+      CREATE TABLE orchestration_v2_projection_provider_threads(thread_id,provider_thread_id,driver,payload_json);
+      CREATE TABLE orchestration_v2_projection_provider_turns(thread_id,provider_thread_id,run_attempt_id,status);
+    SQL
+  end
+
+  def add_delegate(host, round)
+    num = @delegates.size + 1
+    @native = SecureRandom.uuid
+    @delegates << { host:, round:, commit: round == 1 ? COMMIT : 'b' * 40, thread: "private-#{num}", run: "r#{num}" }
+    add_metadata(DRIVERS.fetch(host), num)
+    write_session(host, num)
+  end
+
+  def add_metadata(driver, num)
+    payload = JSON.generate(nativeThreadRef: { strength: 'strong', driver:, nativeId: @native })
+    sql(<<~SQL)
+      INSERT INTO orchestration_v2_projection_run_attempts
+        VALUES ('private-#{num}','r#{num}','a#{num}','p#{num}','#{driver}','completed');
+      INSERT INTO orchestration_v2_projection_provider_threads
+        VALUES ('private-#{num}','p#{num}','#{driver}','#{payload}'), ('private-#{num}','copy#{num}','#{driver}','#{payload}');
+      INSERT INTO orchestration_v2_projection_provider_turns VALUES ('private-#{num}','p#{num}','a#{num}','completed');
+    SQL
+  end
+
+  def write_session(host, number)
+    case host
+    when 'codex' then write_codex(number)
+    when 'claude-code'
+      records = [prompt('turn'), priced_reply("reply#{number}", 10_000)]
+      transcript(@directory, "#{@native}.jsonl", records.map { |item| item.merge(sessionId: @native) })
+    when 'antigravity' then write_antigravity
+    end
+  end
+
+  def write_codex(number)
+    tokens = { input_tokens: 10_000, cached_input_tokens: 0, output_tokens: 20,
+               cache_write_input_tokens: 0, reasoning_output_tokens: 0 }
+    sample = { type: 'token_usage_record', payload: { turn_id: 't', response_id: "response#{number}", usage: tokens } }
+    write("sessions/2026/12/10/rollout-#{@native}.jsonl",
+          [{ type: 'session_meta', payload: { id: @native, model_provider: 'openai' } },
+           { type: 'turn_context', payload: { turn_id: 't', model: 'gpt-6.2-sol', effort: 'high' } },
+           sample, sample, sample.merge(payload: sample[:payload].merge(response_id: "next#{number}"))])
+  end
+
+  def write_antigravity
+    write("brain/#{@native}/.system_generated/logs/transcript.jsonl",
+          [{ step_index: 0, type: 'USER_INPUT', content: 'SENSITIVE' },
+           { step_index: 1, type: 'PLANNER_RESPONSE', model: 'gemini-4-argon-high', input_tokens: 10_000,
+             created_at: '2026-11-22T16:57:11Z', cache_read_tokens: 0, output_tokens: 20 }])
+  end
+
+  def write(path, records)
+    file = File.join(@directory, path)
+    FileUtils.mkdir_p(File.dirname(file))
+    File.write(file, records.map(&:to_json).join("\n"))
+  end
+end
+
+class CouncilUsageTest < Minitest::Test
+  include CouncilUsageFixture
+
+  def test_two_rounds_share_a_directory_and_survive_republication
+    two_rounds
+    @journal.publish([record('other')], event: 'commit')
+    first = publish
+    assert_equal '$0.22 estimated (complete)', first['summary']
+    assert_equal first['summary'], publish['summary']
+    assert_equal 2, @github.writes.size
+    assert_totals
+  end
+
+  def test_ambiguous_and_missing_runs_leave_a_named_gap
+    create_tables
+    add_delegate('codex', 1)
+    add_delegate('claude-code', 1)
+    sql("INSERT INTO orchestration_v2_projection_provider_turns VALUES ('private-2', 'other', 'other', 'completed')")
+    @delegates << { host: 'antigravity', round: 1, commit: COMMIT }
+    assert_match(/\$0.04.*partial.*claude-code.*antigravity/, publish['summary'])
+    assert_equal(['codex'], @journal.collect['records'].map { |row| row['host'] })
+  end
+
+  def test_unavailable_host_never_falls_back_to_the_calling_session
+    @delegates << { host: 'codex', round: 1, commit: COMMIT, thread: 'private-1', run: 'r1' }
+    assert_match(/UNKNOWN.*codex/, publish['summary'])
+    assert_empty @github.writes
+    refute_path_exists @database
+  end
+
+  def test_weak_reference_and_mismatched_run_are_not_evidence
+    create_tables
+    add_delegate('claude-code', 1)
+    add_delegate('codex', 1)
+    @delegates.last[:run] = "r2' OR 1=1 --"
+    sql("UPDATE orchestration_v2_projection_provider_threads SET payload_json=replace(payload_json,'strong','weak')
+         WHERE thread_id='private-1'")
+    assert_match(/UNKNOWN.*claude-code.*codex/, publish['summary'])
+    assert_empty @github.writes
+  end
+
+  def test_unsupported_host_or_schema_yields_no_cost
+    create_tables
+    add_delegate('codex', 1)
+    @env.delete('T3CODE_THREAD_ID')
+    assert_match(/UNKNOWN.*codex/, publish['summary'])
+    @env['T3CODE_THREAD_ID'] = 'parent'
+    sql('DROP TABLE orchestration_v2_projection_provider_turns')
+    assert_match(/UNKNOWN.*codex/, publish['summary'])
+    assert_empty @github.writes
+  end
+
+  def test_a_second_native_turn_disqualifies_a_single_t3_turn
+    create_tables
+    add_delegate('claude-code', 1)
+    records = [prompt('first'), priced_reply('one', 100), prompt('second'), priced_reply('two', 100)]
+    transcript(@directory, "#{@native}.jsonl", records.map { |row| row.merge(sessionId: @native) })
+    assert_match(/UNKNOWN.*claude-code/, publish['summary'])
+    assert_empty @github.writes
+  end
+
+  def test_one_native_session_cannot_cover_different_rounds
+    create_tables
+    add_delegate('codex', 1)
+    @delegates << @delegates.first.merge(round: 2)
+    assert_match(/UNKNOWN.*codex R1.*codex R2/, publish['summary'])
+    assert_empty @github.writes
+  end
+
+  def test_refresh_uses_the_journal_price_even_if_a_session_disappears
+    two_rounds
+    original = publish['summary']
+    FileUtils.remove_entry(File.join(@directory, 'brain'))
+    assert_match(/\$0.22.*partial.*antigravity/, publish['summary'])
+    assert_includes original, '$0.22'
+  end
+
+  private
+
+  def two_rounds
+    create_tables
+    [1, 2].each { |round| DRIVERS.each_key { |host| add_delegate(host, round) } }
+    @delegates << @delegates.first
+  end
+
+  def publish
+    File.write(@file, JSON.generate(@delegates))
+    options = Shaka::UsageJournalCommand.parse(['--council', @file])
+    Shaka::CouncilUsage.new(options.fetch(:council), environment: @env).publish(@journal)
+  end
+
+  def assert_totals
+    rows = @journal.collect['records']
+    reviews = rows.select { |row| row['contribution'] == 'review' }
+    assert_review_rows(reviews)
+    assert_includes Shaka::UsageDetails.new(@journal.collect).detail['body'], '**Total** | $0.32'
+    refute_match(/SENSITIVE|private-|Local adversarial|#{Regexp.escape(@directory)}|#{@native}/, JSON.generate(rows))
+  end
+
+  def assert_review_rows(reviews)
+    assert_equal 6, reviews.size
+    assert_equal 8, reviews.flat_map { |row| row['responses'] }.uniq.size
+    assert_equal [COMMIT, 'b' * 40], reviews.flat_map { |row| row['commits'] }.uniq
+  end
+end

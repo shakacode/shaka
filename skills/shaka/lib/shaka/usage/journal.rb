@@ -129,16 +129,18 @@ module Shaka
       created.slice('id', 'html_url').merge(UsageJournalMinimize.call(@github, created))
     end
 
+    def response_records = UsageJournalRecords.combine(stored_records)
+
     def collect
       { 'note' => 'Durable PR snapshots; each native response is counted once. Native usage remains PARTIAL.',
-        'records' => UsageJournalSummary.compact(UsageJournalRecords.combine(stored_records)) }
+        'records' => UsageJournalSummary.compact(response_records) }
     end
 
     # Whether a trusted snapshot measured a response for this commit, so handoff can tell if the head's usage is
     # on the PR. Earlier v1 placeholders and incomplete unreadable records prove no usage was saved. Combining first
     # raises on the conflicts `collect` refuses, so a journal no successor can read never passes.
     def covers?(commit)
-      UsageJournalRecords.combine(stored_records).any? do |record|
+      response_records.any? do |record|
         record['responses'].any? && record['commits'].any? { |named| named.casecmp?(commit) }
       end
     end
@@ -153,7 +155,7 @@ module Shaka
       return [] if publishable.empty?
 
       normalized = publishable.map { |record| UsageJournalCodec.canonical(record) }
-      previous = UsageJournalRecords.combine(stored_records)
+      previous = response_records
       UsageJournalRecords.combine(previous + normalized).reject { |record| previous.include?(record) }
     end
 
