@@ -321,9 +321,10 @@ nothing uploads or aggregates it.
 Master and repository control towers may organize work through the existing
 Shaka procedure as [optional operating roles](../docs/control-towers.md). On Codex desktop,
 Claude Code desktop, Antigravity and T3 Code, a repository tower can operate
-alone. When a master exists, use the host’s registration procedure. Verify
-ownership from live sessions and recorded setup. No registry, coordination
-service or scheduler is required.
+alone. T3 Code skips master registration and consults a master only on user
+request. On the other hosts, use the host’s registration procedure when a
+master exists. Verify ownership from live sessions and recorded setup.
+No registry, coordination service or scheduler is required.
 Each delivery retains one owner and the same repository gates. This does not restore predecessor fleet
 machinery; claim adoption only after a real tower-to-delivery trial.
 
