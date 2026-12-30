@@ -17,10 +17,18 @@ module Shaka
     # Turns of the selected records, noted before conflicting copies lose their turn.
     def matched_turns = @matched_turns || []
 
+    # Council delegates must have only one turn, even if a later prompt got no response.
+    def single_turn? = matched_turns.uniq.one? && (!@boundaries || @boundaries == matched_turns.uniq)
+
     # Whether any source held an identified response in an identified turn, whatever was selected.
     def readable_turns? = @readable_turns || false
 
     private
+
+    def note_boundary(turn)
+      @boundaries ||= []
+      @boundaries << turn if @boundaries.empty? || (@boundaries.one? && @boundaries.first != turn)
+    end
 
     def note_readable(records)
       @readable_turns = readable_turns? || records.any? do |record|

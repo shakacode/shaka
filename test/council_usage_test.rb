@@ -27,6 +27,12 @@ module CouncilUsageFixture
     FileUtils.remove_entry(@directory)
   end
 
+  def publish
+    File.write(@file, JSON.generate(@delegates))
+    options = Shaka::UsageJournalCommand.parse(['--council', @file])
+    Shaka::CouncilUsage.new(options.fetch(:council), environment: @env).publish(@journal)
+  end
+
   def sql(statement)
     _, error, status = Open3.capture3('sqlite3', @database, stdin_data: statement)
     assert_predicate status, :success?, error
@@ -180,12 +186,6 @@ class CouncilUsageTest < Minitest::Test
     @delegates << @delegates.first
   end
 
-  def publish
-    File.write(@file, JSON.generate(@delegates))
-    options = Shaka::UsageJournalCommand.parse(['--council', @file])
-    Shaka::CouncilUsage.new(options.fetch(:council), environment: @env).publish(@journal)
-  end
-
   def assert_totals
     rows = @journal.collect['records']
     reviews = rows.select { |row| row['contribution'] == 'review' }
@@ -198,5 +198,45 @@ class CouncilUsageTest < Minitest::Test
     assert_equal 6, reviews.size
     assert_equal 8, reviews.flat_map { |row| row['responses'] }.uniq.size
     assert_equal [COMMIT, 'b' * 40], reviews.flat_map { |row| row['commits'] }.uniq
+  end
+end
+
+class CouncilRefreshTest < Minitest::Test
+  include CouncilUsageFixture
+
+  def test_unanswered_second_turn_prevents_attribution
+    add_antigravity_step(type: 'USER_INPUT')
+    assert_match(/UNKNOWN.*antigravity/, publish['summary'])
+    assert_empty @github.writes
+  end
+
+  def test_nested_work_cannot_be_claimed_as_complete
+    add_antigravity_step(type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'invoke_subagent' }],
+                         model: 'gemini-4-argon-high', input_tokens: 100, cache_read_tokens: 10, output_tokens: 30,
+                         created_at: '2026-11-22T16:57:12Z')
+    add_delegate('codex', 1)
+    assert_match(/partial.*antigravity/, publish['summary'])
+  end
+
+  def test_council_attribution_survives_an_earlier_regular_snapshot
+    create_tables
+    add_delegate('claude-code', 1)
+    file = Shaka::ClaudeUsage.session_file(@native, environment: @env)
+    prior = Shaka::Usage.new(host: 'claude-code', files: [file], all_turns: true, turns: [],
+                             commit: COMMIT, contribution: 'review')
+    @journal.publish(prior.response_records, event: 'review')
+    assert_includes publish['summary'], '$0.05'
+    File.unlink(file)
+    assert_match(/\$0.05.*partial/, publish['summary'])
+    assert_equal 1, @journal.response_records.size
+  end
+
+  private
+
+  def add_antigravity_step(**fields)
+    create_tables
+    add_delegate('antigravity', 1)
+    file = File.join(@directory, "brain/#{@native}/.system_generated/logs/transcript.jsonl")
+    File.write(file, "\n#{JSON.generate(fields.merge(step_index: 2))}", mode: 'a')
   end
 end

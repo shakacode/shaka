@@ -13,6 +13,7 @@ module Shaka
       raise Error, INVALID unless rows.is_a?(Array) && rows.any? && rows.all? { |row| valid?(row) }
 
       @delegates = rows.uniq
+      @nested = []
       @sessions = T3Session.new(environment)
     rescue SystemCallError, JSON::ParserError, ArgumentError
       raise Error, INVALID
@@ -44,6 +45,7 @@ module Shaka
                         commit: delegate['commit'], contribution: 'review')
       return [] unless usage.single_turn?
 
+      @nested << delegate if usage.nested_gap?
       usage.response_records.each do |record|
         column = record['columns'].first
         column['label'] = "Council R#{delegate['round']} #{column['label']}"
@@ -53,10 +55,7 @@ module Shaka
     # The journal keeps the first price, including on retries after a rate change.
     # Include earlier rounds even when the native files are no longer available.
     def summary(selected, stored)
-      ids = selected.values.flatten.flat_map { |row| row['responses'] }.to_set
-      council = stored.select do |row|
-        row['columns'].first['label'].start_with?('Council R') || ids.include?(row['responses'].first)
-      end
+      council = stored.select { |row| UsageJournalColumns.council?(row['columns'].first) }
       describe(subtotal(council), missing_providers(selected))
     end
 
@@ -69,10 +68,14 @@ module Shaka
 
     def missing_providers(selected)
       selected.filter_map do |delegate, rows|
-        next if rows.any? && rows.all? { |row| UsageRows.priced?(row['columns'].first['usd']) }
+        next if !@nested.include?(delegate) && priced?(rows)
 
         "#{delegate['host']} R#{delegate['round']}"
       end
+    end
+
+    def priced?(rows)
+      rows.any? && rows.all? { |row| UsageRows.priced?(row['columns'].first['usd']) }
     end
 
     def describe(amount, missing)

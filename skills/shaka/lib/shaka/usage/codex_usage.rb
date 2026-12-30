@@ -24,10 +24,7 @@ module Shaka
       files.each { |file| read(file, turns) }
     end
 
-    def self.discover
-      file = session_file(ENV.fetch('CODEX_THREAD_ID', nil))
-      file ? [file] : []
-    end
+    def self.discover = Array(session_file(ENV.fetch('CODEX_THREAD_ID', nil)))
 
     # `codex exec --json` announces its thread first; that thread's saved session holds its token counts.
     def self.announced_session(events, environment: ENV)
@@ -113,6 +110,7 @@ module Shaka
 
     # Codex can log a turn's first response before that turn's turn_context, which then applies.
     def settle(settings)
+      note_boundary(settings['turn_id'])
       early, @pending = @pending.partition { |response| response['turn_id'] == settings['turn_id'] }
       early.each { |response| response['configuration'][1, 3] = [settings['model'], 'UNKNOWN', settings['effort']] }
     end

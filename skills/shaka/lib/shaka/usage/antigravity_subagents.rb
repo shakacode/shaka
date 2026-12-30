@@ -84,6 +84,12 @@ module Shaka
   module AntigravitySubagents
     SUBAGENT_GAP = 'Unreadable or missing subagent transcript'
 
+    def self.delegate_gaps(steps)
+      return ['Ambiguous delegate turns'] unless steps.one? { |step| AntigravityTranscript.user_input?(step) }
+
+      steps.any? { |step| step['nested'] } ? [SUBAGENT_GAP] : []
+    end
+
     def self.annotate(step, record) = AntigravitySubagentParser.annotate(step, record)
     def self.track(step, turn, slots, found) = AntigravitySubagentParser.track(step, turn, slots, found)
 

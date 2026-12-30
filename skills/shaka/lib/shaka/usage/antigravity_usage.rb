@@ -54,7 +54,10 @@ module Shaka
       return unless step?(record)
 
       step = record.slice(*KEPT)
-      subagents ? AntigravitySubagents.annotate(step, record) : step
+      return AntigravitySubagents.annotate(step, record) if subagents
+
+      step['nested'] = true if AntigravitySubagentParser.invoke_slots(record).any?
+      step
     rescue JSON::ParserError, EncodingError
       nil
     end
@@ -110,6 +113,7 @@ module Shaka
 
     def read(file)
       steps, skipped = self.class.steps(file, subagents: @include_subagents)
+      @gaps.concat(AntigravitySubagents.delegate_gaps(steps)) unless @include_subagents
       # A line that cannot be read could be a user step, so no response has a known turn.
       skipped.positive? ? unavailable : responses(steps)
     rescue SystemCallError

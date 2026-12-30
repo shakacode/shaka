@@ -83,6 +83,7 @@ module Shaka
 
     # An implementation report says plainly that it holds no reviewer usage, so a missing review report stays visible.
     def reviewer_coverage
+      return 'Council delegate usage only. Nested usage unavailable.' if @options[:council] && nested_gap?
       return 'Council delegate usage only.' if @options[:council]
 
       gaps = "Gaps: #{@source.gaps.map { |gap| gap.delete_suffix('.') }.uniq.join('; ')}." if @source.gaps.any?

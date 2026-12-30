@@ -83,7 +83,8 @@ module Shaka
       load_responses
     end
 
-    def single_turn? = @source.gaps.empty? && @source.matched_turns.uniq.one?
+    def single_turn? = @source.single_turn? && (@source.gaps - [AntigravitySubagents::SUBAGENT_GAP]).empty?
+    def nested_gap? = @source.gaps.include?(AntigravitySubagents::SUBAGENT_GAP)
 
     def report = "#{UsageRecords.begin_mark(record_identity)}\n#{report_body}#{UsageRecords::END_MARK}\n"
 

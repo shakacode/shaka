@@ -130,7 +130,7 @@ module Shaka
       records = {}
       turn = nil
       ingest = lambda do |item|
-        turn = item['promptId'] if item['type'] == 'user'
+        note_boundary(turn = item['promptId']) if item['type'] == 'user'
         records.merge!(response(item, turn)) if item['type'] == 'assistant' && !synthetic?(item)
       end
       ingest.call(record)

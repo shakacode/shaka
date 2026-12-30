@@ -27,7 +27,8 @@ Leave sections outside Shaka's markers intact. Keep private discussion out.
 
 ## Report Council costs
 
-For either type, keep a private JSON array outside the checkout. Include every requested
+During PR polish, preserve the reported subtotal and follow the [polish usage rules](finish-pr.md).
+For delivery with either type, keep a private JSON array outside the checkout. Include every requested
 delegate across rounds, using the full reviewed commit and the exact `childThreadId`
 and `childRunId` from T3. Omit the IDs for missing or remote runs. Never infer a
 session from a directory, timestamp or conversation.
@@ -38,7 +39,7 @@ session from a directory, timestamp or conversation.
 
 Use `codex`, `claude-code` or `antigravity` with that provider's local `CODEX_HOME`,
 `CLAUDE_CONFIG_DIR` or `ANTIGRAVITY_APP_DATA_DIR`. List `grok` as unavailable.
-When authorized to publish usage, run:
+With permission to publish usage, save other contributors’ [snapshots](usage-reporting.md#save-usage-on-the-pr) first, then run
 
 ```text
 shaka usage publish OWNER/REPO NUMBER --council FILE

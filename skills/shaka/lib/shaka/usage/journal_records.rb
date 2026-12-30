@@ -34,6 +34,8 @@ module Shaka
 
     def priced?(record) = record['columns'].first.values_at(*PRICED).any? { |value| value != 'UNKNOWN' }
 
+    def council?(column) = column['label'].match?(/\ACouncil R\d+ /)
+
     def merge(old, record)
       fresh = record['columns'].first
       old['columns'].first.to_h { |key, value| [key, merged_value(key, value, fresh.fetch(key), old)] }
@@ -145,6 +147,9 @@ module Shaka
 
     def merged_fields(old, record)
       columns = UsageJournalColumns.merge(old, record)
+      # A Council can identify a review already priced by a regular snapshot.
+      fresh = record['columns'].first
+      columns['label'] = fresh['label'] if UsageJournalColumns.council?(fresh) && !UsageJournalColumns.council?(columns)
       shared_label(columns, old, record)
       { 'columns' => [columns], 'commits' => (old['commits'] + record['commits']).uniq,
         'complete' => merged_complete(old, record) }
