@@ -153,10 +153,10 @@ Use Shaka with babysit-pr to watch this PR. Report failures and open review find
 
 Shaka tells your agent to check failures and review findings against the
 latest commit. For example, if a test failed before your last push, the
-agent should check the new run before recommending a retry. In T3 Code
-trials, Claude Code and Codex each resumed the same thread after a failed
-check and again after a passing replacement. You still decide whether to
-authorize fixes or replies.
+agent should check the new run before recommending a retry. If T3 offers
+PR watching, the agent can watch until the checks finish. For a time limit,
+the agent gives you a prompt to resume manually. You still decide whether
+to authorize fixes or replies.
 
 Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
 open **WIP Details** and read **Next action** to see who should act next.
