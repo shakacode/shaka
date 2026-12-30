@@ -1,5 +1,7 @@
 # Codex native follow-up
 
+In T3 Code, use [T3 PR watching](t3-code.md#watch-the-pr) instead of a heartbeat.
+
 Use this host boundary before a Codex handoff that promises automatic follow-up.
 A shell watcher detects GitHub changes; it cannot establish that Codex desktop
 will start another turn after the current turn ends. `SHAKA_WAKE`, an execution
