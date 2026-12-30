@@ -50,8 +50,8 @@ ran, and post no second start comment.
 
 ## Post daily progress
 
-Post a progress comment when the item has no start or progress comment from this task today,
-in the user's time zone, and work happened since the last one. Give what was finished, what
+Post a progress comment when the item has no start or progress comment for this task today,
+from this chat or one it took over, in the user's time zone, and work happened since the last one. Give what was finished, what
 comes next, any blocker, and the PR link once one exists. Keep it to a few lines.
 
 Post only from a turn that did work. A scheduled comment would report a stalled task as active.

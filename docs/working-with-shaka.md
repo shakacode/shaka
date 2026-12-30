@@ -206,7 +206,7 @@ If the task is free, the agent claims it:
 | Linear, Jira, Shortcut, or a similar tracker | Assigns the task to you when it can identify your account, moves it to in progress, and posts a start comment naming the chat's owner and branch |
 
 In those other trackers, the agent also posts a short progress comment on each day it
-works on the task, until its last PR merges or closes. If the comments stop, check the PR
+works on the task, until its last PR merges or closes. The start comment counts as the first day's. If the comments stop, check the PR
 or ask the task's owner; the agent may have stalled. On GitHub, the linked PR shows progress.
 
 The agent needs a connection that can write to your tracker. Without one, it tells you the
@@ -215,7 +215,8 @@ in `AGENTS.md` for every task.
 
 A claim is a visible note, not a lock. The agent checks again after posting, and if another
 chat claimed the task at the same moment, it stops and asks you. Two agents that start
-without the link can still overlap. For the least overlap, assign each task to one person before anyone starts an agent on it.
+without the link can still overlap. For the least overlap, assign each task to one person
+before anyone starts an agent on it.
 
 ## Resume unfinished work
 

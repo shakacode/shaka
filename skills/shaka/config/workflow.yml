@@ -1177,7 +1177,7 @@ always: |-
   [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>);
   if that comment is in another tracker, repeat
   [its claim](<{{package_root}}/skills/shaka/references/claim-work-item.md#claim-an-item-in-another-tracker>).
-  While that tracker claim is active, update its
+  When this task, or the one it took over, claimed an item in another tracker, update its
   [daily progress](<{{package_root}}/skills/shaka/references/claim-work-item.md#post-daily-progress>)
   before ending a turn that did work, paused, or handed over the task.
 
