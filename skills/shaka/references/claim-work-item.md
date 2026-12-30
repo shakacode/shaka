@@ -42,8 +42,8 @@ be abandoned, but only a person can release it.
 ## Claim an item in another tracker
 
 Claim once per task. When this task's active start comment is already on the item, as after an
-interruption or for its next PR, repeat the check, finish only the steps below that never
-ran, and post no second start comment.
+interruption or for its next PR, repeat the check, post no second start comment, and do only
+the later steps the item still needs. Tell the user about a refused write.
 
 1. Repeat the check above.
 2. Post one start comment with the outcome this task will deliver, the Owner value
