@@ -473,6 +473,11 @@ class CouncilGapTest < Minitest::Test
     assert_empty publish['comments']
   end
 
+  def test_quoting_a_gap_row_does_not_change_an_ordinary_estimate
+    @journal.publish([record('other')], event: 'commit')
+    assert_equal '$0.10', refreshed("~~~\n| Unmeasured Council work |\n~~~", @journal.collect)
+  end
+
   def test_refresh_preserves_a_minimum_until_a_complete_publication
     create_tables
     add_delegate('codex', 1)

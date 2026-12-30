@@ -172,7 +172,7 @@ module Shaka
     def detail(include_records: true)
       checked
       columns = counted_columns
-      columns << { 'label' => UsageRecordCarry::COUNCIL_GAP } if @spec['council_partial'] == true
+      columns << { 'label' => 'Unmeasured Council work' } if @spec['council_partial'] == true
       rows = UsageRows.new(columns, earlier: earlier_reports.any?)
       { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
     end
@@ -181,6 +181,7 @@ module Shaka
 
     def body(rows, include_records: true)
       parts = [rows.table, rows.legend, GUIDE, UsagePricing.details(pricing_pairs)]
+      parts << UsageRecordCarry::COUNCIL_GAP if @spec['council_partial'] == true
       parts << UsagePricing.concise(@note) unless @note.empty?
       parts.concat(earlier_reports)
       parts.concat(record_blocks) if include_records
