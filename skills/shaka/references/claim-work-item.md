@@ -35,8 +35,9 @@ An item assigned to the user, even one already in progress, is otherwise free. C
 a collision the user already settled. On any other, report who holds the item, since when,
 and the latest activity, then stop for the user's decision. If this task's start comment is
 already on the item, first change it to say this task stopped: edit it, or on GitHub rerun
-`start` with Stopped because `interrupted` and State naming the other owner. An old claim
-may be abandoned, but only a person can release it.
+`start` with Stopped because `interrupted` and State naming the other owner. If the user then
+gives this task the item, change that comment back to active before editing. An old claim may
+be abandoned, but only a person can release it.
 
 ## Claim an item in another tracker
 
