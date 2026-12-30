@@ -20,8 +20,8 @@ module Shaka
 
     def publish(journal)
       stored = journal.response_records
-      selected = @delegates.to_h { |delegate| [delegate, responses(delegate)] }
-      records = charges(selected, council_rows(stored))
+      selected = selections(council_rows(stored))
+      records = selected.values.flatten.compact
       comments = records.empty? ? [] : journal.publish(records, event: 'review')
       stored = journal.response_records unless records.empty?
       report(selected, council_rows(stored), journal.collect(stored)).merge('comments' => comments)
@@ -29,18 +29,28 @@ module Shaka
 
     private
 
-    # Resolve competing claims before writing anything. A missing ID is a coverage gap,
-    # and a copied response cannot establish which delegate incurred the charge.
-    def charges(selected, stored)
-      counts = selected.values.flatten.map { |row| key(row) }.tally
-      selected.flat_map do |delegate, rows|
-        rows.select do |row|
-          next false if row['responses'].empty?
-
-          old = stored[key(row)]
-          old ? attributed?(old, delegate) : counts[key(row)] == 1
-        end
+    # A saved attribution rules out other rounds. Remaining competing claims are
+    # gaps, even when two delegates claim the same saved charge in one round.
+    def selections(stored)
+      claims = @delegates.to_h do |delegate|
+        rows = responses(delegate).map { |row| eligible(row, delegate, stored[key(row)]) }
+        [delegate, rows]
       end
+      undisputed(claims)
+    end
+
+    def undisputed(claims)
+      counts = claims.values.flatten.compact.map { |row| key(row) }.tally
+      claims.transform_values do |rows|
+        rows.map { |row| row if row && counts[key(row)] == 1 }
+      end
+    end
+
+    def eligible(row, delegate, old)
+      return if row['responses'].empty?
+      return if old && !attributed?(old, delegate)
+
+      row
     end
 
     def key(row) = row.values_at('host', 'responses')
@@ -97,11 +107,11 @@ module Shaka
 
     def missing_providers(selected, stored)
       selected.filter_map do |delegate, rows|
-        saved = rows.map { |row| stored[key(row)] }
+        saved = rows.map { |row| row && stored[key(row)] }
         next if priced?(saved, delegate)
 
         "#{delegate['host']} R#{delegate['round']}"
-      end
+      end.uniq
     end
 
     def priced?(rows, delegate)

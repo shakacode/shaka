@@ -437,6 +437,18 @@ end
 class CouncilCopyTest < Minitest::Test
   include CouncilUsageFixture
 
+  def test_a_saved_charge_cannot_cover_two_claims_with_the_same_round_and_commit
+    create_tables
+    add_delegate('claude-code', 1)
+    publish
+    add_delegate('claude-code', 1)
+    copy_first_response
+    result = publish
+    assert_match(/0.05.*partial.*claude-code R1/, result['summary'])
+    assert_empty result['comments']
+    assert result['usage']['council_partial']
+  end
+
   def test_disputed_response_has_no_first_writer_but_distinct_work_still_counts
     create_tables
     add_copies
