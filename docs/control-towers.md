@@ -55,8 +55,9 @@ Install Shaka's T3 Code control towers with --with-t3-towers in each provider's 
 
 Each T3 repository needs [team settings](settings-guide.md#use-individual-or-team-settings)
 committed on its default branch. Repository towers work independently, even
-when a master exists. They coordinate dependencies directly with each other
-and ask you when a repository has no tower or priorities conflict.
+when a master exists. For work across repositories, your tower reads the other
+towers’ decisions and checks the issues and PRs. It recommends an order or
+asks you if a tower is missing or the order is unclear. It sends no messages.
 
 If you ask for a master, it can coordinate threads across providers
 in the same T3 Code environment that expose `T3CODE_THREAD_ID` and T3's native thread
