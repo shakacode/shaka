@@ -100,23 +100,26 @@ missing or stale answer. If inconclusive, report the uncertainty and leave the t
 
 ## Watch the PR
 
-When Tstack’s `babysit-pr` is active, apply its [scope and triage rules](t3-babysit-pr.md)
-before acting, including on wakes. Check ownership, the live head, checks
-and [trusted feedback](public-comments-safety.md) on each pass. A watch
-grants no permission to edit or merge.
+On each pass, including wakes, check ownership, the live head, checks
+and [trusted feedback](public-comments-safety.md). When Tstack’s `babysit-pr`
+is active, apply its [scope and triage rules](t3-babysit-pr.md) before acting.
+A watch grants no permission to edit or merge.
 
-Keep the workflow’s handoff and attention rules, including QA and CI review.
-Omit `--woken-by`. When the user requests monitoring or T3 requires it,
-handle existing feedback first. If still waiting in the owning thread:
+When the user requests monitoring or T3 requires it, handle existing feedback
+first. For delivery, keep the handoff and attention rules, including QA and
+CI review. Omit `--woken-by`. For report-only monitoring, change only the
+thread’s watch and report in chat.
 
-- Reuse this PR’s active watch across pushes and wakes. Otherwise call
-  `watch_pull_request` with the PR URL. Use `until: checks` for a handoff
-  after checks or `until: merged` when responsible through merge.
-- End the turn with the watch active. Skip `shaka pr watch`, polling and
-  companion wait scripts.
+If a watch is requested or required and work still needs a wake, reuse the
+owning thread’s active watch across pushes. Only when none is active, call
+`watch_pull_request` in that thread with the PR URL. To follow a failed run
+through a replacement, use `until: merged` and stop explicitly at handoff.
+End the turn with the watch active. Skip `shaka pr watch`, polling and
+companion wait scripts.
 
-If watching is unavailable or fails, report the gap. Before asking a
-question, reporting a blocker or handing back, call `unwatch_pull_request`
-on this thread’s active watch. Use [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
-in WIP Details and the reply when watching fails or ends. For report-only
-tasks, give the fallback in chat alone.
+Before a question, blocker, transfer or handoff (including Ask), call
+`unwatch_pull_request` on this thread’s active watch. Report unavailable,
+failed or interrupted watches and use the manual fallback instead. Keep [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
+for missing CI notifications and for comments and reviews even during a
+CI watch. Name the person checking GitHub and give the resume prompt in
+WIP Details and the reply, or in chat alone for report-only work.
