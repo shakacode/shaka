@@ -234,8 +234,8 @@ fields as WIP Details, applies `wip.include_checkout_path`, refuses a PR number,
 keys the comment by owner tag, so a rerun replaces it and a new owner posts its own.
 Post it once; after the PR exists, its WIP Details is the record.
 Before and after posting, [check for another owner](claim-work-item.md#check-for-another-owner).
-On a collision the user has not settled, unless this task's start comment is the earlier, rerun `start` with Stopped because `interrupted`
-and State naming that owner, then report the collision before any edit.
+When a collision after posting stops the task, rerun `start` with Stopped because
+`interrupted` and State naming the other owner.
 
 The note records state. It is not a lock or authorization, and the read/write gap
 still allows a race. Maintainer confirmation prevents competing owners.
