@@ -19,12 +19,12 @@ module Shaka
     end
 
     def publish(journal)
-      stored = council_rows(journal.response_records)
-      selected = selections(stored)
+      stored = journal.response_records
+      selected = selections(council_rows(stored))
       records = selected.values.flatten
       comments = records.empty? ? [] : journal.publish(records, event: 'review')
-      stored = council_rows(journal.response_records) unless records.empty?
-      { 'comments' => comments, 'summary' => summary(selected, stored) }
+      stored = journal.response_records unless records.empty?
+      report(selected, council_rows(stored), journal.collect(stored)).merge('comments' => comments)
     end
 
     private
@@ -44,17 +44,18 @@ module Shaka
       files = @delegates.to_h { |delegate| [delegate, @sessions.file(delegate)] }
       counts = files.values.tally
       files.to_h do |delegate, file|
-        rows = file && counts[file] == 1 ? responses(delegate, file) : []
-        [delegate, compatible(rows, stored, delegate)]
+        rows = file ? responses(delegate, file) : []
+        [delegate, compatible(rows, stored, delegate, counts[file] > 1)]
       end
     end
 
     # Ordinary snapshots can share a response and add other commits. Keep the reviewed SHA distinct.
     def attribution(delegate) = "Council R#{delegate['round']} #{delegate['commit'].downcase} "
 
-    def compatible(rows, index, delegate)
+    def compatible(rows, index, delegate, ambiguous)
       rows.each do |row|
         old = index[row.values_at('host', 'responses')]
+        return [] if ambiguous && !old
         return [] if old && !old.dig('columns', 0, 'label').start_with?(attribution(delegate))
       end
       rows
@@ -79,8 +80,10 @@ module Shaka
 
     # The journal keeps the first price, including on retries after a rate change.
     # Include earlier rounds even when the native files are no longer available.
-    def summary(selected, stored)
-      describe(subtotal(stored.values), missing_providers(selected, stored))
+    def report(selected, stored, usage)
+      missing = missing_providers(selected, stored)
+      usage['council_partial'] = true if missing.any?
+      { 'summary' => describe(subtotal(stored.values), missing), 'usage' => usage }
     end
 
     def subtotal(council)

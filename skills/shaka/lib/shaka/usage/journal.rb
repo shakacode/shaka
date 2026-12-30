@@ -133,9 +133,9 @@ module Shaka
 
     def response_records = UsageJournalRecords.combine(stored_records)
 
-    def collect
+    def collect(records = response_records)
       { 'note' => 'Durable PR snapshots; each native response is counted once. Native usage remains PARTIAL.',
-        'records' => UsageJournalSummary.compact(response_records) }
+        'records' => UsageJournalSummary.compact(records) }
     end
 
     # Whether a trusted snapshot measured a response for this commit, so handoff can tell if the head's usage is
@@ -143,6 +143,8 @@ module Shaka
     # raises on the conflicts `collect` refuses, so a journal no successor can read never passes.
     def covers?(commit)
       response_records.any? do |record|
+        next if UsageColumnCheck.council?(record['columns'].first)
+
         record['responses'].any? && record['commits'].any? { |named| named.casecmp?(commit) }
       end
     end

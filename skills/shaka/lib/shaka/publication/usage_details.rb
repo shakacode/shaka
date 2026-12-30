@@ -21,18 +21,6 @@ module Shaka
 
     private
 
-    # Hosts count input differently, so rows only combine reports from one host.
-    # The contribution orders the rows; neither key reaches the hidden record.
-    def hosted(columns, identity)
-      unless identity
-        raise Error,
-              'A carried usage record has an unreadable identity; restore or remove it in the PR body.'
-      end
-
-      check_council_overlap(columns, identity)
-      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
-    end
-
     # A carried aggregate cannot be split into individual prices. Refuse to count it twice.
     def check_council_overlap(columns, identity)
       council = columns.any? { |column| UsageColumnCheck.council?(column) }
@@ -44,6 +32,12 @@ module Shaka
 
         @seen_responses[key] = council
       end
+    end
+
+    def parse_hidden(text)
+      JSON.parse(text)
+    rescue JSON::ParserError
+      raise Error, 'A carried usage record has unreadable columns; restore or remove it in the PR body.'
     end
 
     def columns(value)
@@ -135,7 +129,7 @@ module Shaka
     SUMMARY = 'Usage and cost'
     GUIDE = '[Understand the columns and accounting rules](https://shaka.shakacode.com/docs/reference/usage-and-cost).'
     REQUIRED = %w[note records].freeze
-    OPTIONAL = %w[carried].freeze
+    OPTIONAL = %w[carried council_partial].freeze
     # Each record's columns ride in a comment, so a later publish can put them back in the table.
     HIDDEN = /^<!-- usage-columns (.*) -->$/
 
@@ -149,6 +143,7 @@ module Shaka
       checked
       @seen_responses = {}
       columns = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) } + carried_columns
+      columns << { 'label' => 'Unmeasured Council work' } if @spec['council_partial'] == true
       rows = UsageRows.new(columns, earlier: earlier_reports.any?)
       { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
     end
@@ -203,10 +198,16 @@ module Shaka
       end
     end
 
-    def parse_hidden(text)
-      JSON.parse(text)
-    rescue JSON::ParserError
-      raise Error, 'A carried usage record has unreadable columns; restore or remove it in the PR body.'
+    # Hosts count input differently, so rows only combine reports from one host.
+    # The contribution orders the rows; neither key reaches the hidden record.
+    def hosted(columns, identity)
+      unless identity
+        raise Error,
+              'A carried usage record has an unreadable identity; restore or remove it in the PR body.'
+      end
+
+      check_council_overlap(columns, identity)
+      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
     end
 
     def earlier_reports = @carried.grep_v(HIDDEN)

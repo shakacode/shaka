@@ -43,11 +43,13 @@ With permission to publish usage, save other contributors’ [snapshots](usage-r
 
 ```text
 shaka usage publish OWNER/REPO NUMBER --council FILE
-shaka usage collect OWNER/REPO NUMBER
 ```
 
-Use the first result's `summary` for cost in `verification.summary` and the second
-result as `usage`. If collection has no records, use the [usual task report](usage-reporting.md)
+Copy the returned `summary` into `verification.summary` and use the returned
+`usage` object for the description. It includes the journal and marks known gaps
+with `council_partial: true` so totals show a minimum. Keep that flag when
+carrying a partial or unknown Council estimate through polish or refresh.
+If there are no records, add the [usual task report](usage-reporting.md)
 and retain the named Council gaps. Retry with the full list. A conflicting round
 or commit leaves the original charge in place and the new attribution missing.
 Keep IDs and paths private. Without

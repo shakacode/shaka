@@ -311,3 +311,37 @@ class CouncilRefreshTest < Minitest::Test
     File.write(file, "\n#{JSON.generate(fields.merge(step_index: 2))}", mode: 'a')
   end
 end
+
+class CouncilCoverageTest < Minitest::Test
+  include CouncilUsageFixture
+
+  def test_known_gap_marks_the_headline_and_total_as_minimums
+    create_tables
+    add_delegate('codex', 1)
+    @delegates << { host: 'grok', round: 1, commit: COMMIT }
+    assert_match(/partial.*grok/, publish['summary'])
+    @journal.publish([record('other')], event: 'commit')
+    detail = Shaka::UsageDetails.new(publish.fetch('usage')).detail
+    assert_equal '$0.14+', detail['estimate']
+    assert_includes detail['body'], '**Total** | $0.14+'
+  end
+
+  def test_full_retry_preserves_the_only_saved_attribution
+    create_tables
+    add_delegate('codex', 1)
+    publish
+    @delegates << @delegates.first.merge(round: 2)
+    retry_result = publish
+    assert_equal '$0.04 estimated (partial) — missing codex R2', retry_result['summary']
+    assert_empty retry_result['comments']
+  end
+
+  def test_council_alone_does_not_cover_the_handoff
+    create_tables
+    add_delegate('codex', 1)
+    publish
+    refute @journal.covers?(COMMIT)
+    @journal.publish([record('other')], event: 'commit')
+    assert @journal.covers?(COMMIT)
+  end
+end
