@@ -213,8 +213,9 @@ The agent needs a connection that can write to your tracker. Without one, it tel
 task is unclaimed and continues. To keep it from writing there, say so in your prompt, or
 in `AGENTS.md` for every task.
 
-A claim is a visible note, not a lock. The agent rereads the comments after posting, and the
-earlier claim wins, but two agents that start without the link can still overlap.
+A claim is a visible note, not a lock. The agent checks again after posting, and if another
+chat claimed the task at the same moment, it stops and asks you. Two agents that start
+without the link can still overlap.
 For the least overlap, assign each task to one person before anyone starts an agent on it.
 
 ## Resume unfinished work

@@ -1173,11 +1173,13 @@ always: |-
   [takeover procedure](<{{package_root}}/skills/shaka/references/delivery.md#recover-an-unfinished-pr>)
   governs that and orders its own check. Push the task branch with `branch push --root DIR`,
   adding `--rewrite` only for an intended rebase.
-  When resuming an issue or tracker item that has no PR yet, first
-  [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>).
-  While this task's claim in another tracker is active, post its
+  When resuming a GitHub issue that has no PR yet, first
+  [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>);
+  for an item in another tracker, first repeat
+  [its claim](<{{package_root}}/skills/shaka/references/claim-work-item.md#claim-an-item-in-another-tracker>).
+  While that tracker claim is active, update its
   [daily progress](<{{package_root}}/skills/shaka/references/claim-work-item.md#post-daily-progress>)
-  before ending a turn that did work.
+  before ending a turn that did work, paused, or handed over the task.
 
   Before ending any turn on a task that owns an open PR, run the saved helper's
   `handoff OWNER/REPO NUMBER --head SHA --root DIR --ref SHA`. For a task known to

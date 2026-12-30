@@ -10,14 +10,14 @@ with `comments OWNER/REPO ISSUE --issue`. Each of these is a collision:
 
 - An assignee other than the user.
 - A linked open PR that this task does not own.
-- An active start comment with another owner tag, unless this task's own active start comment
-  is earlier. The same person can run two chats, so compare tags as well as people.
+- An active start comment with another owner tag, earlier or later than this task's own. The
+  same person can run two chats, so compare tags as well as people.
 - In another tracker, a started status with no assignee, unless this task's active start
   comment is on the item.
 
 A start comment stays active until its work merges or closes, or its owner's comments say it
 stopped or was handed over. When this task's own comments say so, stop until the user gives
-the item back.
+the item back, then edit the latest one to say the task resumed.
 
 An item assigned to the user, even one already in progress, is otherwise free. Continue past
 a collision the user already settled. On any other, report who holds the item, since when,
