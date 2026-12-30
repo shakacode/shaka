@@ -21,17 +21,27 @@ module Shaka
 
     private
 
-    # A carried aggregate cannot be split into individual prices. Refuse to count it twice.
-    def check_council_overlap(columns, identity)
-      council = columns.any? { |column| UsageColumnCheck.council?(column) }
-      identity['responses'].uniq.each do |response|
-        key = [identity['host'], response]
-        if @seen_responses.key?(key) && (council || @seen_responses[key])
-          raise Error, 'Council usage overlaps another report. Reconcile the original responses before publishing.'
-        end
+    # A legacy aggregate cannot be split into individual prices. Keep its estimate and
+    # the hidden records so later refreshes can reconcile them when coverage improves.
+    def counted_columns(reports)
+      council, ordinary = reports.partition { |columns, _| council_label(columns) }
+      seen = {}
+      (ordinary + council).flat_map { |columns, identity| hosted(columns, identity, seen) }
+    end
 
-        @seen_responses[key] = council
-      end
+    def council_label(columns)
+      columns.find { |column| UsageColumnCheck.council?(column) }&.fetch('label')
+    end
+
+    # Hosts count input differently, so rows only combine reports from one host.
+    # The contribution orders the rows; neither key reaches the hidden record.
+    def hosted(columns, identity, seen)
+      keys = identity['responses'].map { |response| [identity['host'], response] }
+      label = council_label(columns)
+      return [{ 'label' => "#{label} (overlap, excluded from total)" }] if label && keys.any? { |key| seen.key?(key) }
+
+      keys.each { |key| seen[key] = true }
+      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
     end
 
     def parse_hidden(text)
@@ -141,8 +151,7 @@ module Shaka
 
     def detail(include_records: true)
       checked
-      @seen_responses = {}
-      columns = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) } + carried_columns
+      columns = counted_columns(@records.map { |entry| entry.values_at('columns', 'identity') } + carried_reports)
       columns << { 'label' => 'Unmeasured Council work' } if @spec['council_partial'] == true
       rows = UsageRows.new(columns, earlier: earlier_reports.any?)
       { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
@@ -191,23 +200,19 @@ module Shaka
       text.to_enum(:scan, UsageRecords::BLOCK).map { Regexp.last_match[0] }
     end
 
-    def carried_columns
-      @carried.flat_map do |block|
+    def carried_reports
+      @carried.filter_map do |block|
         hidden = block[HIDDEN, 1]
-        hidden ? hosted(columns(parse_hidden(hidden)), UsageRecords.text_records(block).first) : []
-      end
-    end
+        next unless hidden
 
-    # Hosts count input differently, so rows only combine reports from one host.
-    # The contribution orders the rows; neither key reaches the hidden record.
-    def hosted(columns, identity)
-      unless identity
-        raise Error,
-              'A carried usage record has an unreadable identity; restore or remove it in the PR body.'
-      end
+        identity = UsageRecords.text_records(block).first
+        unless identity
+          raise Error,
+                'A carried usage record has an unreadable identity; restore or remove it in the PR body.'
+        end
 
-      check_council_overlap(columns, identity)
-      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
+        [columns(parse_hidden(hidden)), identity]
+      end
     end
 
     def earlier_reports = @carried.grep_v(HIDDEN)

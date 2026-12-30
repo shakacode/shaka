@@ -236,15 +236,17 @@ class CouncilRefreshTest < Minitest::Test
     assert_empty retry_result['comments']
   end
 
-  def test_partial_overlap_with_a_carried_review_refuses_a_double_charge
+  def test_overlap_preserves_the_prior_estimate_and_names_the_excluded_council_row
     create_tables
     add_delegate('claude-code', 1)
     publish
     usage = @journal.collect
     prior = description_with_extra_response(@journal.collect)
     content, = Shaka::UsageRecords.carry({ 'usage' => usage }, prior)
-    error = assert_raises(Shaka::Error) { Shaka::UsageDetails.new(content['usage']).detail }
-    assert_match(/overlap/i, error.message)
+    detail = Shaka::UsageDetails.new(content['usage']).detail
+    assert_includes detail['body'], '| **Total** | $0.10+'
+    assert_match(/Council R1 .*overlap.*excluded/, detail['body'])
+    assert_includes detail['estimate'], '$0.10+'
   end
 
   def test_unanswered_second_turn_prevents_attribution
