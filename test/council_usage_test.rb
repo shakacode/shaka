@@ -83,6 +83,7 @@ module CouncilUsageFixture
     sample = { type: 'token_usage_record', payload: { turn_id: 't', response_id: "response#{number}", usage: tokens } }
     write("sessions/2026/12/10/rollout-#{@native}.jsonl",
           [{ type: 'session_meta', payload: { id: @native, model_provider: 'openai' } },
+           { type: 'event_msg', payload: { type: 'task_started', turn_id: 't' } },
            { type: 'turn_context', payload: { turn_id: 't', model: 'gpt-6.2-sol', effort: 'high' } },
            sample, sample, sample.merge(payload: sample[:payload].merge(response_id: "next#{number}"))])
   end
@@ -203,6 +204,25 @@ end
 
 class CouncilRefreshTest < Minitest::Test
   include CouncilUsageFixture
+
+  def test_codex_task_start_without_context_is_a_boundary
+    create_tables
+    add_delegate('codex', 1)
+    file = Shaka::CodexUsage.session_file(@native, environment: @env)
+    start = { type: 'event_msg', payload: { type: 'task_started', turn_id: 'second' } }
+    File.write(file, "\n#{start.to_json}", mode: 'a')
+    assert_match(/UNKNOWN.*codex/, publish['summary'])
+    assert_empty @github.writes
+  end
+
+  def test_claude_sidecar_is_a_gap_without_reading_it
+    create_tables
+    add_delegate('claude-code', 1)
+    transcript(@directory, "#{@native}/subagents/agent.jsonl", [prompt('turn'), priced_reply('nested', 100_000)])
+    assert_match(/\$0.05.*partial.*claude-code/, publish['summary'])
+    assert_empty publish['comments']
+    assert_equal 1, @journal.response_records.size
+  end
 
   def test_unanswered_second_turn_prevents_attribution
     add_antigravity_step(type: 'USER_INPUT')

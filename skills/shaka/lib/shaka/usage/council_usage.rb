@@ -40,9 +40,13 @@ module Shaka
       files.to_h { |delegate, file| [delegate, file && counts[file] == 1 ? responses(delegate, file) : []] }
     end
 
+    def sidecars?(delegate, file)
+      delegate['host'] == 'claude-code' && Dir.glob('subagents/*.jsonl', base: file.delete_suffix('.jsonl')).any?
+    end
+
     def responses(delegate, file)
       usage = Usage.new(host: delegate['host'], files: [file], turns: [], all_turns: true, council: true,
-                        commit: delegate['commit'], contribution: 'review')
+                        commit: delegate['commit'], contribution: 'review', nested: sidecars?(delegate, file))
       return [] unless usage.single_turn?
 
       @nested << delegate if usage.nested_gap?

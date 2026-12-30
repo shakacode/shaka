@@ -84,7 +84,7 @@ module Shaka
     end
 
     def single_turn? = @source.single_turn? && (@source.gaps - [AntigravitySubagents::SUBAGENT_GAP]).empty?
-    def nested_gap? = @source.gaps.include?(AntigravitySubagents::SUBAGENT_GAP)
+    def nested_gap? = @options[:nested] || @source.gaps.include?(AntigravitySubagents::SUBAGENT_GAP)
 
     def report = "#{UsageRecords.begin_mark(record_identity)}\n#{report_body}#{UsageRecords::END_MARK}\n"
 

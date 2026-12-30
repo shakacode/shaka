@@ -64,7 +64,7 @@ module Shaka
 
     def read(file, turns)
       start_source
-      File.foreach(file, encoding: 'UTF-8') { |line| consume(parse(line)) }
+      File.foreach(file, encoding: 'UTF-8') { |line| parse(line) }
       note_readable(@records)
       selected = selected_turns(turns)
       @gaps << 'Unreadable or unidentifiable records' if @all_turns && selected.size != @records.size
@@ -87,13 +87,12 @@ module Shaka
     end
 
     def consume(record)
-      return unless record
-
       payload = record['payload']
       case record['type']
       when 'session_meta'
         @provider = payload['model_provider']
         @versions << payload['cli_version']
+      when 'event_msg' then note_boundary(payload['turn_id']) if payload['type'] == 'task_started'
       when 'turn_context' then settle(@context = payload.slice('turn_id', 'model', 'effort'))
       when 'token_usage_record' then @records << response(record)
       end
@@ -117,7 +116,7 @@ module Shaka
 
     def parse(line)
       record = JSON.parse(line) if line.valid_encoding?
-      return record if record.is_a?(Hash) && record['payload'].is_a?(Hash)
+      return consume(record) if record.is_a?(Hash) && record['payload'].is_a?(Hash)
 
       unreadable
     rescue JSON::ParserError, EncodingError
