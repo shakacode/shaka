@@ -97,6 +97,26 @@ module Shaka
     end
   end
 
+  # Check conflicts across all responses, but save ordinary handoff evidence independently
+  # of the Council label. Collection still folds both snapshots into one charge.
+  module UsageJournalSnapshots
+    module_function
+
+    def council?(row) = UsageColumnCheck.council?(row['columns'].first)
+
+    def unpublished(stored, incoming)
+      previous = stored.group_by { |row| council?(row) }
+      groups = incoming.group_by { |row| council?(row) }
+      UsageJournalRecords.combine(stored + incoming) if (previous.keys | groups.keys).size > 1
+      groups.flat_map { |kind, rows| changes(previous.fetch(kind, []), rows) }
+    end
+
+    def changes(stored, incoming)
+      previous = UsageJournalRecords.combine(stored)
+      UsageJournalRecords.combine(previous + incoming).reject { |record| previous.include?(record) }
+    end
+  end
+
   # Appends immutable snapshots. Concurrent publishers never replace a shared PR body.
   class UsageJournal
     V1_MARK = '<!-- shaka:usage-journal:v1 -->'
@@ -146,7 +166,7 @@ module Shaka
       UsageJournalRecords.combine(snapshots)
       # A later Council label cannot revoke the original contributor's handoff.
       snapshots.any? do |record|
-        next if UsageColumnCheck.council?(record['columns'].first)
+        next if UsageJournalSnapshots.council?(record)
 
         record['responses'].any? && record['commits'].any? { |named| named.casecmp?(commit) }
       end
@@ -162,8 +182,7 @@ module Shaka
       return [] if publishable.empty?
 
       normalized = publishable.map { |record| UsageJournalCodec.canonical(record) }
-      previous = response_records
-      UsageJournalRecords.combine(previous + normalized).reject { |record| previous.include?(record) }
+      UsageJournalSnapshots.unpublished(stored_records, normalized)
     end
 
     # An empty complete read found no responses and cannot satisfy handoff; keep incomplete unreadable gaps.

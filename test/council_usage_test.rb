@@ -344,6 +344,18 @@ class CouncilCoverageTest < Minitest::Test
     assert_empty retry_result['comments']
   end
 
+  def test_later_ordinary_snapshot_adds_handoff_evidence_without_another_charge
+    create_tables
+    add_delegate('codex', 1)
+    publish
+    records = ordinary_responses
+    @journal.publish(records, event: 'handoff')
+    assert @journal.covers?('c' * 40)
+    refute @journal.covers?(COMMIT)
+    assert_empty @journal.publish(records, event: 'handoff')
+    assert_equal '$0.04 estimated (complete for listed delegates)', publish['summary']
+  end
+
   def test_council_alone_does_not_cover_the_handoff
     create_tables
     add_delegate('codex', 1)
@@ -351,5 +363,14 @@ class CouncilCoverageTest < Minitest::Test
     refute @journal.covers?(COMMIT)
     @journal.publish([record('other')], event: 'commit')
     assert @journal.covers?(COMMIT)
+  end
+
+  private
+
+  def ordinary_responses
+    file = Shaka::CodexUsage.session_file(@native, environment: @env)
+    usage = Shaka::Usage.new(host: 'codex', files: [file], all_turns: true, turns: [],
+                             commit: 'c' * 40, contribution: 'review')
+    usage.response_records
   end
 end
