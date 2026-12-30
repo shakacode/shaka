@@ -15,6 +15,8 @@ module Shaka
       usage if usage.is_a?(Hash)
     end
 
+    COUNCIL_GAP = 'Unmeasured Council work'
+
     # Only carry may fill `carried`, and only from a same-repository PR body it checked.
     def without_caller_carry(content)
       usage = structured_usage(content)
@@ -27,6 +29,8 @@ module Shaka
       region = Publishing.managed_region(existing)
       return [content, stats] unless region
 
+      # A plain journal refresh has no delegate list. Only an explicit coverage result clears the gap.
+      usage = { 'council_partial' => true }.merge(usage) if region.include?("| #{COUNCIL_GAP} |")
       usage = with_inherited_commits(usage, fresh, records.text_records(region))
       kept = records.carried(region, '', stats, identities(usage))
       usage = usage.merge('carried' => UsagePricing.inline(kept, blocks(region)).join("\n\n")) unless kept.empty?

@@ -21,13 +21,16 @@ module Shaka
     def publish(journal)
       stored = journal.response_records
       selected = selections(council_rows(stored))
-      records = selected.values.flatten
+      records = charges(selected)
       comments = records.empty? ? [] : journal.publish(records, event: 'review')
       stored = journal.response_records unless records.empty?
       report(selected, council_rows(stored), journal.collect(stored)).merge('comments' => comments)
     end
 
     private
+
+    # A missing counter carries no response identity. Keep the gap in coverage only.
+    def charges(selected) = selected.values.flatten.reject { |row| row['responses'].empty? }
 
     def valid?(row)
       row.is_a?(Hash) && %w[codex claude-code antigravity grok].include?(row['host']) &&
@@ -54,6 +57,8 @@ module Shaka
 
     def compatible(rows, index, delegate, ambiguous)
       rows.each do |row|
+        next if row['responses'].empty?
+
         old = index[row.values_at('host', 'responses')]
         return [] if ambiguous && !old
         return [] if old && !old.dig('columns', 0, 'label').start_with?(attribution(delegate))
@@ -82,7 +87,7 @@ module Shaka
     # Include earlier rounds even when the native files are no longer available.
     def report(selected, stored, usage)
       missing = missing_providers(selected, stored)
-      usage['council_partial'] = true if missing.any?
+      usage['council_partial'] = missing.any?
       { 'summary' => describe(subtotal(stored.values), missing), 'usage' => usage }
     end
 

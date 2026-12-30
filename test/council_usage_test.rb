@@ -391,3 +391,45 @@ class CouncilOverlapTest < Minitest::Test
     [Shaka::Publishing::OPEN_MARK, body, Shaka::Publishing::CLOSE_MARK].join("\n")
   end
 end
+
+class CouncilGapTest < Minitest::Test
+  include CouncilUsageFixture
+
+  def test_counterless_responses_do_not_conflict_across_rounds
+    create_tables
+    add_incomplete_round(1)
+    assert_match(/0.02.*partial.*codex R1/, publish['summary'])
+    add_incomplete_round(2)
+    assert_match(/0.04.*partial.*codex R1.*codex R2/, publish['summary'])
+    assert_empty publish['comments']
+  end
+
+  def test_refresh_preserves_a_minimum_until_a_complete_publication
+    create_tables
+    add_delegate('codex', 1)
+    @journal.publish([record('other')], event: 'commit')
+    @delegates << { host: 'grok', round: 1, commit: COMMIT }
+    prior = partial_report
+    assert_equal '$0.14+', refreshed(prior, @journal.collect)
+    @delegates.pop
+    assert_equal '$0.14', refreshed(prior, publish['usage'])
+  end
+
+  private
+
+  def partial_report = Shaka::UsageDetails.new(publish['usage']).detail['body']
+
+  def refreshed(prior, usage)
+    body = [Shaka::Publishing::OPEN_MARK, prior, Shaka::Publishing::CLOSE_MARK].join("\n")
+    content, = Shaka::UsageRecords.carry({ 'usage' => usage }, body)
+    Shaka::UsageDetails.new(content['usage']).detail['estimate']
+  end
+
+  def add_incomplete_round(round)
+    add_delegate('codex', round)
+    file = Shaka::CodexUsage.session_file(@native, environment: @env)
+    lines = File.readlines(file).map { |line| JSON.parse(line) }
+    lines.last['payload']['usage'] = {}
+    File.write(file, lines.map(&:to_json).join("\n"))
+  end
+end

@@ -152,7 +152,7 @@ module Shaka
     def detail(include_records: true)
       checked
       columns = counted_columns(@records.map { |entry| entry.values_at('columns', 'identity') } + carried_reports)
-      columns << { 'label' => 'Unmeasured Council work' } if @spec['council_partial'] == true
+      columns << { 'label' => UsageRecordCarry::COUNCIL_GAP } if @spec['council_partial'] == true
       rows = UsageRows.new(columns, earlier: earlier_reports.any?)
       { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
     end
