@@ -15,9 +15,9 @@ with `comments OWNER/REPO ISSUE --issue`. Each of these is a collision:
 - In another tracker, a started status with no assignee, unless this task's active start
   comment is on the item.
 
-A start comment stays active until the task's last PR merges or closes, or its owner's comments
-say it stopped or was handed over. When a merged PR leaves that unclear, ask. When this task's own comments say so, stop until the user gives
-the item back, then edit the latest one to say the task resumed.
+A start comment stays active until the task's last PR merges or closes, or its owner's
+comments say it stopped. If a merged PR leaves that unclear, or this task's own comments say
+it stopped, ask the user who holds the item.
 
 An item assigned to the user, even one already in progress, is otherwise free. Continue past
 a collision the user already settled. On any other, report who holds the item, since when,
@@ -39,10 +39,10 @@ ran, and post no second start comment.
 1. Repeat the check above.
 2. Post one start comment with the outcome this task will deliver, the Owner value
    [WIP Details](delivery.md#recover-an-unfinished-pr) uses, and the branch, noting that it
-   is not pushed yet. If posting fails and the item, read again, lacks the comment, make
-   no other write, report that the item is unclaimed, and continue.
-3. Repeat the check. On a collision that stops the task, first edit your comment to say this
-   task stopped.
+   is not pushed yet.
+3. Repeat the check, even if posting failed. On a collision that stops the task, first edit
+   your comment, if it posted, to say this task stopped. With no collision and no comment on
+   the item, make no other write, report that the item is unclaimed, and continue.
 4. Assign the item to the user when it has no assignee. When the connection signs in as a bot
    and the user's own tracker account is unclear, leave it unassigned and tell the user.
 5. Move an item that has not started to the team's in-progress status. When several
@@ -50,15 +50,12 @@ ran, and post no second start comment.
 
 ## Post daily progress
 
-Post a progress comment when the item has no start or progress comment for this task today,
-from this chat or one it took over, in the user's time zone, and work happened since the last one. Give what was finished, what
+Post a progress comment when the item has no start or progress comment from this task today,
+in the user's time zone, and work happened since the last one. Give what was finished, what
 comes next, any blocker, and the PR link once one exists. Keep it to a few lines.
-
-After taking the task over from another chat, make the first of these a start comment that
-gives this chat's Owner value and branch.
 
 Post only from a turn that did work. A scheduled comment would report a stalled task as active.
 
-When the task pauses, is handed over, or is abandoned, add that to this task's latest comment
-by editing it, so the next person knows whether the item is free. Stop when the task's last
-PR merges or closes; the tracker's own rules move the status then.
+When the task pauses, or stops because it was abandoned or moved to another chat, add that to
+its latest comment by editing it, so the next person knows whether the item is free. Stop
+posting when the task's last PR merges or closes; the tracker's own rules move the status then.

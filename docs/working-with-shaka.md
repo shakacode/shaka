@@ -210,6 +210,10 @@ works on the task, until its last PR merges or closes. The start comment counts 
 first day's. If the comments stop, check the PR or ask the task's owner; the agent may
 have stalled. On GitHub, the linked PR shows progress.
 
+To move a task to another chat, tell the new chat that it has the task now. Otherwise, it
+finds the first chat's start comment and asks you. If the task already has a PR, the new
+chat updates the PR and posts no daily comments on the tracker.
+
 The agent needs a connection that can write to your tracker. Without one, it tells you the
 task is unclaimed and continues. To keep it from writing there, say so in your prompt, or
 in `AGENTS.md` for every task.

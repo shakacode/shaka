@@ -1177,9 +1177,9 @@ always: |-
   [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>);
   if that comment is in another tracker, repeat
   [its claim](<{{package_root}}/skills/shaka/references/claim-work-item.md#claim-an-item-in-another-tracker>).
-  When this task, or the one it took over, claimed an item in another tracker, update its
+  When this task claimed an item in another tracker, update its
   [daily progress](<{{package_root}}/skills/shaka/references/claim-work-item.md#post-daily-progress>)
-  before ending a turn that did work, paused, or handed over the task.
+  before ending a turn that did work, or that paused or stopped the task.
 
   Before ending any turn on a task that owns an open PR, run the saved helper's
   `handoff OWNER/REPO NUMBER --head SHA --root DIR --ref SHA`. For a task known to
