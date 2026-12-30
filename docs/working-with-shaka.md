@@ -203,7 +203,7 @@ If the task is free, the agent claims it:
 | Where the task lives | What the agent does |
 | --- | --- |
 | GitHub issue | Posts a start comment naming the chat and branch; leaves the assignee alone |
-| Linear, Jira, Shortcut, or a similar tracker | Assigns the task to you, moves it to in progress, and posts a start comment naming the chat's owner and branch |
+| Linear, Jira, Shortcut, or a similar tracker | Assigns the task to you when it can identify your account, moves it to in progress, and posts a start comment naming the chat's owner and branch |
 
 In those other trackers, the agent also posts a short progress comment on each day it
 works on the task, until its last PR merges or closes. If the comments stop, check the PR

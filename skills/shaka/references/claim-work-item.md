@@ -12,7 +12,8 @@ with `comments OWNER/REPO ISSUE --issue`. Each of these is a collision:
 - A start comment with another owner tag, unless this task's start comment is earlier. The
   same person can run two chats, so compare tags as well as people. Ignore a comment whose
   work was merged, closed, stopped, or handed over.
-- In another tracker, a started status with no assignee.
+- In another tracker, a started status with no assignee, unless this task's start comment is
+  on the item.
 
 An item assigned to the user, even one already in progress, is otherwise free. Continue past
 a collision the user already settled. On any other, report who holds the item, since when,
@@ -27,8 +28,9 @@ trusted `AGENTS.md` declines, and use only the connection that read the item. In
 comment, begin with the workflow's AI identity line, and leave out local paths and any
 detail or link the item's readers are not authorized to see.
 
-Claim once per task. When this task's start comment is already on the item, as when it
-starts its next PR, only repeat the check.
+Claim once per task. When this task's start comment is already on the item, as after an
+interruption or for its next PR, repeat the check, finish only the steps below that never
+ran, and post no second start comment.
 
 1. Repeat the check above.
 2. Post one start comment with the outcome this task will deliver, the Owner value
