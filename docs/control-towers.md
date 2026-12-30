@@ -54,7 +54,11 @@ Install Shaka's T3 Code control towers with --with-t3-towers in each provider's 
 ```
 
 Each T3 repository needs [team settings](settings-guide.md#use-individual-or-team-settings)
-committed on its default branch. One master can coordinate threads across providers
+committed on its default branch. Repository towers work independently, even
+when a master exists. They coordinate dependencies directly with each other
+and ask you when a repository has no tower or priorities conflict.
+
+If you ask for a master, it can coordinate threads across providers
 in the same T3 Code environment that expose `T3CODE_THREAD_ID` and T3's native thread
 tools. In live runs, a Codex master has verified a repository tower set up in Claude
 Code. Tower setup in Antigravity and Cursor threads is unverified.
@@ -70,10 +74,12 @@ same app, or reuse your existing master.
   If the master replies without acknowledging it, run `$rct` again in the same
   repository chat.
   Until you start pairing, standalone chats can continue local work.
-- **Claude Code, Antigravity and T3 Code** — The master verifies existing
+- **Claude Code and Antigravity** — The master verifies existing
   towers from their setup records. For later additions, rerun the master
-  command after the repository chat finishes setup. T3 Code needs this only if
-  verification is still pending.
+  command after the repository chat finishes setup.
+- **T3 Code** — Repository towers skip master registration. To check new
+  towers, rerun `/mct-t3` (or `$mct-t3` in Codex) in the master after their
+  setup finishes. Ask for the master when you want it to coordinate a decision.
 
 If you retire the master, the repository chats keep working. In Codex, run `$rct`
 again in any chat still waiting for its acknowledgment. If setup reports

@@ -230,12 +230,22 @@ proof of ownership, authorization, or completion.
 
 ## Select work interactively
 
-Local work in a standalone RCT needs no new master search. Before recommending
-or starting work that depends on another repository (including direct assignments),
-refresh master discovery. Stop on unresolved ownership. On Codex desktop, if
-the discovered master has not acknowledged this RCT, stop and ask the user
-to run `$rct` here. Bring ordering and dependency decisions to the verified
-master or, without one, to the user. Keep each delivery with its repository owner.
+Keep each delivery with its repository owner. Local work needs no master search.
+Before recommending or starting work that depends on another repository
+(including direct assignments), stop on unresolved ownership.
+
+- **T3 Code** — Use [T3 Code discovery](#discover-t3-code-towers) to check
+  active RCT candidates for each repository involved. Stop and report duplicate
+  owners or unresolved claims. If the user explicitly requests a master,
+  check active `MCT — Shaka` threads and bring the decision to the sole
+  verified master. Stop and report a missing, ambiguous or unverified match.
+  Otherwise, coordinate ordering directly with the verified peer RCTs.
+  Ask the user if a peer is missing or priorities conflict.
+- **Other hosts** — Refresh master discovery. On Codex desktop, if the
+  discovered master has not acknowledged this RCT, stop and ask the user
+  to run `$rct` here. Bring ordering and dependency decisions to the verified
+  master or, without one, to the user.
+
 After successful setup give a read-only
 recommendation from a fresh read of live issues, PRs, tracker relationships, and
 any native task ownership the host exposes, not from the setup-time inventory.
@@ -375,7 +385,7 @@ Before recommending or preparing work, reconcile GitHub's open PRs and branches
 with live threads. Page through `t3_thread_list({ allProjects: true, limit: 100 })`
 and inspect each non-archived candidate's native workspace (`worktreePath` when
 set, otherwise `workspaceRoot` via `t3_project_read` for its `projectId`) using
-the same canonical Git top-level and remote check as registration so worktree-only
+the same canonical Git top-level and remote check as setup so worktree-only
 threads are not missed. Read matching threads with `t3_thread_read` to confirm
 their assignment, branch, and linked PR. Exclude this tower thread and verified master
 or repository tower threads. During read-only triage and before preparing a delivery
@@ -451,8 +461,8 @@ On Linear, use native blocked/blocking issue relations
 cannot represent, and keep it human-readable. GitHub PRs hold implementation,
 validation, review, walkthrough, usage, and final-state evidence. Link them to
 their source issue when sharing is authorized. RCT and delivery transcripts are
-working views, not canonical portfolio state. When present, the MCT coordinates
-cross-repository priorities. Each repository's issue and PR facts remain in that repository or its
+working views, not canonical portfolio state. Follow [interactive selection](#select-work-interactively)
+for cross-repository priorities. Each repository's issue and PR facts remain in that repository or its
 selected project tracker.
 
 ## Choose models for tower work
