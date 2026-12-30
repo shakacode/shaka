@@ -122,7 +122,7 @@ class CouncilUsageTest < Minitest::Test
     sql("INSERT INTO orchestration_v2_projection_provider_turns VALUES ('private-2', 'other', 'other', 'completed')")
     @delegates << { host: 'antigravity', round: 1, commit: COMMIT }
     assert_match(/\$0.04.*partial.*claude-code.*antigravity/, publish['summary'])
-    assert_equal(['codex'], @journal.collect['records'].map { |row| row['host'] })
+    assert_equal(%w[codex codex], @journal.collect['records'].map { |row| row['host'] })
   end
 
   def test_unavailable_host_never_falls_back_to_the_calling_session
@@ -191,12 +191,13 @@ class CouncilUsageTest < Minitest::Test
     rows = @journal.collect['records']
     reviews = rows.select { |row| row['contribution'] == 'review' }
     assert_review_rows(reviews)
-    assert_includes Shaka::UsageDetails.new(@journal.collect).detail['body'], '**Total** | $0.32'
+    body = Shaka::UsageDetails.new(@journal.collect).detail['body']
+    assert_equal 6, body.scan(/^\| Council R/).size
+    assert_includes body, '**Total** | $0.32'
     refute_match(/SENSITIVE|private-|Local adversarial|#{Regexp.escape(@directory)}|#{@native}/, JSON.generate(rows))
   end
 
   def assert_review_rows(reviews)
-    assert_equal 6, reviews.size
     assert_equal 8, reviews.flat_map { |row| row['responses'] }.uniq.size
     assert_equal [COMMIT, 'b' * 40], reviews.flat_map { |row| row['commits'] }.uniq
   end
@@ -236,19 +237,6 @@ class CouncilRefreshTest < Minitest::Test
     assert_empty retry_result['comments']
   end
 
-  def test_overlap_preserves_the_prior_estimate_and_names_the_excluded_council_row
-    create_tables
-    add_delegate('claude-code', 1)
-    publish
-    usage = @journal.collect
-    prior = description_with_extra_response(@journal.collect)
-    content, = Shaka::UsageRecords.carry({ 'usage' => usage }, prior)
-    detail = Shaka::UsageDetails.new(content['usage']).detail
-    assert_includes detail['body'], '| **Total** | $0.10+'
-    assert_match(/Council R1 .*overlap.*excluded/, detail['body'])
-    assert_includes detail['estimate'], '$0.10+'
-  end
-
   def test_unanswered_second_turn_prevents_attribution
     add_antigravity_step(type: 'USER_INPUT')
     assert_match(/UNKNOWN.*antigravity/, publish['summary'])
@@ -285,14 +273,6 @@ class CouncilRefreshTest < Minitest::Test
   end
 
   private
-
-  def description_with_extra_response(usage)
-    row = usage['records'].first
-    row['responses'] << 'other'
-    row['columns'].first.merge!('label' => 'Claude review', 'usd' => '$0.10')
-    body = Shaka::UsageDetails.new(usage).detail['body']
-    [Shaka::Publishing::OPEN_MARK, body, Shaka::Publishing::CLOSE_MARK].join("\n")
-  end
 
   def ordinary_snapshot
     create_tables
@@ -374,5 +354,40 @@ class CouncilCoverageTest < Minitest::Test
     usage = Shaka::Usage.new(host: 'codex', files: [file], all_turns: true, turns: [],
                              commit: 'c' * 40, contribution: 'review')
     usage.response_records
+  end
+end
+
+class CouncilOverlapTest < Minitest::Test
+  include CouncilUsageFixture
+
+  def test_overlap_preserves_the_prior_estimate_and_names_the_excluded_council_row
+    prior = overlapping_review
+    content, = Shaka::UsageRecords.carry({ 'usage' => @journal.collect }, prior)
+    detail = Shaka::UsageDetails.new(content['usage']).detail
+    assert_includes detail['body'], '| **Total** | $0.35+'
+    assert_match(/Council R1 .*overlap.*excluded/, detail['body'])
+    assert_includes detail['estimate'], '$0.35+'
+  end
+
+  private
+
+  def overlapping_review
+    create_tables
+    add_delegate('claude-code', 1)
+    publish
+    prior = description_with_extra_response
+    add_delegate('claude-code', 1)
+    @journal.publish([record('first'), record('second')], event: 'commit')
+    assert_includes publish['summary'], '$0.10 estimated'
+    prior
+  end
+
+  def description_with_extra_response
+    usage = @journal.collect
+    row = usage['records'].first
+    row['responses'] << 'other'
+    row['columns'].first.merge!('label' => 'Claude review', 'usd' => '$0.10')
+    body = Shaka::UsageDetails.new(usage).detail['body']
+    [Shaka::Publishing::OPEN_MARK, body, Shaka::Publishing::CLOSE_MARK].join("\n")
   end
 end

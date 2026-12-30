@@ -154,8 +154,10 @@ module Shaka
     def response_records = UsageJournalRecords.combine(stored_records)
 
     def collect(records = response_records)
+      # The table groups Council rows after checking each response against earlier PR estimates.
+      council, ordinary = records.partition { |row| UsageJournalSnapshots.council?(row) }
       { 'note' => 'Durable PR snapshots; each native response is counted once. Native usage remains PARTIAL.',
-        'records' => UsageJournalSummary.compact(records) }
+        'records' => UsageJournalSummary.compact(ordinary) + council }
     end
 
     # Whether a trusted snapshot measured a response for this commit, so handoff can tell if the head's usage is
