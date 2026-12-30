@@ -10,8 +10,9 @@ with `comments OWNER/REPO ISSUE --issue`. Each of these is a collision:
 
 - An assignee other than the user.
 - A linked open PR that this task does not own.
-- An active start comment with another owner tag, earlier or later than this task's own. The
-  same person can run two chats, so compare tags as well as people.
+- An active start comment with another owner tag, earlier or later than this task's own, or
+  one you cannot match to this task. The same person can run two chats, so compare tags as
+  well as people.
 - In another tracker, a started status with no assignee, unless this task's active start
   comment is on the item.
 
@@ -41,8 +42,9 @@ ran, and post no second start comment.
    [WIP Details](delivery.md#recover-an-unfinished-pr) uses, and the branch, noting that it
    is not pushed yet.
 3. Repeat the check, even if posting failed. On a collision that stops the task, first edit
-   your comment, if it posted, to say this task stopped. With no collision and no comment on
-   the item, make no other write, report that the item is unclaimed, and continue.
+   your comment, if it posted, to say this task stopped. With no collision but without
+   your start comment on the item, make no other write, report that the item is unclaimed,
+   and continue.
 4. Assign the item to the user when it has no assignee. When the connection signs in as a bot
    and the user's own tracker account is unclear, leave it unassigned and tell the user.
 5. Move an item that has not started to the team's in-progress status. When several
