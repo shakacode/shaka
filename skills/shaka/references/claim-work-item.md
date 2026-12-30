@@ -9,11 +9,14 @@ Read the item's assignee, status, comments, and linked PRs. Read GitHub issue co
 with `comments OWNER/REPO ISSUE --issue`. Each of these is a collision:
 
 - An assignee other than the user.
-- A start comment with another owner tag, unless this task's start comment is earlier. The
-  same person can run two chats, so compare tags as well as people. Ignore a comment whose
-  work was merged, closed, stopped, or handed over.
-- In another tracker, a started status with no assignee, unless this task's start comment is
-  on the item.
+- A linked open PR that this task does not own.
+- An active start comment with another owner tag, unless this task's own active start comment
+  is earlier. The same person can run two chats, so compare tags as well as people.
+- In another tracker, a started status with no assignee, unless this task's active start
+  comment is on the item.
+
+A start comment stays active until its work merges or closes, or its owner's comments say it
+stopped or was handed over. This task's own claim ends the same way.
 
 An item assigned to the user, even one already in progress, is otherwise free. Continue past
 a collision the user already settled. On any other, report who holds the item, since when,
@@ -28,7 +31,7 @@ trusted `AGENTS.md` declines, and use only the connection that read the item. In
 comment, begin with the workflow's AI identity line, and leave out local paths and any
 detail or link the item's readers are not authorized to see.
 
-Claim once per task. When this task's start comment is already on the item, as after an
+Claim once per task. When this task's active start comment is already on the item, as after an
 interruption or for its next PR, repeat the check, finish only the steps below that never
 ran, and post no second start comment.
 
