@@ -95,6 +95,12 @@ module CouncilUsageFixture
              created_at: '2026-11-22T16:57:11Z', cache_read_tokens: 0, output_tokens: 20 }])
   end
 
+  def token_only(usage)
+    row = usage['records'].first
+    column = row['columns'].first.merge('label' => 'review', 'usd' => 'UNKNOWN')
+    row.merge('responses' => ['other'], 'columns' => [column])
+  end
+
   def write(path, records)
     file = File.join(@directory, path)
     FileUtils.mkdir_p(File.dirname(file))
@@ -394,6 +400,16 @@ class CouncilOverlapTest < Minitest::Test
     assert_equal '$0.15+', detail['estimate']
   end
 
+  def test_token_only_record_cannot_complete_a_council_replacement_of_a_priced_bundle
+    create_tables
+    add_delegate('claude-code', 1)
+    usage = publish['usage']
+    prior = description_with_extra_response
+    usage['records'].push(token_only(usage), record('implementation'))
+    content, = Shaka::UsageRecords.carry({ 'usage' => usage }, prior)
+    assert_equal '$0.20+', Shaka::UsageDetails.new(content['usage']).detail['estimate']
+  end
+
   def test_overlap_preserves_the_prior_estimate_and_names_the_excluded_council_row
     prior = overlapping_review
     content, = Shaka::UsageRecords.carry({ 'usage' => @journal.collect }, prior)
@@ -463,6 +479,25 @@ end
 
 class CouncilGapTest < Minitest::Test
   include CouncilUsageFixture
+
+  def test_contradictory_claude_session_ids_disqualify_a_single_turn
+    create_tables
+    add_delegate('claude-code', 1)
+    messages = [prompt('turn').merge(sessionId: @native),
+                priced_reply('reply1', 10_000).merge(sessionId: SecureRandom.uuid)]
+    transcript(@directory, "#{@native}.jsonl", messages)
+    assert_match(/UNKNOWN.*claude-code R1/, publish['summary'])
+    assert_empty @github.writes
+  end
+
+  def test_contradictory_codex_session_ids_disqualify_a_single_turn
+    create_tables
+    add_delegate('codex', 1)
+    file = Shaka::CodexUsage.session_file(@native, environment: @env)
+    File.open(file, 'a') { |io| io.puts JSON.generate(type: 'session_meta', payload: { id: SecureRandom.uuid }) }
+    assert_match(/UNKNOWN.*codex R1/, publish['summary'])
+    assert_empty @github.writes
+  end
 
   def test_counterless_responses_do_not_conflict_across_rounds
     create_tables

@@ -90,6 +90,7 @@ module Shaka
       payload = record['payload']
       case record['type']
       when 'session_meta'
+        note_session(payload['id'])
         @provider = payload['model_provider']
         @versions << payload['cli_version']
       when 'event_msg' then note_boundary(payload['turn_id']) if payload['type'] == 'task_started'

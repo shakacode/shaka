@@ -18,12 +18,19 @@ module Shaka
     def matched_turns = @matched_turns || []
 
     # Council delegates must have only one turn, even if a later prompt got no response.
-    def single_turn? = matched_turns.uniq.one? && (!@boundaries || @boundaries == matched_turns.uniq)
+    def single_turn?
+      !@mixed_sessions && matched_turns.uniq.one? && (!@boundaries || @boundaries == matched_turns.uniq)
+    end
 
     # Whether any source held an identified response in an identified turn, whatever was selected.
     def readable_turns? = @readable_turns || false
 
     private
+
+    def note_session(id)
+      @session ||= id
+      @mixed_sessions = true if id != @session
+    end
 
     def note_boundary(turn)
       @boundaries ||= []

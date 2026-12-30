@@ -32,12 +32,33 @@ module Shaka
       # A plain journal refresh has no delegate list. Only an explicit coverage result clears the gap.
       usage = { 'council_partial' => true }.merge(usage) if region.include?(COUNCIL_GAP)
       usage = with_inherited_commits(usage, fresh, records.text_records(region))
-      kept = records.carried(region, '', stats, identities(usage))
+      kept = records.carried(region, '', stats, replacement_groups(usage))
       usage = usage.merge('carried' => UsagePricing.inline(kept, blocks(region)).join("\n\n")) unless kept.empty?
       [content.merge('usage' => usage), stats]
     end
 
     def identities(usage) = Array(usage['records']).map { |fields| identity!(without_columns(fields)) }
+
+    # Ordinary refreshes can replace their own reports. When Council responses fill
+    # out a bundle, token-only rows cannot establish coverage of its saved price.
+    def replacement_groups(usage)
+      fresh = identities(usage)
+      rows = fresh.zip(Array(usage['records']))
+      council, ordinary = rows.partition { |_, row| council_row?(row) }
+      return [fresh] if council.empty?
+
+      priced = ordinary.select { |_, row| priced_row?(row) }
+      [ordinary.map(&:first), (council + priced).map(&:first)]
+    end
+
+    def priced_row?(row)
+      row['columns'].is_a?(Array) && row['columns'].all? { |c| c.is_a?(Hash) && UsageRows.priced?(c['usd']) }
+    end
+
+    def council_row?(row)
+      column = row['columns'].first if row['columns'].is_a?(Array)
+      column.is_a?(Hash) && column['label'].is_a?(String) && UsageColumnCheck.council?(column)
+    end
 
     # Only a block that passed the identity and shape checks may lend its note, so a dropped one is never read.
     def blocks(region)
