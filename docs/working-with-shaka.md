@@ -206,8 +206,8 @@ If the task is free, the agent claims it:
 | Linear, Jira, Shortcut, or a similar tracker | Assigns the task to you, moves it to in progress, and posts a start comment naming the chat's owner and branch |
 
 In those other trackers, the agent also posts a short progress comment on each day it
-works on the task, until the PR merges or closes. If the comments stop, check the PR or ask
-the task's owner; the agent may have stalled. On GitHub, the linked PR shows progress.
+works on the task, until its last PR merges or closes. If the comments stop, check the PR
+or ask the task's owner; the agent may have stalled. On GitHub, the linked PR shows progress.
 
 The agent needs a connection that can write to your tracker. Without one, it tells you the
 task is unclaimed and continues. To keep it from writing there, say so in your prompt, or

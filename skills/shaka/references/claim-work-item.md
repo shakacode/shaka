@@ -30,9 +30,9 @@ trusted `AGENTS.md` declines, and use only the connection that read the item.
    uses, and the branch. Say that the branch is not pushed yet. Leave out local paths and
    anything the item's readers should not see. If the comment fails, make no other write,
    report that the item is unclaimed, and continue.
-3. Read the item again. The earliest active start comment holds it. If another task's came
-   first, or someone else is now the assignee, edit your comment to say this task stopped
-   and report the collision before any edit.
+3. Repeat the check. Between two active start comments, the earlier holds the item. On a
+   collision the user has not settled, edit your comment to say this task stopped and report
+   the collision before any edit.
 4. Assign the item to the user when it has no assignee. When the connection signs in as a bot
    and the user's own tracker account is unclear, leave it unassigned and tell the user.
 5. Move an item that has not started to the team's in-progress status. When several
@@ -46,6 +46,6 @@ blocker, and the PR link once one exists. Keep it to a few lines.
 
 Post only from a turn that did work. A scheduled comment would report a stalled task as active.
 
-When the task pauses, is handed over, or is abandoned before a PR exists, add that to this
+When the task pauses, is handed over, or is abandoned, add that to this
 task's latest comment by editing it, so the next person knows the item is free or waiting.
-Stop once the PR merges or closes; the tracker's own rules move the status then.
+Stop when the task's last PR merges or closes; the tracker's own rules move the status then.
