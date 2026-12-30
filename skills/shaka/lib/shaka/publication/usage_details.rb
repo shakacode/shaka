@@ -26,12 +26,12 @@ module Shaka
     def counted_columns
       council, ordinary = @reports.partition { |report| report['columns'].any? { |c| UsageColumnCheck.council?(c) } }
       seen = Hash.new([].freeze)
-      (ordinary + council).flat_map { |report| hosted(report['columns'], report['identity'], seen) }
+      (ordinary + council).flat_map { |report| counted_report(report['columns'], report['identity'], seen) }
     end
 
     # Hosts count input differently, so rows only combine reports from one host.
     # The contribution orders the rows; neither key reaches the hidden record.
-    def hosted(columns, identity, seen)
+    def counted_report(columns, identity, seen)
       keys = response_keys(identity)
       overlap = keys.flat_map { |key| seen[key] }.uniq
       counted = columns.map { |column| without_overlap(column, overlap) }
