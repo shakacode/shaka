@@ -3,6 +3,15 @@
 A claim shows people and other agents that a task is taken before its PR exists. It is a
 note, not a lock.
 
+## Stay within the write limits
+
+These limits cover every write below. A user's request to work on an item authorizes comments
+on it and, in another tracker, setting its assignee and status. Leave every other field alone.
+Skip a write that the user or trusted `AGENTS.md` declines, and tell the user about any stale
+comment that leaves. Use only the connection that read the item. In every comment, begin with
+the workflow's AI identity line, and leave out local paths and any detail or link the item's
+readers are not authorized to see.
+
 ## Check for another owner
 
 Read the item's assignee, status, comments, and linked PRs. Read GitHub issue comments
@@ -30,12 +39,6 @@ may be abandoned, but only a person can release it.
 
 ## Claim an item in another tracker
 
-A user's request to work on an item authorizes these writes to that item: its assignee, its
-status, and the comments below. Leave every other field alone. Skip a write that the user or
-trusted `AGENTS.md` declines, and use only the connection that read the item. In every
-comment, begin with the workflow's AI identity line, and leave out local paths and any
-detail or link the item's readers are not authorized to see.
-
 Claim once per task. When this task's active start comment is already on the item, as after an
 interruption or for its next PR, repeat the check, finish only the steps below that never
 ran, and post no second start comment.
@@ -53,8 +56,8 @@ ran, and post no second start comment.
 
 ## Post daily progress
 
-Within the write limits above, post a progress comment when the item has no start or progress
-comment from this task today, in the user's time zone, and work happened since the last one. Give what was finished, what
+Post a progress comment when the item has no start or progress comment from this task today,
+in the user's time zone, and work happened since the last one. Give what was finished, what
 comes next, any blocker, and the PR link once one exists. Keep it to a few lines.
 
 Post only from a turn that did work. A scheduled comment would report a stalled task as active.
