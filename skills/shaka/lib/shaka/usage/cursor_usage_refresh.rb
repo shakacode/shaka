@@ -90,7 +90,7 @@ module Shaka
       end
 
       def stored_usage(usage)
-        kept = usage.slice('note', 'records', 'carried', 'council_partial')
+        kept = usage.slice('note', 'records', 'carried')
         raise Error, 'Cursor usage refresh expected usage records.' unless kept['records'].is_a?(Array)
 
         kept
