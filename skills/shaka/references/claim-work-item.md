@@ -39,8 +39,8 @@ ran, and post no second start comment.
 1. Repeat the check above.
 2. Post one start comment with the outcome this task will deliver, the Owner value
    [WIP Details](delivery.md#recover-an-unfinished-pr) uses, and the branch, noting that it
-   is not pushed yet. If the comment fails, make no other write, report that the item is
-   unclaimed, and continue.
+   is not pushed yet. If posting fails and the item, read again, lacks the comment, make
+   no other write, report that the item is unclaimed, and continue.
 3. Repeat the check. On a collision that stops the task, first edit your comment to say this
    task stopped.
 4. Assign the item to the user when it has no assignee. When the connection signs in as a bot
@@ -53,6 +53,9 @@ ran, and post no second start comment.
 Post a progress comment when the item has no start or progress comment for this task today,
 from this chat or one it took over, in the user's time zone, and work happened since the last one. Give what was finished, what
 comes next, any blocker, and the PR link once one exists. Keep it to a few lines.
+
+After taking the task over from another chat, make the first of these a start comment that
+gives this chat's Owner value and branch.
 
 Post only from a turn that did work. A scheduled comment would report a stalled task as active.
 
