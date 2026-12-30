@@ -360,6 +360,16 @@ end
 class CouncilOverlapTest < Minitest::Test
   include CouncilUsageFixture
 
+  def test_no_current_rate_reuses_the_exact_ordinary_journal_price
+    create_tables
+    add_delegate('claude-code', 1)
+    save_ordinary_price
+    assert_includes publish['summary'], '$0.05 estimated (complete for listed delegates)'
+    assert_empty publish['comments']
+    assert @journal.covers?('b' * 40)
+    refute @journal.covers?(COMMIT)
+  end
+
   def test_missing_rate_cannot_replace_a_price_saved_only_in_the_description
     create_tables
     add_delegate('claude-code', 1)
@@ -394,9 +404,21 @@ class CouncilOverlapTest < Minitest::Test
 
   private
 
-  def without_rate(prior)
+  def unpriced_file
     rows = [prompt('turn'), reply('reply1', 10_000)]
     transcript(@directory, "#{@native}.jsonl", rows.map { |row| row.merge(sessionId: @native) })
+  end
+
+  def save_ordinary_price
+    usage = Shaka::Usage.new(host: 'claude-code', files: [unpriced_file], all_turns: true, turns: [],
+                             commit: 'b' * 40, contribution: 'review')
+    row = usage.response_records.first
+    row['columns'].first['usd'] = '$0.05'
+    @journal.publish([row], event: 'review')
+  end
+
+  def without_rate(prior)
+    unpriced_file
     body = [Shaka::Publishing::OPEN_MARK, prior, Shaka::Publishing::CLOSE_MARK].join("\n")
     content, = Shaka::UsageRecords.carry({ 'usage' => publish['usage'] }, body)
     Shaka::UsageDetails.new(content['usage']).detail
