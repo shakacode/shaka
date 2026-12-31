@@ -34,7 +34,7 @@ Keep each question understandable without opening another document.
 | Situation | Action |
 | --- | --- |
 | Task or checkout is missing | Ask for the description or repository path. |
-| Another PR or owner covers the work | Report it and stop unless the user authorized comparison or takeover. |
+| Another open PR, pushed branch, or recorded PR owner covers the work | Report it and stop unless the user authorized comparison or takeover. |
 | Repository policy is missing | Inspect scripts and CI; ask only for choices the evidence cannot establish. |
 | Merge preference is unset | Ask early; default to Ask without an answer. Reuse authority already granted for this scope. |
 | Model or effort needs selection | Follow the planning checkpoint below. |
