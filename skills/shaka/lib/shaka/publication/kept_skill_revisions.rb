@@ -52,8 +52,8 @@ module Shaka
     def uses(entries, record, fields) = entries.select { |entry| entry.slice(*fields) == record.slice(*fields) }
 
     def only_revision(rows)
-      revisions = rows.map { |row| row['revision'] }.uniq
-      revisions.first if revisions.one? && revisions != [UNKNOWN]
+      revisions = rows.map { |row| row['revision'].to_s.strip }.uniq
+      revisions.first if revisions.one? && !['', UNKNOWN].include?(revisions.first)
     end
 
     # A fork author can edit the body, so a fork's rows are never carried, as with provenance. The generated

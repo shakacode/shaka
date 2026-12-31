@@ -103,6 +103,14 @@ class KeptSkillRevisionsTest < Minitest::Test
     assert_equal [FIRST], revisions
   end
 
+  def test_a_cell_someone_blanked_on_github_is_not_a_revision
+    publish_skills(skill('revision' => FIRST))
+    @body = @body.sub(FIRST, '')
+    publish_skills(skill)
+
+    assert_equal ['UNKNOWN'], revisions
+  end
+
   def test_a_fork_keeps_no_published_revision
     publish_skills(skill('revision' => FIRST))
     publish_skills(skill, fork: true)
