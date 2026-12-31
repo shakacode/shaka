@@ -9,7 +9,7 @@ require 'shaka/usage/publisher_attribution'
 class ModelNameTest < Minitest::Test
   include ProvenanceHistoryFixture
 
-  FAMILIES = %w[GPT-6 gpt-6 gpt-6.2 gpt6 gpt-10 GPT Codex claude claude-5 claude-5-6 Opus claude-opus
+  FAMILIES = %w[GPT-6 gpt-6 gpt-6.2 gpt-6-2 gpt6 gpt-10 GPT Codex claude claude-5 claude-5-6 Opus claude-opus
                 gemini gemini-4
                 Gemini4 Claude5 Grok].push('GPT 6', 'Claude Opus').freeze
   MODELS = %w[gpt-6-sol gpt-6-astra gpt-6.2-sol gpt-6.3-astra gpt-5 gpt-5.4 gpt-5.6-terra gpt-5.3-codex
@@ -47,6 +47,8 @@ class ModelNameTest < Minitest::Test
     typed = { 'identity' => {}, 'provenance' => PUBLIC_PROVENANCE.merge('active_model' => 'GPT-6') }
     error = assert_raises(Shaka::Error) { Shaka::PublisherAttribution.prepare(typed, environment: {}) }
     assert_includes error.message, 'active_model: GPT-6 names a model family'
+    writer = { 'identity' => { 'model' => 'GPT-6' } }
+    assert_raises(Shaka::Error) { Shaka::PublisherAttribution.prepare(writer, environment: {}) }
 
     observed = { 'provider' => 'openai', 'model' => 'gpt-7', 'effort' => 'high' }
     unread = PUBLIC_PROVENANCE.merge('active_model' => 'UNKNOWN', 'active_effort' => 'high')

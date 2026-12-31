@@ -6,11 +6,9 @@ module Shaka
   # Tells a model family, such as the GPT-6 that Codex's own prompt names, from a model a host can run.
   # It knows families only; a full ID it has never seen passes, so a new model needs no change here.
   module ModelName
+    VERSION = /-?\d+(?:[.-]\d+)?/
     # Bare GPT names through GPT-5 were real models. From GPT-6 on, every model adds a name such as gpt-6-sol.
-    FAMILY = /\A(?:codex|grok
-                 |gpt(?:-?(?:[6-9]|\d{2,})(?:\.\d+)?)?
-                 |gemini(?:-?\d+(?:\.\d+)?)?
-                 |claude(?:-?\d+(?:[.-]\d+)?)?
+    FAMILY = /\A(?:codex|grok|(?:gemini|claude)(?:#{VERSION})?|gpt(?:(?!-?[1-5](?:\D|\z))#{VERSION})?
                  |(?:claude-)?(?:opus|sonnet|haiku|fable))\z/ix
 
     module_function
