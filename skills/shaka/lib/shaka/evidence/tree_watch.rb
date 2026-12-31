@@ -9,12 +9,39 @@ require_relative 'windows_check'
 
 module Shaka
   module Evidence
+    # A binary buffer for one pipe. Hold at most three trailing bytes when a switch to
+    # another stream would split a UTF-8 character. Never transcode or discard non-text.
+    class OutputBuffer
+      CHUNK_SIZE = 8192
+      LIMIT = 256 * 1024
+      PARTIAL = /(?:[\xc2-\xdf]|[\xe0-\xef][\x80-\xbf]?|[\xf0-\xf4][\x80-\xbf]{0,2})\z/n
+
+      def initialize
+        @bytes = ''.b
+      end
+
+      # Drop one block on overflow so tiny reads never move the whole buffer per byte.
+      def append(chunk)
+        @bytes << chunk.b
+        @bytes.slice!(0, CHUNK_SIZE) if @bytes.bytesize > LIMIT
+      end
+
+      def shift(closing)
+        size = [CHUNK_SIZE, @bytes.bytesize].min
+        return if size.zero?
+
+        unless closing && size == @bytes.bytesize
+          suffix = @bytes.byteslice([0, size - 3].max...size)
+          size -= suffix[PARTIAL].to_s.bytesize
+        end
+        @bytes.slice!(0, size) if size.positive?
+      end
+    end
+
     # Streams check output onto standard error through bounded per-stream buffers and one writer thread.
     # Once a stream's buffer fills, its oldest chunks drop with one truncation notice so a stalled stderr
     # pipe cannot stall the check or let stdout evict stderr diagnostics, while notices keep priority.
     class OutputSink
-      CHUNK_SIZE = 8192
-      LANE_LIMIT = 256 * 1024
       KILL_WAIT_SECONDS = 1
       TRUNCATED_NOTICE = "shaka: check output truncated\n"
 
@@ -22,7 +49,7 @@ module Shaka
         @io = io
         @closing = false
         @lost = false
-        @lanes = { err: ''.b, out: ''.b }
+        @lanes = { err: OutputBuffer.new, out: OutputBuffer.new }
         @notices = []
         @lock = Mutex.new
         @ready = ConditionVariable.new
@@ -34,7 +61,7 @@ module Shaka
 
       # Keep draining the child even when the destination breaks.
       def copy(stream, lane: :out)
-        loop { enqueue(stream.readpartial(CHUNK_SIZE), lane) }
+        loop { enqueue(stream.readpartial(OutputBuffer::CHUNK_SIZE), lane) }
       rescue EOFError
         nil
       rescue IOError, SystemCallError
@@ -49,9 +76,12 @@ module Shaka
       # Flushes queued output up to TIMEOUT seconds, then terminates a still-blocked writer.
       # Killing mid-write may cut the in-flight chunk; any loss is recorded in #truncated?.
       def close(timeout:)
-        @writer.join(timeout) if begin_close
-      ensure
-        abort_writer if @writer.alive?
+        # Let queued stop warnings drain even when an interrupt arrives during the join.
+        Thread.handle_interrupt(Object => :never) do
+          @writer.join(timeout) if begin_close
+        ensure
+          abort_writer if @writer.alive?
+        end
       end
 
       private
@@ -70,15 +100,7 @@ module Shaka
       end
 
       def enqueue(chunk, lane)
-        publish do
-          buffer = @lanes.fetch(lane)
-          buffer << chunk.b
-          next if buffer.bytesize <= LANE_LIMIT
-
-          # Drop a block at a time so tiny reads do not move the entire buffer per byte.
-          buffer.slice!(0, CHUNK_SIZE)
-          record_loss
-        end
+        publish { record_loss if @lanes.fetch(lane).append(chunk) }
       end
 
       def record_loss
@@ -87,21 +109,17 @@ module Shaka
       end
 
       def begin_close
-        Thread.handle_interrupt(Object => :never) do
-          @lock.synchronize do
-            next if @closing
+        @lock.synchronize do
+          next if @closing
 
-            @closing = true
-            @ready.signal
-          end
+          @closing = true
+          @ready.signal
         end
       end
 
       def abort_writer
-        Thread.handle_interrupt(Object => :never) do
-          disable_queues
-          @writer.kill
-        end
+        disable_queues
+        @writer.kill
         @writer.join(KILL_WAIT_SECONDS)
       end
 
@@ -109,7 +127,7 @@ module Shaka
         @lock.synchronize do
           @lost = true
           @closing = true
-          @lanes.each_value(&:clear)
+          @lanes.clear
           @notices.clear
         end
       end
@@ -136,9 +154,7 @@ module Shaka
       end
 
       def shift_available
-        return @notices.shift unless @notices.empty?
-
-        @lanes.each_value.find { |buffer| !buffer.empty? }&.slice!(0, CHUNK_SIZE)
+        @notices.shift || @lanes[:err]&.shift(@closing) || @lanes[:out]&.shift(@closing)
       end
     end
 
@@ -185,14 +201,19 @@ module Shaka
       # Streams the check's output and errors to standard error while it runs.
       # An interrupt waits until the sink is assigned, so the ensure always closes its writer.
       def run(stderr: $stderr)
-        @stderr = stderr
-        Thread.handle_interrupt(Object => :never) { @sink = OutputSink.new(stderr) }
-        @windows ? run_windows : run_posix
-      ensure
-        @sink&.close(timeout: DRAIN_SECONDS)
+        result = run_check(stderr)
+        result.with(output_truncated: @sink.truncated?)
       end
 
       private
+
+      # Close once, after either platform has reported any stop limitation.
+      def run_check(stderr)
+        Thread.handle_interrupt(Object => :never) { @sink = OutputSink.new(stderr) }
+        @windows ? run_windows : run_posix
+      ensure
+        @sink&.close(timeout: @drain_timeout || DRAIN_SECONDS)
+      end
 
       def run_posix
         Open3.popen3(*@command, chdir: @root, pgroup: true) do |input, output, error, waiter|
@@ -222,18 +243,17 @@ module Shaka
       def outcome(waiter, readers)
         changed = watch(waiter, readers)
         drain_output(readers, changed)
-        Outcome.new(status: status(waiter, changed), changed_tree: changed, limitation: @limitation,
-                    output_truncated: @sink.truncated?)
+        Outcome.new(status: status(waiter, changed), changed_tree: changed, limitation: @limitation)
       end
 
       def drain_output(readers, changed)
-        return readers.each(&:join).tap { @sink.close(timeout: DRAIN_SECONDS) } unless changed
+        return readers.each(&:join) unless changed
 
         deadline = clock + DRAIN_SECONDS
         # A descendant that left the group can keep a pipe open after the stop, so a stopped
         # check's output is whatever arrived shortly after it.
         @sink.truncate unless LocalReviewProcess.join_before_deadline(readers, deadline)
-        @sink.close(timeout: [deadline - clock, 0.2].max)
+        @drain_timeout = [deadline - clock, 0.2].max
       end
 
       def start_readers(output, error)
@@ -274,24 +294,13 @@ module Shaka
         tree
       end
 
-      # An interrupt during close can leave the original writer gone before Windows reports
-      # survivors. Give that warning its own bounded attempt, never a synchronous stderr write.
-      def report_limitation
-        message = "shaka: #{@limitation}\n"
-        return if @sink.warn(message)
-
-        warning = OutputSink.new(@stderr)
-        warning.warn(message)
-        warning.close(timeout: 0.2)
-      end
-
       # An interrupt waits for the bounded stop and its report, so it cannot leave the leader half
       # stopped or the limitation unsaid.
       def stop_windows
         Thread.handle_interrupt(Object => :never) do
           @stopped = true
           @limitation = @check.stop
-          report_limitation if @limitation
+          @sink.warn("shaka: #{@limitation}\n") if @limitation
         end
       end
     end

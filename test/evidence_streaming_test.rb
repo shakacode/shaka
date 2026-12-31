@@ -353,6 +353,14 @@ class EvidenceOutputSinkTest < Minitest::Test
     assert_overflow_output(limit)
   end
 
+  def test_an_interrupt_during_close_preserves_a_queued_stop_warning
+    while_stalled do |release|
+      @sink.warn(Shaka::Evidence::WindowsCheck::LIMITATION)
+      interrupt_close(release)
+    end
+    assert_includes @output.string, Shaka::Evidence::WindowsCheck::LIMITATION
+  end
+
   def test_late_copy_reports_loss_after_clean_close
     @sink.close(timeout: 2)
     refute_predicate @sink, :truncated?
@@ -397,6 +405,18 @@ class EvidenceOutputSinkTest < Minitest::Test
     assert_operator @output.string.bytesize, :<=, (2 * limit) + Shaka::Evidence::OutputSink::TRUNCATED_NOTICE.bytesize
   end
 
+  def interrupt_close(release)
+    @sink.define_singleton_method(:begin_close) do
+      super().tap do
+        next if release.closed?
+
+        Thread.current.raise(Interrupt)
+        release.close
+      end
+    end
+    assert_raises(Interrupt) { @sink.close(timeout: 5) }
+  end
+
   def stall_writer(entered, release)
     @output.define_singleton_method(:write) do |bytes|
       entered << true
@@ -411,9 +431,49 @@ class EvidenceOutputSinkTest < Minitest::Test
     release = Queue.new
     stall_writer(entered, release)
     assert entered.pop(timeout: 5)
-    yield
+    yield release
   ensure
     release.close
     @sink.close(timeout: 5)
+  end
+end
+
+# The writer can switch pipes between any two reads, including in the middle of a character.
+class EvidenceEncodingTest < Minitest::Test
+  def test_stream_switch_does_not_split_a_utf8_character
+    output = StringIO.new
+    writes = observe_writes(output)
+    sink = Shaka::Evidence::OutputSink.new(output)
+    interleave_bytes(sink, writes)
+    sink.close(timeout: 2)
+    assert_equal 'progresserroré'.b, output.string.b
+    refute_predicate sink, :truncated?
+  ensure
+    sink&.close(timeout: 2)
+  end
+
+  def test_binary_suffix_flushes_unchanged_at_close
+    output = StringIO.new
+    sink = Shaka::Evidence::OutputSink.new(output)
+    bytes = "\xFF\xF0\x9F\x98".b
+    sink.copy(StringIO.new(bytes))
+    sink.close(timeout: 2)
+    assert_equal bytes, output.string.b
+  end
+
+  private
+
+  def observe_writes(output)
+    writes = Queue.new
+    output.define_singleton_method(:write) { |bytes| super(bytes).tap { writes << bytes } }
+    writes
+  end
+
+  def interleave_bytes(sink, writes)
+    sink.copy(StringIO.new("progress\xC3".b))
+    assert_equal 'progress', writes.pop(timeout: 5)
+    sink.copy(StringIO.new('error'), lane: :err)
+    assert_equal 'error', writes.pop(timeout: 5)
+    sink.copy(StringIO.new("\xA9".b))
   end
 end
