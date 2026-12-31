@@ -5,7 +5,11 @@ require_relative '../lib/shaka/ruby_requirement'
 require 'json'
 require_relative '../lib/shaka/call_log'
 
-Shaka::CallLog.start(ARGV.dup)
+# Delay file-writing hooks until the parser can distinguish a compact read from an option value.
+possible_compact = ARGV.any? { |arg| arg.b.match?(/\A--comp/i) }
+defer_hooks = possible_compact && ARGV.include?('pr') && (ARGV.first&.start_with?('-') ||
+              (ARGV.first == 'pr' && !%w[watch stats open].include?(ARGV[1])))
+Shaka::CallLog.start(ARGV.dup) unless defer_hooks
 
 require_relative '../lib/shaka/configuration/git_memo'
 
@@ -13,7 +17,7 @@ Shaka::Configuration::GitMemo.enable
 
 require_relative '../lib/shaka/startup_notice'
 
-Shaka::StartupNotice.call(ARGV)
+Shaka::StartupNotice.call(ARGV) unless defer_hooks
 
 require_relative '../lib/shaka/subcommands'
 
@@ -522,7 +526,7 @@ parser = OptionParser.new do |flags|
   flags.on('--content-file PATH', 'Publication content as JSON') { |value| options[:content_file] = value }
   flags.on('--body-file PATH', 'Rendered walkthrough Markdown; see walkthrough --help') { |v| options[:body_file] = v }
   flags.on('--key NAME', 'Stable reply key; reused instead of duplicating') { |value| options[:key] = value }
-  flags.on('--comment ID', Integer, 'Root review comment for an inline-thread reply') do |value|
+  flags.on('--comment ID', '--com ID', Integer, 'Root review comment for an inline-thread reply') do |value|
     options[:comment] = value
   end
   flags.on('--thread ID', 'Inline review thread to mark resolved') { |value| options[:thread] = value }
@@ -535,6 +539,7 @@ parser = OptionParser.new do |flags|
   trust_flags(flags, options)
   opening_flags(flags, options)
   flags.on('--qa-required', 'For handoff: confirm QA is recorded for this task') { options[:qa_required] = true }
+  flags.on('--compact', 'For pr: summarize open PR evidence and link full reports') { options[:compact] = true }
   flags.on('--issue', 'Read issue comments instead of PR comments') { options[:issue_only] = true }
   flags.on('--merged', 'Read comments on a merged PR') { options[:merged] = true }
   flags.on('--state STATE', Shaka::Attention::STATES, "PR attention: #{Shaka::Attention::STATES.join(', ')}") do |value|
@@ -544,12 +549,21 @@ parser = OptionParser.new do |flags|
 end
 
 begin
-  parser.parse!(ARGV)
-  command, repository, number = ARGV
+  begin
+    parser.parse!(ARGV)
+    command, repository, number = ARGV
+  ensure
+    # A parse error can follow a filename that looked like the compact flag.
+    if defer_hooks && !(options[:compact] && [nil, 'pr'].include?(command))
+      Shaka::CallLog.start(invoked)
+      Shaka::StartupNotice.call(invoked)
+    end
+  end
   unless ARGV.length == 3 && COMMANDS.include?(command)
     parser.banner = usage_banner
     raise OptionParser::InvalidArgument, parser.to_s
   end
+  raise OptionParser::InvalidArgument, '--compact is only for pr' if options[:compact] && command != 'pr'
   raise OptionParser::InvalidArgument, '--issue is only for comments' if options[:issue_only] && command != 'comments'
   raise OptionParser::InvalidArgument, '--merged is only for comments' if options[:merged] && command != 'comments'
 
@@ -654,7 +668,13 @@ begin
   task_labels = -> { required_task_labels(github, options[:root] || Dir.pwd, options[:ref], hold:) }
 
   result = case command
-           when 'pr' then Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
+           when 'pr'
+             if options[:compact]
+               require_relative '../lib/shaka/compact_pr'
+               Shaka::CompactPr.read(github, seam_required_checks:, expected_head: options[:head])
+             else
+               Shaka::Status.new(github, seam_required_checks:, rest_fallback: true, base_checks: true).call
+             end
            when 'comments'
              issue_only = options.fetch(:issue_only, false)
              raise OptionParser::InvalidArgument, '--head does not apply to issues' if issue_only && options[:head]

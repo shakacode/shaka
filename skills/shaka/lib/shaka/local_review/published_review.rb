@@ -3,24 +3,83 @@
 require_relative '../error'
 require_relative '../publication/review_totals'
 require_relative '../review_attestation'
+require_relative 'history'
 require_relative 'tally'
 
 module Shaka
-  # Reads back the totals of the review comment a description links. Only this account's own review counts.
+  # Follow only the publisher's own chain of attested primary comments on this PR.
   module PublishedReview
     LEDGER = /\A<!-- shaka:reply:local-review-loop-[0-9a-f]{12}-[0-9a-f]{12} -->/
+    PREVIOUS = /^\[Earlier attested review ledger\]\(([^\n]+)\)$/
+    # Collapse preserves both the original header and the closing attestation.
+    ARCHIVE = Regexp.new("#{LEDGER.source}\n#{Regexp.escape(LocalReviewHistory::MARKER)} [^\n]+\n\n" \
+                         "<details>\n<summary>#{LocalReviewHistory::SUMMARY}</summary>\n\n")
+    # Bound extra GitHub requests even if every rebase started a new ledger.
+    LIMIT = 8
 
     module_function
 
-    # Nil when no review is linked, or GitHub cannot say; the description then shows only the link.
     def read(url, github)
-      url = url.to_s.strip
-      return unless url.match?(ReviewTotals::COMMENT_URL)
+      chain = follow(url.to_s.strip, github)
+      return if chain.empty?
 
+      latest, *earlier = chain
+      latest.merge('rounds' => chain.sum { it['rounds'] },
+                   'incomplete' => incomplete?(chain),
+                   'earlier_pending' => earlier.any? { it['pending'].positive? })
+    end
+
+    def incomplete?(chain)
+      chain.any? { !it['commits'] } || !chain.last['previous'].nil?
+    end
+
+    def on_pr?(url, github)
+      url.match?(ReviewTotals::COMMENT_URL) &&
+        url.split('#').first.casecmp?("https://github.com/#{github.repository}/pull/#{github.number}")
+    end
+
+    def follow(url, github)
+      return [] unless on_pr?(url, github)
+
+      history = []
+      LIMIT.times do
+        entry = fetch(url, github, history: history.any?)
+        break unless entry
+
+        history << entry
+        break unless earlier?(entry['previous'], url)
+
+        url = entry['previous']
+      end
+      history
+    end
+
+    def earlier?(previous, url)
+      prefix, id = url.split('#issuecomment-')
+      previous.to_s.match?(ReviewTotals::COMMENT_URL) && previous.split('#').first.casecmp?(prefix) &&
+        previous[/\d+\z/].to_i < id.to_i
+    end
+
+    def fetch(url, github, history:)
       comment = github.api("repos/#{github.repository}/issues/comments/#{url[/\d+\z/]}")
-      LocalReviewTally.read(comment['body']) if comment['html_url'] == url && own_review?(comment, github)
+      return unless comment['html_url'].to_s.casecmp?(url) && own_review?(comment, github)
+
+      body = comment['body'].gsub("\r\n", "\n")
+      body = body.sub(ARCHIVE, '') if history
+      read_header(body)
     rescue Error, SystemCallError
       nil
+    end
+
+    def read_header(body)
+      pending = LocalReviewEvidence.pending_count(body)
+      return unless pending
+
+      # The outcome and history link can survive even when the optional totals do not fit.
+      header = body.partition("\n<details>\n").first
+      totals = LocalReviewTally.read(body) || { 'pending' => pending, 'head' => ReviewAttestation.read(body)&.head }
+      rounds = totals['commits'] || header[/^\*\*Commits reviewed:\*\* (\d+) · \*\*Reviewer starts:\*\*/, 1].to_i
+      totals.merge('previous' => header[PREVIOUS, 1], 'rounds' => rounds)
     end
 
     def own_review?(comment, github)
@@ -28,6 +87,6 @@ module Shaka
         comment.dig('user', 'login') == github.viewer_login
     end
 
-    private_class_method :own_review?
+    private_class_method :incomplete?, :on_pr?, :follow, :earlier?, :fetch, :read_header, :own_review?
   end
 end

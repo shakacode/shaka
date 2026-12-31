@@ -4,12 +4,14 @@ require 'fileutils'
 require 'json'
 require 'open3'
 
-# Splits test classes among bin/run-tests shards and workers. With class times recorded by an
-# earlier run, the longest class goes first to the least-loaded share, so shards and workers finish
-# close together. Without a record, share N keeps every Nth class by name. Every worker computes the
-# same split from the same snapshot, so each class runs in exactly one shard and one worker.
+# Splits test classes among bin/run-tests shards and hands a shard's classes to its workers. With class
+# times recorded by an earlier run, the longest class goes first to the least-loaded shard, so shards
+# finish close together. Without a record, shard N keeps every Nth class by name. Every worker computes
+# the same split and order from the same snapshot, and takes its classes from that order by number, so
+# each class runs in exactly one shard and one worker.
 module WorkerPlan
   SHARD = %r{\A([1-9]\d*)/([1-9]\d*)\z}
+  LONG = 1
 
   module_function
 
@@ -32,25 +34,46 @@ module WorkerPlan
     assign(names, total, seconds).fetch(index - 1)
   end
 
-  def assign(names, workers, seconds)
+  def assign(names, shards, seconds)
     names = names.sort
-    known = names.filter_map { seconds[it] }
-    return Array.new(workers) { |worker| names.select.with_index { |_, i| i % workers == worker } } if known.empty?
+    if names.none? { seconds.key?(it) }
+      return Array.new(shards) { |shard| names.select.with_index { |_, i| i % shards == shard } }
+    end
 
     # A class the record lacks, such as a new one, counts as an average class.
-    estimate = known.sum / known.size
-    balance(names.to_h { [it, seconds.fetch(it, estimate)] }, workers)
+    estimate = average(names, seconds)
+    balance(names.to_h { [it, seconds.fetch(it, estimate)] }, shards)
   end
 
-  def balance(estimates, workers)
-    loads = Array.new(workers, 0.0)
-    shares = Array.new(workers) { [] }
+  # Classes that take over a second go first, longest first, so no long one starts last. The seed shuffles
+  # the rest, so tests that depend on what ran before them still show up.
+  def order(names, seconds, random)
+    long, rest = names.sort.partition { seconds.fetch(it, 0) > LONG }
+    long.sort_by { [-seconds[it], it] } + rest.shuffle(random:)
+  end
+
+  def average(names, seconds) = names.filter_map { seconds[it] }.then { it.sum / it.size }
+
+  def balance(estimates, shards)
+    loads = Array.new(shards, 0.0)
+    shares = Array.new(shards) { [] }
     estimates.sort_by { |name, value| [-value, name] }.each do |name, value|
-      worker = loads.each_index.min_by { [loads[it], it] }
-      loads[worker] += value
-      shares[worker] << name
+      shard = loads.each_index.min_by { [loads[it], it] }
+      loads[shard] += value
+      shares[shard] << name
     end
     shares
+  end
+
+  # The position of the next class nobody has taken. The lock keeps two workers from taking the same one.
+  def take(path)
+    File.open(path, 'r+') do |file|
+      file.flock(File::LOCK_EX)
+      position = file.read.to_i
+      file.rewind
+      file.write(position + 1)
+      position
+    end
   end
 
   # Kept in the repository's shared Git directory, so every worktree of a clone reuses it.

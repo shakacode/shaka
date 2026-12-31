@@ -95,6 +95,8 @@ call other than a `work` launch: its UTC start `at`, `command`, `exit`, and `dur
 `head`, `session` (the host's session ID), `awake_ms` (the duration less machine sleep), and,
 on an `evidence run` line, `phases` (milliseconds per phase the command reported); a
 `review run` or `post-implementation run` line may carry `provider`, `model`, and `effort`.
+A `workflow` line's `workflow_phase` names the phase it printed. Without it, the call printed the whole
+workflow, showed help, or failed. The log never shows what the agent read; check the session for that.
 Use only lines inside a named session's time range. Attribute a line to the session whose
 ID its `session` names, or when the session shows that call. Otherwise, when no other session worked the same
 task in that range, attribute a line whose `repository` matches the task and whose `number`

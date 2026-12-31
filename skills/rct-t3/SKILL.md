@@ -7,7 +7,7 @@ disable-model-invocation: true
 # Repository Control Tower
 
 Run `/rct-t3` (or `$rct-t3` in Codex) without arguments in the intended repository's T3 Code thread.
-Reject arguments. Setup authorizes this thread's title, pin, and registration notice.
+Reject arguments. Setup authorizes this thread's title and pin changes only.
 
 Resolve this installed skill and its sibling `shaka` skill to real paths outside
 every candidate checkout. If either resolves inside one, stop with
@@ -48,8 +48,10 @@ mutating the thread.
 ## Verify ownership and record setup
 
 Use [T3 Code discovery](../shaka/references/control-towers.md#discover-t3-code-towers)
-to classify `$T3CODE_THREAD_ID` and every active MCT and RCT candidate against
-this repository. Stop with `RCT setup error: tower ownership is unverified` if
+to classify `$T3CODE_THREAD_ID` and every active thread whose title ends in
+`RCT — Shaka` against this repository, regardless of the prefix.
+Skip master discovery and registration.
+Stop with `RCT setup error: tower ownership is unverified` if
 `$T3CODE_THREAD_ID` is unavailable, the listing or any required transcript read (including older
 pages of this thread) fails or remains incomplete, or any other RCT
 candidate is an **unresolved claim**; list every blocking thread's verbatim
@@ -58,7 +60,7 @@ repair. Ignore **verified elsewhere** siblings
 when checking this repository (note any incomplete sibling in another verified
 repository without blocking this one).
 
-- If this thread recorded the master role, stop with
+- If this thread carries the `MCT — Shaka` suffix or recorded the master role, stop with
   `RCT setup error: conversation is already the Master Control Tower`.
   If it recorded a different repository, stop with
   `RCT setup error: conversation already owns another repository`.
@@ -69,10 +71,6 @@ repository without blocking this one).
   `RCT setup error: repository already has an RCT` and link it. Proceed only
   when no other thread is a verified owner (this thread may be new, already the
   sole verified owner, or repairing its own partial RCT suffix).
-- With no active master suffix, proceed standalone. For a single match,
-  require its own master record or stop and report the unverified thread.
-  If more than one thread carries that suffix, stop with
-  `RCT setup error: Master Control Tower is ambiguous` and list their links.
 
 Rename this thread to `<PREFIX> RCT — Shaka` via
 `t3_thread_update({ action: "rename", title })` and pin it via
@@ -81,15 +79,6 @@ in the thread. Read back with `t3_thread_read` and stop on failure or mismatch.
 
 State `tower setup recorded` in plain text with the verified `OWNER/REPOSITORY`,
 this thread's link, Git root, default branch, and one-repository scope.
-Without a master, report standalone status and [continue](#choose-the-next-delivery).
-
-With a master, load `t3_thread_send` if deferred.
-If `t3_thread_read` already exposes that completed assistant record, send the
-master a brief verification notice with `t3_thread_send` in `queue` mode,
-naming the repository and thread link, and continue without waiting for a reply.
-When the provider writes the completed item only at turn end (or sending is unavailable or
-fails), tell the user to run `/mct-t3` (or `$mct-t3` in Codex) in the master after this turn so it
-verifies the recorded setup.
 
 ## Choose the next delivery
 

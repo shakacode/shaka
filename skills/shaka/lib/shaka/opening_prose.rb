@@ -22,7 +22,7 @@ module Shaka
     # The description omits a gap line that reports nothing, so the check skips it too.
     def verification_lines(spec)
       gaps = { 'Not verified' => 'not_verified', 'Merge limitations' => 'merge_limitations' }
-      [['Verification', spec['summary']],
+      [['Council', spec['council']], ['Verification', spec['summary']],
        *gaps.filter_map { |label, key| [label, spec[key]] unless IntentVerification.proved?(spec[key]) }]
     end
   end

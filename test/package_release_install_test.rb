@@ -58,10 +58,36 @@ class PackageReleaseInstallTest < Minitest::Test
   end
 
   def assert_pinned_update(checkout)
-    output, status = Open3.capture2e(@environment, File.join(checkout, 'skills/shaka/scripts/shaka'), 'update-check')
-    assert_predicate status, :success?, output
-    assert_equal 'pinned_release', JSON.parse(output).fetch('reason')
+    helper = File.join(checkout, 'skills/shaka/scripts/shaka')
+    report = JSON.parse(capture_command(helper, 'install', '--status', '--json'))
+    refute_includes report.fetch('variants'), 'A5'
+    assert_includes report.fetch('next_command'), 'update-check'
+    assert_release_notice(helper)
     run_command(File.join(checkout, 'bin/install'), '--update')
+    assert_equal @version, JSON.parse(File.read(File.join(checkout, '.git/shaka-install.json'))).fetch('release')
+  end
+
+  def assert_release_notice(helper)
+    stub_latest_release('99.0.0')
+    result = JSON.parse(capture_command(helper, 'update-check'))
+    assert_equal 'available', result.fetch('status')
+    stub_latest_release(@version)
+    assert_includes capture_command(helper, 'update-check', '--session-start'), result.fetch('guidance')
+    assert JSON.parse(capture_command(helper, 'update-check')).key?('checked_at')
+  end
+
+  def capture_command(*)
+    output, status = Open3.capture2e(@environment, *, chdir: @directory)
+    assert_predicate status, :success?, output
+    output
+  end
+
+  def stub_latest_release(version)
+    gh = File.join(@directory, 'gh')
+    data = JSON.generate(tag_name: "v#{version}", prerelease: false, draft: false)
+    File.write(gh, "#!/bin/sh\necho '#{data}'\n")
+    File.chmod(0o755, gh)
+    @environment['PATH'] = [@directory, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)
   end
 
   def assert_development_override
@@ -90,9 +116,5 @@ class PackageReleaseInstallTest < Minitest::Test
     git('-C', @source, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'package fixture')
   end
 
-  def git(*)
-    output, status = Open3.capture2e('git', *)
-    assert_predicate status, :success?, output
-    output
-  end
+  def git(*) = capture_command('git', *)
 end

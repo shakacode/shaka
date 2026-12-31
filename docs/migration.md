@@ -15,7 +15,7 @@ for `/shaka` (`$shaka` in Codex) and for the commands in this table.
 | --- | --- |
 | `shaka install`, `shaka-install` from the gem, or `bin/install` in a clone | Install, update, verify, repair, or check the installation |
 | `shaka doctor` | Check the installation and the project's setup |
-| `shaka update-check` | See whether a branch install is behind, or which release is pinned |
+| `shaka update-check` | See whether a branch install is behind, or a newer stable release is available for your pin |
 | `shaka seam check` | Check team settings at a commit or in your working tree |
 | `shaka seam private check` | Check individual settings |
 | `shaka configure settings` | See the settings a task in this project uses |

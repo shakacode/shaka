@@ -7,11 +7,11 @@ require 'fileutils'
 class WorkerPlanTest < Minitest::Test
   NAMES = %w[A B C D E F].freeze
 
-  def test_without_a_record_worker_n_keeps_every_nth_class_by_name
+  def test_without_a_record_shard_n_keeps_every_nth_class_by_name
     assert_equal [%w[A C E], %w[B D F]], WorkerPlan.assign(NAMES.reverse, 2, {})
   end
 
-  def test_recorded_times_give_the_longest_class_to_the_least_loaded_worker
+  def test_recorded_times_give_the_longest_class_to_the_least_loaded_shard
     seconds = { 'A' => 9.0, 'B' => 1.0, 'C' => 1.0, 'D' => 1.0, 'E' => 4.0, 'F' => 4.0 }
 
     assert_equal [%w[A C], %w[E F B D]], WorkerPlan.assign(NAMES, 2, seconds)
@@ -25,8 +25,38 @@ class WorkerPlanTest < Minitest::Test
     assert_equal 4, shares.size
   end
 
-  def test_more_workers_than_classes_leaves_some_shares_empty
+  def test_more_shards_than_classes_leaves_some_shares_empty
     assert_equal [%w[A], %w[B], []], WorkerPlan.assign(%w[A B], 3, { 'A' => 1.0 })
+  end
+
+  def test_slow_classes_go_first_and_the_seed_orders_the_rest
+    seconds = { 'A' => 1.0, 'B' => 8.0, 'C' => 1.0, 'E' => 9.0, 'Gone' => 50.0 }
+    orders = Array.new(20) { WorkerPlan.order(NAMES, seconds, Random.new(it)) }
+
+    assert_equal [%w[E B]], orders.map { it.first(2) }.uniq
+    assert_equal [NAMES], orders.map(&:sort).uniq
+    assert_operator orders.uniq.size, :>, 1
+  end
+
+  def test_one_seed_gives_every_worker_the_same_order
+    seconds = { 'A' => 1.0, 'B' => 8.0 }
+
+    assert_equal(*[NAMES, NAMES.reverse].map { WorkerPlan.order(it, seconds, Random.new(3)) })
+  end
+
+  def test_without_a_record_the_seed_orders_every_class
+    orders = Array.new(20) { WorkerPlan.order(NAMES, { 'Gone' => 5.0 }, Random.new(it)) }
+
+    assert_equal [NAMES], orders.map(&:sort).uniq
+    assert_operator orders.map(&:first).uniq.size, :>, 1
+  end
+
+  def test_no_two_takers_get_the_same_position
+    Tempfile.create('taken') do |file|
+      positions = Array.new(4) { Thread.new { Array.new(50) { WorkerPlan.take(file.path) } } }.flat_map(&:value)
+
+      assert_equal (0...200).to_a, positions.sort
+    end
   end
 
   def test_a_whole_suite_run_replaces_the_record_and_a_partial_run_updates_it

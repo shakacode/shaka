@@ -2,6 +2,7 @@
 
 require_relative 'settings_preview_fixture'
 require_relative 'reviewer_command_fixture'
+require 'shaka/prose_limits'
 require 'shaka/publication/settings'
 
 class SettingsPreviewConsumersTest < Minitest::Test
@@ -12,11 +13,24 @@ class SettingsPreviewConsumersTest < Minitest::Test
       data = settings(root)
       trusted = set_trusted_count(root, data)
       data['review']['local_review_count'] = 1
-      data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok' },
+      data['review']['local_review_agents'] = [{ 'provider' => 'xai', 'model_family' => 'grok', 'model' => 'grok-4.7' },
                                                { 'provider' => 'openai', 'model_family' => 'codex' }]
       select_preview(root, write_settings(root, data))
-      assert_equal ['grok'], reviewer(root, trusted)['reviewers']
-      assert_equal %w[grok codex], reviewer(root, trusted, '--count', '2')['reviewers']
+      assert_equal ['grok/grok-4.7'], reviewer(root, trusted)['reviewers']
+      assert_equal %w[grok/grok-4.7 codex], reviewer(root, trusted, '--count', '2')['reviewers']
+    end
+  end
+
+  def test_a_preview_cannot_drop_trusted_reviewer_exclusions
+    with_preview_repository do |root, _trusted, _preview|
+      data = settings(root)
+      data['review']['local_excluded_paths'] = ['private']
+      trusted = set_trusted_count(root, data)
+      data['review'].delete('local_excluded_paths')
+      data['review']['local_review_agents'] = preview_reviewers
+      select_preview(root, write_settings(root, data))
+      assert_equal %w[codex claude], reviewer(root, trusted)['reviewers']
+      assert_host_consent_required(root, trusted)
     end
   end
 
@@ -34,6 +48,18 @@ class SettingsPreviewConsumersTest < Minitest::Test
   end
 
   private
+
+  def preview_reviewers
+    [{ 'cli' => 'claude' }, { 'cli' => 'codex' }, { 'cli' => 'grok', 'model' => 'grok-4.7' }]
+  end
+
+  def assert_host_consent_required(root, trusted)
+    result = reviewer(root, trusted, '--unavailable', 'claude', '--unavailable', 'codex')
+    assert_equal 'same_model', result['outcome']
+    assert_includes result.fetch('note'), 'Ask the user'
+    assert_includes result.fetch('guidance'), '--not-run-reason'
+    refute_includes result.to_json, 'private'
+  end
 
   def set_trusted_count(root, data)
     data['review']['local_review_count'] = 2

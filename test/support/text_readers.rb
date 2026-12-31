@@ -18,6 +18,10 @@ class ChangedTests
     # No test reads these. Fixtures are different: tests copy them whole.
     EVALUATION_NOTES = %r{\Aeval/(?!fixtures/).*\.md\z}
 
+    # Both workflows run the base classifier. Include tests that load a workflow through a fixture.
+    VALIDATION_FILES = %w[.github/workflows/windows.yml .github/workflows/validate.yml bin/docs-only-change].freeze
+    VALIDATION_READERS = %r{\.github/workflows|windows\.yml|validate\.yml|docs-only-change}
+
     SKILL_READERS = %w[
       antigravity_plugin antigravity_retired_checkout antigravity_work companions_command
       companions_front_matter companions_points companions_project_skills enforcement help
@@ -41,8 +45,10 @@ class ChangedTests
     ].map { "test/#{it}_test.rb" }.freeze
 
     # The tests that read PATH, or nil when no list covers it. The block returns the tests that match a pattern.
-    def self.for(path)
+    def self.for(status, path)
       case path
+      when *VALIDATION_FILES
+        yield(VALIDATION_READERS).then { it unless it.empty? } if status == 'M'
       when SKILL_TEXT then SKILL_READERS | yield(REFERENCES_FOLDER)
       when AGENTS_TEXT then AGENTS_READERS
       when EVALUATION_NOTES then []

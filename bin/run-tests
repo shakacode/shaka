@@ -2,12 +2,13 @@
 # frozen_string_literal: true
 
 # Runs Minitest files in several worker processes, optionally scoped to one runner shard with
-# `--shard INDEX/TOTAL`. Every worker loads every file, then keeps its share of the shard's test
-# classes, so each test runs exactly once across all shards and workers. Shares are balanced by the
-# class times a passing run recorded in the clone's Git directory; set SHAKA_TEST_DURATIONS to read
-# another file and SHAKA_TEST_DURATIONS_OUT to write only this run's freshly measured times to a
-# separate file. Without a record, share N keeps every Nth class by name. Set SHAKA_TEST_WORKERS
-# to choose the count; 1 runs the suite in one process.
+# `--shard INDEX/TOTAL`. Every worker loads every file, then takes the shard's next waiting test class
+# until none is left, so each test runs exactly once across all shards and workers. Shards are balanced,
+# and classes over a second started first, by the class times a passing run recorded in the clone's Git
+# directory; set SHAKA_TEST_DURATIONS to read another file and SHAKA_TEST_DURATIONS_OUT to write only
+# this run's freshly measured times to a separate file. Without a record, shard N keeps every Nth class
+# by name. The other classes start in an order chosen by the seed each worker prints; SEED sets it. Set
+# SHAKA_TEST_WORKERS to choose the worker count; 1 runs the suite in one process.
 # When the shell sets no locale, workers run under C.UTF-8, the locale GitHub's runners set,
 # or under en_US.UTF-8 on macOS, whose older releases lack C.UTF-8.
 # The report ends with the slowest test classes, so a slow suite shows where to look first, and
@@ -124,6 +125,10 @@ recorded = WorkerPlan.read(record)
 inputs = Tempfile.new('run-tests-inputs')
 inputs.binmode.write(Marshal.dump([files, recorded]))
 inputs.flush
+# How many of the shard's classes the workers have taken so far.
+taken = Tempfile.new('run-tests-taken')
+# One seed for every worker, because they take their classes from the same order. Read as Minitest reads it.
+seed = (ENV.fetch('SEED') { rand(0xFFFF) }.to_i % 0xFFFF).to_s
 
 utf8_locale = RUBY_PLATFORM.include?('darwin') ? 'en_US.UTF-8' : 'C.UTF-8'
 locale = %w[LC_ALL LC_CTYPE LANG].any? { !ENV.fetch(it, '').empty? } ? {} : { 'LANG' => utf8_locale }
@@ -163,15 +168,23 @@ runs = Array.new(workers) do |index|
     require #{plan.inspect}
     classes = Minitest::Runnable.runnables
     named, anonymous = classes.partition(&:name)
-    shard_names = WorkerPlan.shard(named.map(&:name), #{shard_index}, #{shard_total}, durations)
-    share = WorkerPlan.assign(shard_names, #{workers}, durations)[#{index}]
-    kept = named.select { share.include?(it.name) }
-    classes.replace(#{shard_index == 1 && index.zero?} ? kept + anonymous : kept)
+    shard_names = WorkerPlan.shard(named.map(&:name).uniq, #{shard_index}, #{shard_total}, durations)
+    by_name = named.group_by(&:name)
+    # Minitest runs this one stand-in, which runs the classes this worker takes.
+    shared = Class.new(Minitest::Runnable)
+    shared.define_singleton_method(:run_suite) do |reporter, options|
+      waiting = WorkerPlan.order(shard_names, durations, Random.new(Minitest.seed))
+      while (name = waiting[WorkerPlan.take(#{taken.path.inspect})])
+        by_name.fetch(name).each { it.run_suite(reporter, options) }
+      end
+    end
+    classes.replace(#{shard_index == 1 && index.zero?} ? [shared, *anonymous] : [shared])
     #{RECORDER}
     Minitest.after_run { File.write(#{times.path.inspect}, JSON.generate('seconds' => seconds, 'failed' => failed)) }
   RUBY
   log = Tempfile.new("run-tests-#{index}")
-  pid = Process.spawn(worker_env, RbConfig.ruby, '-Itest', '-rjson', '-e', code, out: log.path, err: %i[child out])
+  command = [RbConfig.ruby, '-Itest', '-rjson', '-e', code, '--', '--seed', seed]
+  pid = Process.spawn(worker_env, *command, out: log.path, err: %i[child out])
   { log:, times:, pid: }
 end
 
@@ -187,6 +200,13 @@ results = runs.map do |run|
   status.success? && counts.size == 5
 end
 inputs.close!
+# Every worker asks until no class is left, so together they ask at least once each. Fewer means Minitest
+# skipped the stand-in, and with it the tests, without failing.
+if results.all? && File.read(taken.path).to_i < workers
+  puts 'A worker finished without asking for a test class'
+  results << false
+end
+taken.close!
 
 seconds = Hash.new(0.0)
 failed = []

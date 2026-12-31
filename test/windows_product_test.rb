@@ -215,3 +215,86 @@ class WindowsProductPathTest < Minitest::Test
     dirs
   end
 end
+
+class WindowsControlCheckoutTest < Minitest::Test
+  def test_control_checks_out_only_the_launcher
+    Dir.mktmpdir do |root|
+      path = WindowsProductInstall::HELPER
+      prepare_repository(root, path)
+      check_control(root) do |control|
+        assert_equal "launcher\r\n", File.binread(File.join(control, path))
+        refute_path_exists File.join(control, 'unrelated')
+      end
+    end
+  end
+
+  def test_missing_launcher_preserves_the_installer_failure
+    product = WindowsProduct.new(__dir__)
+    product.define_singleton_method(:check_inherited) { |*| nil }
+    Dir.mktmpdir do |home|
+      result = product.send(:install_home, home, 'candidate') { ['clone refused', false, nil] }
+      assert_equal ['clone refused', false, nil], result
+    end
+  end
+
+  def test_control_detects_attributes_that_prevent_conversion
+    Dir.mktmpdir do |root|
+      prepare_repository(root, WindowsProductInstall::HELPER)
+      File.write(File.join(root, '.gitattributes'), "* -text\n")
+      commit(root)
+      error = assert_raises(RuntimeError) { check_control(root) }
+      assert_includes error.message, 'kept LF'
+    end
+  end
+
+  private
+
+  def prepare_repository(root, path)
+    FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+    File.binwrite(File.join(root, path), "launcher\n")
+    File.write(File.join(root, 'unrelated'), 'other')
+    git(root, 'init', '-q', '-b', 'candidate')
+    commit(root)
+  end
+
+  def git(root, *)
+    environment = GIT_ENV_CLEARED.merge('GIT_CONFIG_GLOBAL' => File::NULL)
+    output, status = Open3.capture2e(environment, 'git', '-C', root, '-c', 'core.autocrlf=false', *)
+    assert_predicate status, :success?, output
+  end
+
+  def commit(root)
+    git(root, 'add', '.')
+    git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture')
+  end
+
+  def check_control(root)
+    product = WindowsProduct.new(root)
+    product.define_singleton_method(:native_path) { {} }
+    Dir.mktmpdir do |home|
+      File.write(File.join(home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
+      capture_io { product.send(:check_inherited, home, 'candidate') }
+      yield File.join(home, 'control') if block_given?
+    end
+  end
+end
+
+class WindowsInstallSectionsTest < Minitest::Test
+  def test_installers_run_as_separate_sections_alongside_other_checks
+    sections = WindowsProduct.sections(%w[product installs update-tests])
+    assert_equal %w[product install_and_verify documented_install release_install update-tests], sections
+    assert_equal sections, WindowsProduct.sections(sections)
+  end
+
+  def test_install_failure_is_reported_with_its_own_section_name
+    product = WindowsProduct.new(Dir.pwd)
+    product.define_singleton_method(:install) { raise 'branch creation failed' }
+    output, = capture_io { product.run_install('documented_install') }
+    refute_predicate product, :ok?
+    assert_includes output, 'FAIL documented Windows install of a cloned checkout: RuntimeError: branch creation failed'
+  end
+
+  def test_unknown_section_cannot_invoke_an_arbitrary_method
+    assert_raises(KeyError) { WindowsProduct.new(Dir.pwd).run_install('call') }
+  end
+end

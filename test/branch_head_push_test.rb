@@ -7,6 +7,26 @@ require_relative 'branch_head_fixture'
 class BranchHeadPushTest < Minitest::Test
   include BranchHeadFixture
 
+  def test_expected_head_refuses_a_newer_local_commit_before_push
+    published = push_task('first')
+    accept(published)
+    commit(@task, 'validated')
+    tested = check.fetch('local')
+    commit(@task, 'untested')
+    args = ['push', '--root', @task, '--expect-head']
+    out, = capture_io { assert_equal 2, Shaka::BranchHead::Command.run(args + [tested]) }
+    assert_refused_push(JSON.parse(out))
+    assert_equal published, check.fetch('live')
+  end
+
+  def test_expected_head_pushes_the_matching_commit
+    commit(@task, 'validated')
+    args = ['push', '--root', @task, '--expect-head']
+    current = check.fetch('local')
+    capture_io { assert_equal 0, Shaka::BranchHead::Command.run(args + [current]) }
+    assert_equal current, check.fetch('live')
+  end
+
   def test_first_push_creates_the_branch_and_accepts_it
     commit(@task, 'first')
     result = branch_head.push
@@ -65,5 +85,12 @@ class BranchHeadPushTest < Minitest::Test
 
     assert_equal 'unrecorded', JSON.parse(out)['state']
     capture_io { assert_equal 0, Shaka::BranchHead::Command.run(['accept', '--root', @task, '--head', pushed]) }
+  end
+
+  private
+
+  def assert_refused_push(result)
+    assert_false result.fetch('pushed')
+    assert_match(/--expect-head/, result.fetch('guidance'))
   end
 end

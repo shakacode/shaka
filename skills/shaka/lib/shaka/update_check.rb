@@ -2,19 +2,20 @@
 
 require 'json'
 require 'shellwords'
-require 'tmpdir'
 require_relative 'doctor/installation_identity'
 require_relative 'install/release_checkout'
 require_relative 'startup_notice'
 require_relative 'update_check/cache'
+require_relative 'update_check/github'
 require_relative 'update_check/launch'
 require_relative 'update_check/messages'
 require_relative 'update_check/notice'
 require_relative 'update_check/saved'
 
 module Shaka
-  # Advisory comparison with the registered origin branch; never changes an installation.
+  # Advisory comparison with the registered branch or release; never changes an installation.
   class UpdateCheck
+    include GitHub
     include Messages
     include Saved
 
@@ -46,8 +47,9 @@ module Shaka
     def self.installed
       source = Doctor::InstallationIdentity.read.fetch('source')
       record = installed_record(source)
-      branch = record ? Install::ReleaseCheckout.reference(record) : 'main'
-      new(source:, branch:, helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
+      source = source.merge('release' => record&.dig('release'))
+      new(source:, branch: record ? record['branch'] : 'main',
+          helper: File.join(ROOT, 'skills/shaka/scripts/shaka'), checkout: (ROOT if record))
     end
 
     def self.installed_record(source)
@@ -68,7 +70,7 @@ module Shaka
       @helper = helper
       @checkout = checkout
       @runner = runner
-      @release = branch.delete_prefix('refs/tags/v') if branch.start_with?('refs/tags/v')
+      @release = source['release']
     end
 
     def result
@@ -92,27 +94,14 @@ module Shaka
     end
 
     def compare(repository)
+      return compare_release(repository) if @release
       return unsupported_source unless supported?(repository)
 
       @target = "#{repository} #{@branch}"
       head = checkout_head
-      head == recorded || pulled?(head) ? github(repository, head) : not_a_pull(head)
-    end
+      return not_a_pull(head) unless head == recorded || pulled?(head)
 
-    def github(repository, head) = saved(head) || ask(repository, head)
-
-    def ask(repository, head)
-      @compared = @target
-      endpoint = "repos/#{repository}/compare/#{head}...#{@branch}"
-      output, error, ok = @runner.call(['gh', 'api', '--hostname', 'github.com', endpoint, '--jq',
-                                        '{status: .status, ahead_by: .ahead_by, ' \
-                                        'oldest: .commits[0].commit.committer.date}'], Dir.tmpdir)
-      return request_failed(error) unless ok
-
-      response = JSON.parse(output)
-      raise TypeError unless response.is_a?(Hash)
-
-      comparison(response, head)
+      saved(head) || ask(repository, head)
     end
 
     def checkout_head

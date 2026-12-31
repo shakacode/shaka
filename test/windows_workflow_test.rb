@@ -15,12 +15,29 @@ class WindowsWorkflowTest < Minitest::Test
     @steps = @job.fetch('steps')
   end
 
-  def test_runs_on_the_free_windows_runner_and_fails_when_a_step_fails
+  # Pull requests use the steadier image. Merged commits and the nightly suite use the newest one.
+  def test_only_pull_requests_run_on_the_older_image
+    assert_equal "${{ github.event_name == 'pull_request' && 'windows-2022' || 'windows-latest' }}",
+                 @job.fetch('runs-on')
+    assert_equal 'windows-latest', @workflow.dig('jobs', 'suite', 'runs-on')
+  end
+
+  # Pull requests read gem caches only from main, whose own parts save none for windows-2022.
+  def test_main_saves_the_gem_cache_the_pull_request_parts_need
+    job = @workflow.dig('jobs', 'pull-request-gems')
+    fallback = @steps.find { |step| step['if'] == "steps.quick-ruby.outcome == 'failure'" }
+
+    assert_equal "github.event_name == 'push' && github.ref == 'refs/heads/main'", job['if']
+    assert_equal 'windows-2022', job['runs-on']
+    assert_equal fallback.slice('uses', 'with'), job.fetch('steps').last
+    assert_equal @steps.first(2), job.fetch('steps').first(2)
+  end
+
+  def test_runs_the_quick_steps_and_fails_when_a_step_fails
     on = @workflow['on'] || @workflow[true]
 
     assert_includes on.keys, 'pull_request'
     assert_equal ['main'], on.dig('push', 'branches')
-    assert_equal 'windows-latest', @job.fetch('runs-on')
     refute @job.key?('continue-on-error')
     assert_equal 'read', @workflow.dig('permissions', 'contents')
     refute @workflow.key?('services')

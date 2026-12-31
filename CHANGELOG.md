@@ -10,6 +10,46 @@ from working is a major version.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
+### Added
+- Use `shaka pr OWNER/REPO NUMBER --compact` to preview checks, reviews, risk
+  and next steps on an open PR, with links to the full evidence.
+- The PR description counts review rounds across rebases, flags earlier open
+  findings and summarizes Council feedback and missing reports.
+- Pinned installs notify you when a newer stable release is available on
+  GitHub. Your installed version stays pinned until you choose to upgrade.
+- Follow [your first Shaka PR in T3 Code](https://shaka.shakacode.com/docs/t3-code)
+  from setup through the merge decision.
+
+### Changed
+- Agents load the workflow one phase at a time. This avoids reading a partial
+  copy first when the host cuts off long output.
+- Codex waits longer for running commands to finish, reducing the number of
+  model turns spent checking their progress.
+- During non-interactive work on an existing draft PR, Shaka can push a
+  validated conflict-only fix before local review finishes. The PR stays
+  in draft and still needs the required reviews and checks before merging.
+
+### Fixed
+- Shaka reports malformed Git tree listings when checking trusted paths.
+  A filename with invalid UTF-8 bytes no longer hides other files.
+- Control towers recognize existing setup records in T3 Code 0.1.18 when
+  the host omits fields that have their default values.
+- `shaka install --status` recognizes official release pins instead of
+  reporting them as forks.
+
+## [1.1.1] - 2026-12-28
+
+### Fixed
+- When you request multiple local reviews by count, Shaka prefers distinct
+  providers that did not write the change. Fallback reviewers only fill vacancies.
+  Projects that require specific providers keep that coverage.
+
+### Added
+- Read [how Shaka 1.0 was built](https://shaka.shakacode.com/docs/articles/building-shaka)
+  and [how we counted model usage](https://shaka.shakacode.com/docs/articles/shaka-usage).
+
 ## [1.1.0] - 2026-12-28
 
 ### Added
@@ -29,9 +69,12 @@ from working is a major version.
 - In T3 Code, use [`/shaka TASK with council`](https://shaka.shakacode.com/docs/t3-review-council)
   to have reviewers from several AI companies perform Shaka’s local review.
   Shaka checks and records each report against the reviewed commit.
-- PR descriptions list the skills used beside the estimated cost and link to
-  the review. See how many defects and risks were fixed or dismissed and
-  whether any findings still need attention.
+- Beside the estimated cost, PR descriptions list the skills used, show which revisions matched local
+  files at publication, and link to the review. See how many defects and risks
+  were fixed or dismissed and whether any findings still need attention.
+- Agents can load a complete workflow phase with `shaka workflow --phase ID`.
+  Shaka instructs agents to reread every phase after a chat summary. During
+  PR polish, agents can reload just the phase a host cut off.
 - Give Shaka council or sol-loop findings to check against the current commit.
   Shaka reports unresolved disagreements even if a later review omits them.
 - The new `--filled` option for `shaka prompt show review` includes the diff.
@@ -49,10 +92,23 @@ from working is a major version.
 - Use `/shaka polish PR_URL` to prepare an open PR without merging it.
   Existing `finish` prompts still work.
 - In T3 Code, Shaka tells you when a thread is ready to settle and leaves it active.
-- Shaka commands load network and parser libraries on demand for faster startup.
+- Lightweight commands skip installer code they do not need and load network
+  and parser libraries on demand.
+- Shaka counts `review run --ledger` starts, including failed launches, across
+  ledgers in the same directory for a task. T3 council reviews do not count.
+  After an upgrade, [account separately for missing starts](https://shaka.shakacode.com/docs/settings#reviewlocal_max_rounds),
+  including reviews launched without a ledger.
+  When you change direction, you can ask for a fresh count and a new limit.
+  Shaka keeps the lifetime total and your reason for restarting.
 
 ### Fixed
 
+- Shaka now recognizes an isolated decision marker under `1. Example` when you
+  [follow the numbered example format](https://shaka.shakacode.com/docs/settings#require-a-shaka-checkpoint-before-merge).
+  If the description has other fences or raw HTML blocks, show the example
+  marker as inline code instead of putting it on a line by itself.
+- PR polish and evidence checks flag malformed descriptions and explain how
+  to repair them. Use `shaka doctor --base BRANCH` to check evidence coverage.
 - If you use another host’s tower command in T3 Code, Shaka names the
   matching T3 command and explains how to install it.
 - When a branch is missing from `origin` but a fork PR uses the same name,
@@ -319,7 +375,9 @@ Reserved the `shaka` name on RubyGems. This prerelease does not include the
 current workflow; install from source as described in
 [getting started](https://shaka.shakacode.com/docs/getting-started).
 
-[Unreleased]: https://github.com/shakacode/shaka/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/shakacode/shaka/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/shakacode/shaka/compare/v1.1.1...v1.2.0
+[1.1.1]: https://github.com/shakacode/shaka/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/shakacode/shaka/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/shakacode/shaka/compare/v0.1.0.pre.1...v1.0.0
 [0.1.0.pre.1]: https://github.com/shakacode/shaka/releases/tag/v0.1.0.pre.1

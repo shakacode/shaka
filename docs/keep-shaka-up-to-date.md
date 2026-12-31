@@ -1,14 +1,19 @@
 # Keep Shaka up to date
 
-When you install from a GitHub branch, Shaka checks for updates about once a day.
-It checks on the first use in a chat and leaves installation to you.
-If you want to update daily, schedule `install --update`, or schedule a daily
-check and update between chats.
+When you first use Shaka in a chat, your agent runs `update-check`.
+The check reuses a successful GitHub comparison for 23 hours.
+You decide when to update.
 
-For a pinned release, the check reports only the pinned version and
-`install --update` keeps it; ask your agent about
-[installing a newer release](manual-installation.md#keep-a-tested-release)
-instead.
+For a pinned release, Shaka checks the release GitHub marks as latest in
+your installation’s repository. If that release is stable and has a higher
+version number, Shaka tells you. Ask your agent to
+[switch releases](manual-installation.md#keep-a-tested-release) in a new
+directory so you can keep the old one for active chats and rollback.
+If you use a fork, ask for the release from that same fork.
+`install --update` only verifies the pin.
+
+For a branch installation, you can schedule a daily `install --update`
+or schedule a check and update between chats.
 
 <a id="get-a-reminder-when-a-claude-code-chat-starts"></a>
 
@@ -43,26 +48,30 @@ the reminder off or run the command yourself, see
 ## Schedule a daily update or check
 
 ```text
-Schedule a daily Shaka update using https://shaka.shakacode.com/docs/keep-shaka-up-to-date
+Schedule a daily Shaka update check using https://shaka.shakacode.com/docs/keep-shaka-up-to-date
 ```
 
-To get only a notice, ask for a daily update check instead. Ask your agent to
+For a branch installation, you can ask for daily updates instead. Ask your agent to
 identify the installed helper and follow the steps for your system, then run the
 job once and read its log. You can also follow the steps yourself.
 
-The steps below schedule a check. To schedule the update itself, change only
-the command. On macOS, replace `<string>update-check</string>` with
+Keep `update-check` for pinned releases. To update a branch automatically,
+change only the command. On macOS, replace `<string>update-check</string>` with
 `<string>install</string>` and `<string>--update</string>`. On Linux and in the
 WSL command, replace `update-check` with `install --update`. Keep the example
 job names so the stop steps below still apply.
 
 The job exits 0 when the update succeeds; otherwise, check its log for the error.
 
-For a check, read the job's log for `status` and `guidance`. If the guidance
-recommends an update, finish your active Shaka chats first. Then ask your agent to
-[update and verify Shaka](manual-installation.md#verify-and-update). An `unknown`
-result or an error without a status means the check could not determine whether
-an update is available.
+For a check, read `status` and `guidance` in the log. An `unknown` result or
+an error without a status means the check could not determine availability.
+If the result is `available`, choose the next step for your installation.
+
+- **Pinned release** — Ask your agent to [switch to the offered version](manual-installation.md#keep-a-tested-release)
+  from the same repository in a new directory. Keep the old checkout for
+  rollback and point the scheduled check at the new helper after switching.
+- **Branch** — Finish active Shaka chats, then ask your agent to
+  [update and verify Shaka](manual-installation.md#verify-and-update) with `install --update`.
 
 The default checkout is `~/.local/share/shaka/source`. If you installed
 elsewhere, ask your agent which checkout it uses or follow the terminal steps
@@ -77,7 +86,7 @@ reports success.
 
 Before enabling a schedule, use the helper from your registered installation.
 Run `"$shaka_helper" install --status` using the [terminal setup steps](manual-installation.md#verify-and-update).
-Confirm the inventory identifies that checkout as your installed branch. For a
+Confirm the inventory shows your registered branch or release and repository. For a
 PR trial, switch back to the helper from your registered installation. Then run
 `"$shaka_helper" update-check` once with that helper.
 Continue when the result is `current`, `recent`, or `available`. For other

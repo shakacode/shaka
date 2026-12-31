@@ -67,7 +67,9 @@ module EvidenceFixture
   def verify(root, head, ref: head, **paths)
     args = ['verify', '--root', root, '--ref', ref, '--repository', 'shakacode/shaka', '--head', head]
     paths.each { |kind, path| args.push("--#{kind}", path) }
-    output, = capture_io { Shaka::Evidence::Command.run(args) }
+    output, error = capture_io { Shaka::Evidence::Command.run(args) }
+    flunk "evidence verify produced no JSON. #{error.strip}" if output.empty?
+
     JSON.parse(output)
   end
 

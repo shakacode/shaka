@@ -37,17 +37,14 @@ class WorkerPlanShardTest < Minitest::Test
     end
   end
 
-  def test_sharding_balances_heavy_classes_across_shards_and_workers_independently
+  def test_sharding_puts_the_two_heaviest_classes_in_different_shards
     seconds = { 'A' => 20.0, 'B' => 18.0, 'C' => 5.0, 'D' => 4.0, 'E' => 3.0, 'F' => 2.0, 'G' => 1.0, 'H' => 1.0 }
     shard_one = WorkerPlan.shard(NAMES, 1, 2, seconds)
     shard_two = WorkerPlan.shard(NAMES, 2, 2, seconds)
 
     assert_includes shard_one, 'A'
     assert_includes shard_two, 'B'
-    # Different local worker counts per shard still cover every class exactly once.
-    covered = WorkerPlan.assign(shard_one, 2, seconds) + WorkerPlan.assign(shard_two, 3, seconds)
-
-    assert_equal NAMES, covered.flatten.sort
+    assert_equal NAMES, (shard_one + shard_two).sort
   end
 
   def test_more_shards_than_classes_leaves_trailing_shards_empty

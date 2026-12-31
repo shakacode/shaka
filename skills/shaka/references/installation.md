@@ -39,6 +39,10 @@ An existing editor or browser overlay can also supply the annotations.
 
 ## Install from a personal fork
 
+For a named release from a fork, follow [Install a published release](official-installation.md#install-a-published-release)
+with the fork URL. Keep the fork as `origin`, add the official repository as
+`upstream` if missing, verify the installation, and stop before the branch steps.
+
 Confirm which GitHub fork and branch to install. Create the fork if requested.
 If the request needs a new install branch, create and publish a dedicated branch
 such as `mine` so the fork's `main` can follow upstream.

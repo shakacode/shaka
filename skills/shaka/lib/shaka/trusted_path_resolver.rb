@@ -17,7 +17,7 @@ module Shaka
 
     SAFE_UNQUOTED_PATH = %r{\A[A-Za-z0-9_./-]+\z}
     PRINTABLE_ASCII = /\A[\x20-\x7e]+\z/
-    GIT = ->(*arguments) { Open3.capture3('git', *arguments) }
+    GIT = ->(*arguments) { Open3.capture3('git', *arguments, binmode: arguments.include?('-z')) }
 
     # The sentence that tells someone how to commit scripts Git stored without the execute bit.
     # Printable ASCII without quote characters is read verbatim inside '...' by both POSIX sh and PowerShell.
@@ -53,12 +53,13 @@ module Shaka
     def entry(path)
       parent = File.dirname(path)
       treeish = parent == '.' ? @sha : "#{@sha}:#{parent}"
-      output, _error, status = Configuration::GitMemo.capture([:tree, @git, @root, treeish], @sha) do
-        @git.call('-C', @root, 'ls-tree', '-z', treeish)
-      end
-      return unless status.success? && !output.empty?
+      output = Configuration::GitMemo.commit([:tree, @git, @root, treeish], @sha) do
+        bytes, _, status = @git.call('-C', @root, 'ls-tree', '-z', treeish)
+        return unless status.success?
 
-      parse_entry(output, File.basename(path))
+        tree_bytes(bytes.b)
+      end
+      parse_entry(output, File.basename(path).b)
     end
 
     def resolve(path)
@@ -74,13 +75,16 @@ module Shaka
 
     private
 
-    def parse_entry(output, name)
-      row = output.split("\0").find { |candidate| candidate.split("\t", 2).last == name }
-      return unless row
+    # A successful Windows read returned extra NULs inside a name. Never cache that as a missing path.
+    def tree_bytes(bytes)
+      return bytes if bytes.each_line("\0").all? { |row| row.end_with?("\0") && row.partition("\t").last.bytesize > 1 }
 
-      metadata, = row.split("\t", 2)
-      mode, type, = metadata.split
-      [mode, type]
+      raise Error, 'Malformed git ls-tree output while reading a trusted path'
+    end
+
+    def parse_entry(output, name)
+      row = output.split("\0").find { |candidate| candidate.partition("\t").last == name }
+      row&.split(' ', 3)&.first(2)
     end
 
     def walk

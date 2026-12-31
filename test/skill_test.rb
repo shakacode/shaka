@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require 'yaml'
+require 'shaka/workflow'
 
 class SkillTest < Minitest::Test
   SKILL = File.expand_path('../skills/shaka/SKILL.md', __dir__)
@@ -28,8 +29,8 @@ class SkillTest < Minitest::Test
 
   def test_shaka_skill_is_only_the_trusted_workflow_bootstrap
     skill = File.read(SKILL, encoding: 'UTF-8')
-
-    assert_includes skill, "helper's `workflow` command"
+    loading = skill.split("\n\n").last
+    ['workflow --phase ID', *Shaka::Workflow::PARTS].each { |text| assert_includes loading, "`#{text}`" }
     # Optional entry routes can grow; delivery phases remain in the rendered workflow.
     refute_match(/^## \d+\. /, skill)
   end

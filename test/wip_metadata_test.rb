@@ -192,6 +192,23 @@ class WipMetadataCarryOverTest < Minitest::Test
 
   def note(rendered) = rendered[%r{<details>\n<summary>WIP Details</summary>\n\n(.*?)\n\n</details>}m, 1]
 
+  def test_rehearsal_withholding_survives_a_retry_and_rejects_a_stale_locator
+    disclosure = { 'thread' => 'withheld' }
+    fields = WIP.merge('thread' => 'UNKNOWN')
+    first = render(fields, environment: codex_env, disclosure:)
+    retry_body = render(fields, environment: codex_env, disclosure:, previous: wrapped(first))
+    [first, retry_body].each { |body| assert_private_thread(body) }
+    error = assert_raises(Shaka::Error) { render(WIP, environment: codex_env, disclosure:, previous: wrapped(first)) }
+    refute_includes error.message, UUID
+  end
+
+  def assert_private_thread(body)
+    refute_includes body, UUID
+    assert_includes body, '| Chat link | UNKNOWN |'
+    assert_includes body, marker('alias' => 'available', 'host' => 'available', 'tag' => 'available',
+                                 'thread' => 'withheld')
+  end
+
   def test_a_retained_value_stays_defended_after_a_session_without_its_environment
     previous = wrapped(render(WIP, environment: codex_env))
     republished = render(WIP, previous:)

@@ -17,12 +17,17 @@ class ReviewerCountTest < Minitest::Test
     assert_equal ['codex'], select(['claude']).fetch('reviewers')
   end
 
-  # Claude implements; Codex and a fresh Claude both review the same head.
-  def test_fills_later_slots_in_list_order_after_one_different_provider
+  def test_prefers_non_implementing_providers_for_every_slot
     result = select(['claude'], count: 2)
 
     assert_equal 'different_provider', result.fetch('outcome')
-    assert_equal %w[codex claude], result.fetch('reviewers')
+    assert_equal %w[codex grok], result.fetch('reviewers')
+  end
+
+  def test_skips_each_implementer_until_all_other_providers_have_reviewed
+    result = select(%w[claude codex], count: 3)
+
+    assert_equal %w[grok claude codex], result.fetch('reviewers')
   end
 
   def test_skips_unavailable_entries_when_filling_slots
@@ -52,9 +57,10 @@ class ReviewerCountTest < Minitest::Test
 
   def test_command_selects_several_reviewers
     with_repository do |root|
+      rewrite_reviewers(root, ROSTER.take(2) + [ROSTER.last.merge('model' => 'grok-4.7')])
       result = reviewer(root, '--implementer', 'claude', '--count', '2')
 
-      assert_equal(%w[codex claude], result.fetch('reviewers'))
+      assert_equal(%w[codex grok/grok-4.7], result.fetch('reviewers'))
     end
   end
 
@@ -72,8 +78,9 @@ class ReviewerCountTest < Minitest::Test
   def test_command_reads_the_count_from_the_seam
     with_repository do |root|
       set_count(root, 2)
+      configure_machine_model(root)
 
-      assert_equal %w[codex claude],
+      assert_equal %w[codex grok],
                    reviewer(root, '--implementer', 'claude').fetch('reviewers')
       assert_equal ['codex'],
                    reviewer(root, '--implementer', 'claude', '--count', '1').fetch('reviewers')
@@ -102,6 +109,13 @@ class ReviewerCountTest < Minitest::Test
   end
 
   private
+
+  def configure_machine_model(root)
+    directory = File.join(isolated_home(root), '.agents/shaka')
+    FileUtils.mkdir_p(directory)
+    machine = { 'version' => 1, 'reviewers' => [{ 'cli' => 'grok', 'model' => 'grok-4.7' }] }
+    File.write(File.join(directory, 'local-reviewers.yml'), YAML.dump(machine))
+  end
 
   def set_count(root, count)
     path = File.join(root, '.agents/shaka/config.yml')

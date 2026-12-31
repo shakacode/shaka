@@ -7,6 +7,19 @@ require_relative 'support/changed_tests'
 class ChangedTestsRepositoryTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
 
+  def test_validation_edits_select_workflow_and_classifier_readers
+    selector = ChangedTests.new(ROOT)
+    readers = %w[windows_workflow_parts validate_workflow_sharding docs_only_change validate_local]
+    %w[.github/workflows/windows.yml .github/workflows/validate.yml bin/docs-only-change].each do |path|
+      selected = selector.tests_for([['M', path]])
+      readers.each { |reader| assert_includes selected, "test/#{reader}_test.rb" }
+      refute_includes selected, 'test/install_workflow_test.rb'
+      assert_nil selector.tests_for([['D', path]])
+      assert_nil selector.tests_for([['M', path], %w[M bin/run-tests]])
+    end
+    assert_nil selector.tests_for([%w[M .github/workflows/unknown.yml]])
+  end
+
   # The real suite starts the helper through SHAKA_COMMAND from the test helper.
   def test_this_repository_selects_helper_tests_for_a_file_the_helper_loads
     selected = ChangedTests.new(ROOT).tests_for([%w[M skills/shaka/lib/shaka/merge_risk_gate.rb]])

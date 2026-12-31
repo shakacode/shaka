@@ -24,14 +24,23 @@ module Shaka
     end
 
     # The `shaka reviewer` fields for setup: notices and a shortfall only when the round is short.
-    def fields(result, needed, inventory)
+    def fields(result, needed, inventory, refusals = {})
       blocked = LocalReviewLaunchBlock.none_launchable?(inventory) ? LocalReviewLaunchBlock.fields('SHA') : {}
       return { 'setup_notices' => [], **blocked } unless short?(result, needed)
 
       ran = selected(result)
-      { 'setup_notices' => Doctor::CliInventory.setup_notices(inventory),
+      { 'setup_notices' => Doctor::CliInventory.setup_notices(inventory) + settings_notices(result, refusals),
         'shortfall' => { 'needed' => needed, 'selected' => ran, 'summary' => summary(result, ran, needed) },
         **blocked }
+    end
+
+    def settings_notices(result, refusals)
+      refusals.filter_map do |id, reason|
+        next unless result.fetch('considered').any? { |row| row['reviewer'] == id.to_s && row['reason'] == reason }
+
+        { 'reviewer' => ReviewAttestation.family(id), 'summary' => "#{id}: #{reason}",
+          'guidance' => 'Configure a compatible reviewer in repository or machine settings.' }
+      end
     end
 
     # Coverage runs one reviewer per listed provider, so a coverage gap always lowers `ran`.

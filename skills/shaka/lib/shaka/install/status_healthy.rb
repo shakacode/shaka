@@ -15,7 +15,7 @@ module Shaka
       end
 
       def finding
-        return state(chosen, primary.root, command: "#{primary.helper} install --update") if primary
+        return state(chosen, primary.root, command: "#{primary.helper} #{next_step}") if primary
         if chosen == 'A10'
           return state('A10', @inventory.antigravity_plugin['path'], decision: AntigravityPlugin::UPDATE_GUIDANCE)
         end
@@ -77,7 +77,13 @@ module Shaka
 
       def chosen = StatusStates::HEALTHY.find { |candidate| variants.include?(candidate) }
       def targets = primary.record['targets']
-      def custom_source? = primary.record['repository'] != Checkout::REPOSITORY || primary.record['branch'] != 'main'
+      def next_step = primary.record['release'] ? 'update-check' : 'install --update'
+
+      def custom_source?
+        record = primary.record
+        origin = record['repository'].to_s.downcase.delete_suffix('/').delete_suffix('.git')
+        origin != Checkout::REPOSITORY.delete_suffix('.git') || (!record['release'] && record['branch'] != 'main')
+      end
 
       # The installer's current default and the location #680 moves it to both count as default.
       def custom_directory?

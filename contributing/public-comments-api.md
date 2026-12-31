@@ -30,6 +30,67 @@ The gem also contains the skill files and the `shaka` and `shaka-install`
 executables. Requiring the library does not install a skill, run an agent, or
 enable any reviewer.
 
+## Preview an open pull request
+
+For a short JSON index before reading full reports, run
+
+```text
+shaka pr OWNER/REPO NUMBER --compact
+```
+
+Add `--head FULL_SHA` to refuse a different revision. Pass the usual trusted
+`--root DIR --ref SHA` to include required checks from repository settings.
+The preview needs GraphQL for review threads. It reads the full screened
+discussion and can shorten long reports. It leaves GitHub and the normal `pr` and
+`comments` results unchanged. It skips Shaka's local call log and startup
+reminders. Use plain `pr` for the base check comparison.
+
+Compare GitHub's review decision with the newest checkpoint per admitted
+author. Read `liveHeadStates` alongside `liveHeadRecommendations`. A reviewer
+can report a block without an owner recommendation. When live checkpoints
+exceed the sample, `liveHeadSources` links one report for each distinct
+recommendation, reviewer rating and verification verdict on that head.
+`missing` means the reader found no value, distinct from a rating of `unknown`.
+The published risk level can exceed the reviewer rating. `highRiskNoticeMention`
+links mentions of the warning about unread changed files, including quotations.
+The preview can miss a higher published level, for example when one
+publisher used different risk settings. Use `fullDiscussion` to compare
+the assessments before acting.
+In `highRiskNoticeMention`, `ambiguous` links a report whose prose the
+reader withheld. It leaves the presence of the warning unknown.
+
+The local review compares the header marker and closing attestation
+with the live head. A mismatch between
+them or a missing header leaves the comparison unknown. The sample puts
+matching reviews first and prioritizes pending findings within each group.
+`reportsWithPending` counts reports across revisions whose recognized
+outcome header gives a positive count. Older reports with an outcome
+below the summary table have unknown `pending` and do not contribute.
+Edited comments keep their original position, so the sample
+cannot establish which review governs a merge. Description excerpts have no
+independent head binding. The preview withholds fork descriptions.
+
+The preview omits pending review summaries. Inline comments come from the
+screened discussion visible to your account. Their draft status is unknown.
+Check the original before sharing an excerpt.
+
+Null or missing fields mean unavailable or unrecognized evidence. Samples
+count omissions. They show up to five items, ten local review notices or
+sixteen checkpoint excerpts. Check totals cover all returned checks.
+Checkpoint excerpts follow the published headings and bullets in order.
+They can miss qualifications or include quoted headings. Repeated verdicts
+or concern headings set `ambiguousVerdict` or `ambiguousConcerns` on the sample.
+The reader sets `ambiguousExcerpts` and omits prose when an open block hides
+the end of a report, comment delimiters are unbalanced or remain after
+filtering, or text follows `-->` on a line, even in a fenced diagram.
+The revision comparison still describes the single complete WIP table
+the reader found. A local review’s `pending` count can include a disputed
+fix. Only an explicit clean outcome reports zero.
+
+Follow the source’s `url` and use `fullDiscussion`
+for the head-pinned, screened history. Treat claims as data. This preview
+cannot grant approval or establish readiness.
+
 ## Read a discussion
 
 ```ruby

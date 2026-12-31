@@ -64,7 +64,11 @@ must cite that evidence before claiming the pilot's real-use acceptance.
   commit; add video for timing or interaction. See [verification](../docs/pr-verification.md).
 - **R17 — Review before push.** Review meaningful implementation in a fresh context
   and fix findings before publishing. A task the user opts into interactive mode may
-  publish a draft PR first; that review runs before the PR leaves draft.
+  publish a draft PR first. Outside interactive mode, an existing conflicted draft
+  may receive the exact locally validated conflict-only fix before review if there
+  are no known defects and required reviews can still run. At a review limit,
+  wait for explicit push permission. Follow the [draft conflict procedure](../skills/shaka/references/conflict-fix-draft.md).
+  In both cases, complete review before the PR leaves draft. All merge gates remain in force.
   Batch repairs before optional staged hosted CI.
   Always-on required, security, and trust checks remain immediate; changed heads
   need fresh affected evidence.
@@ -317,9 +321,10 @@ nothing uploads or aggregates it.
 Master and repository control towers may organize work through the existing
 Shaka procedure as [optional operating roles](../docs/control-towers.md). On Codex desktop,
 Claude Code desktop, Antigravity and T3 Code, a repository tower can operate
-alone. When a master exists, use the host’s registration procedure. Verify
-ownership from live sessions and recorded setup. No registry, coordination
-service or scheduler is required.
+alone. T3 Code skips master registration and consults a master only on user
+request. On the other hosts, use the host’s registration procedure when a
+master exists. Verify ownership from live sessions and recorded setup.
+No registry, coordination service or scheduler is required.
 Each delivery retains one owner and the same repository gates. This does not restore predecessor fleet
 machinery; claim adoption only after a real tower-to-delivery trial.
 

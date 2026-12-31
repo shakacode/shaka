@@ -17,7 +17,20 @@ class WindowsWorkflowPartsTest < Minitest::Test
   end
 
   def test_the_parts_together_run_every_section_once
-    assert_equal SECTIONS.sort, @steps.flat_map { |step| step['run'].split.drop(2) }.sort
+    lines = @steps.flat_map { |step| step['run'].lines }.grep(%r{ruby bin/windows-exercise })
+    assert_equal SECTIONS.sort, lines.flat_map { |line| line.split('||').first.split.drop(2) }.sort
+  end
+
+  def test_checkout_runs_both_checks_and_propagates_either_failure
+    script = @steps.find { |step| step['if'].include?("'checkout'") }.fetch('run')
+    checks = %w[bin/check-docs-navigation bin/windows-exercise]
+    stub = 'ruby() { echo "$1"; test "$1" != "$FAIL"; }'
+    ['none', *checks].each do |failure|
+      output, status = Open3.capture2e({ 'FAIL' => failure }, 'bash', '-eo', 'pipefail', '-c', "#{stub}\n#{script}")
+      assert_equal checks, output.lines.grep(%r{^bin/}).map(&:strip).sort
+      assert_includes output, "::error::#{failure} failed" unless failure == 'none'
+      assert_equal failure == 'none', status.success?, failure
+    end
   end
 
   # A part no step names would start a runner that checks nothing and still pass.

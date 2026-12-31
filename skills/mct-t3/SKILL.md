@@ -48,10 +48,10 @@ State `master setup recorded` in plain text with the thread link, title, and pin
 
 ## Verify repository towers
 
-After setup and on each registration notice, apply
+On setup and when the user asks for a refresh or coordination, apply
 [T3 Code discovery](../shaka/references/control-towers.md#discover-t3-code-towers)
-to every active `<PREFIX> RCT — Shaka` candidate. A notice requests verification
-only. For each candidate, bind the discovery check to both its recorded
+to every active thread whose title ends in `RCT — Shaka`, regardless of the prefix.
+For each candidate, bind the discovery check to both its recorded
 `OWNER/REPOSITORY` (when present) and its live native-workspace
 `OWNER/REPOSITORY` (when resolvable): report a candidate as a **verified owner**
 only when both agree and GitHub confirms the repository and default branch, and
@@ -69,5 +69,5 @@ Coordinate priorities and dependencies through verified repository towers.
 Before any PR lookup, [use T3’s native PR tools](../shaka/references/t3-code.md#read-prs).
 
 Follow [who owns what](../shaka/references/control-towers.md#who-owns-what)
-and report live PR links alongside thread links. Registration releases no paused
+and report live PR links alongside thread links. Verification releases no paused
 work and grants no authority to implement, start deliveries, schedule work, or merge.

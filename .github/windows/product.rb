@@ -24,8 +24,14 @@ class WindowsProduct < WindowsSession
     self
   end
 
-  def installs
-    INSTALLS.each { |name, scenario| record(name) { install { |home, branch| send(scenario, home, branch) } } }
+  # Expand before dispatch so each installer gets its own process and grouped diagnostics.
+  def self.sections(requested)
+    requested.flat_map { |section| section == 'installs' ? INSTALL_SECTIONS.keys : section }
+  end
+
+  def run_install(section)
+    name = INSTALL_SECTIONS.fetch(section)
+    record(name) { install { |home, branch| send(section, home, branch) } }
     self
   end
 
@@ -76,7 +82,7 @@ class WindowsProduct < WindowsSession
   end
 
   # The start tests run with the Unix-filtered runner PATH, so they also prove the native start.
-  def test_env = super.merge(native_path)
+  def test_env = super.merge(native_path, 'MT_CPU' => '2', 'SHAKA_PARALLEL_INSTALL_TESTS' => '1')
 
   # A native shell finds git through Git\cmd and nothing from Git's Unix tree.
   # Refuses a filtered PATH that still reaches a Unix tool, which would undo the native premise.

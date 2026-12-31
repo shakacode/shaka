@@ -132,6 +132,8 @@ T3 Code runs Codex, Claude Code, Cursor/Grok Build, and Antigravity in its
 desktop app. [Install Shaka](manual-installation.md#coding-agent-options) for
 each provider you enable and start a fresh thread with that provider.
 
+Try [your first Shaka task in T3 Code](t3-code.md).
+
 See [how to use Tstack with Shaka](maintainer-pr-handoff.md#using-t3-code-and-tstack)
 when you take over a contributor’s PR.
 
@@ -151,19 +153,20 @@ Use Shaka with babysit-pr to watch this PR. Report failures and open review find
 
 Shaka tells your agent to check failures and review findings against the
 latest commit. For example, if a test failed before your last push, the
-agent should check the new run before recommending a retry. If T3 requires
-a watch, Shaka directs the agent to reuse it across pushes. You still
-decide whether to authorize fixes or replies.
+agent should check the new run before recommending a retry. For this report-only
+request, you get a status update and a prompt to check again manually.
+The agent leaves existing watches alone. You still decide whether to
+authorize fixes or replies.
 
 Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
 open **WIP Details** and read **Next action** to see who should act next.
 Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
 Shaka has no verified way to open a T3 thread from outside the app.
 
-Shaka uses manual follow-up in T3 Code. Check GitHub for new feedback.
-When the PR is labeled `awaiting-resume`, paste the prompt from **Next action**
-into the original thread. For later feedback, use the resume prompt in the
-agent’s handoff message.
+Check GitHub for new feedback. To repeat a report-only check, use the
+prompt in chat. To resume delivery on a PR labeled `awaiting-resume`,
+paste the prompt from **Next action** into the original thread. For later
+delivery feedback, use the resume prompt in the agent’s handoff message.
 
 ### Write review replies with Tstack
 

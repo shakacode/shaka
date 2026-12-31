@@ -20,18 +20,27 @@ module Shaka
         return 0 unless options
 
         result = perform(operation, BranchHead.new(root: options[:root]), options)
-        puts JSON.pretty_generate(result)
-        BranchHead::SAFE.include?(result['state']) ? 0 : PAUSE_EXIT
+        report(result, options[:expect])
       rescue OptionParser::ParseError, SystemCallError, Shaka::Error => e
         warn "shaka: #{BranchHead.redact(e.message)}"
         1
+      end
+
+      def report(result, expect)
+        safe = BranchHead::SAFE.include?(result['state'])
+        if safe && expect && !result['pushed']
+          result['guidance'] = 'Nothing pushed. Pause and compare the local commit with --expect-head and the remote.'
+          safe = false
+        end
+        puts JSON.pretty_generate(result)
+        safe ? 0 : PAUSE_EXIT
       end
 
       def perform(operation, head, options)
         case operation
         when 'check' then head.check
         when 'accept' then head.accept(options[:head], absent: options[:absent])
-        else head.push(rewrite: options[:rewrite])
+        else head.push(rewrite: options[:rewrite], expect: options.fetch(:expect, {}))
         end
       end
 
@@ -62,7 +71,8 @@ module Shaka
         accept_flags(flags, options) if operation == 'accept'
         return unless operation == 'push'
 
-        flags.banner += ' [--rewrite]'
+        flags.banner += ' [--rewrite] [--expect-head SHA]'
+        flags.on('--expect-head SHA', 'Push only this local commit') { |sha| options[:expect] = { 'local' => sha } }
         flags.on('--rewrite', 'Allow replacing the accepted head, as an intended rebase does') do
           options[:rewrite] = true
         end
@@ -74,7 +84,7 @@ module Shaka
         flags.on('--absent', 'Accept that the branch is not on the remote') { options[:absent] = true }
       end
 
-      private_class_method :perform, :parse, :option_parser,
+      private_class_method :report, :perform, :parse, :option_parser,
                            :operation_flags,
                            :accept_flags
     end

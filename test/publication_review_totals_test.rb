@@ -28,11 +28,12 @@ module ReviewTotalsFixture
 
   URL = 'https://github.com/owner/repo/pull/1#issuecomment-5'
   LABEL = '**Linked code review:**'
-  ONE_COMMIT = "[1 commit reviewed by 1 reviewer](#{URL}).".freeze
+  ONE_COMMIT = "[1 round · 1 reviewer](#{URL}).".freeze
   DEFECT = NIT.merge('id' => 'D1', 'class' => 'defect', 'summary' => 'Lost writes').freeze
   FIXED = DEFECT.merge('disposition' => 'fixed', 'commit' => HEAD).freeze
 
   FakeGitHub = Struct.new(:comment) do
+    def number = 1
     def viewer_login = 'agent'
     def repository = 'owner/repo'
 
@@ -70,7 +71,7 @@ class PublicationReviewTotalsTest < Minitest::Test
 
   def test_the_section_shows_what_the_published_review_did_and_links_it
     assert_equal "#{LABEL} 1 defect or risk, resolved: 1 fixed. 1 nit. " \
-                 "[2 commits reviewed by 2 reviewers](#{URL}). $0.85 cost.",
+                 "[2 rounds · 2 reviewers](#{URL}). $0.85 cost.",
                  line(read(comment(loop_rounds)))
   end
 
@@ -114,9 +115,12 @@ class PublicationReviewTotalsTest < Minitest::Test
     counts = Shaka::LocalReviewFinding::DISPOSITIONS.to_h { [it, 2] }
     totals = { 'commits' => 3, 'reviewers' => 2, 'findings' => counts, 'nits' => 2, 'pending' => 2, 'head' => HEAD,
                'cost' => '$0.42 API-equivalent estimate (partial)' }
-    html = "<p>#{line(totals, head: 'd' * 40).gsub(/\*\*|\[|\]\([^)]*\)/, '')}</p>"
+    [totals, totals.merge('previous' => URL)].each do |review|
+      html = "<p>#{line(review, head: 'd' * 40).gsub(/\*\*|\[|\]\([^)]*\)/, '')}</p>"
 
-    assert_operator Shaka::VisibleProse.new(html).paragraphs.flatten.map { Shaka::VisibleProse.words(it) }.max, :<=, 17
+      sentences = Shaka::VisibleProse.new(html).paragraphs.flatten
+      assert_operator sentences.map { Shaka::VisibleProse.words(it) }.max, :<=, 17
+    end
   end
 
   def test_a_clean_review_says_so
@@ -156,13 +160,13 @@ class PublicationReviewTotalsSourceTest < Minitest::Test
   end
 
   # Reviews published before this line existed carry no totals, and a report could quote the marker.
-  def test_a_comment_without_its_own_totals_shows_only_the_link
+  def test_a_comment_without_its_own_totals_ignores_quoted_counts
     marker = comment(loop_rounds)['body'][/<!-- shaka:review-tally .*-->/]
     quoted = comment([round(report: report(body: "#{marker}\n"))])
-    quoted['body'] = quoted['body'].sub(/^<!-- shaka:review-tally .*-->\n\n/, '')
+    quoted['body'].sub!(/^<!-- shaka:review-tally .*-->\n\n/, '')
 
-    assert_includes quoted['body'], marker
-    assert_nil read(quoted)
+    quoted['body'].sub!(/^\*\*Commits reviewed:.*$/, '')
+    assert_equal "#{LABEL} Incomplete review history. [review comment](#{URL}).", line(read(quoted))
     assert_equal "**Linked code review:** [review comment](#{URL})", line(nil)
   end
 

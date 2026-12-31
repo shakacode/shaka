@@ -21,7 +21,7 @@ module Shaka
         case @source['kind']
         when 'antigravity_plugin' then antigravity_plugin
         when 'uninstalled' then uninstalled
-        when 'revision' then @release ? pinned_release : compare(@source['repository'].to_s[GITHUB, 1])
+        when 'revision' then compare(@source['repository'].to_s[GITHUB, 1])
         else development
         end
       end
@@ -50,13 +50,6 @@ module Shaka
         healthy.primary.helper if healthy.unregistered_helper && healthy.primary.safe?
       rescue ArgumentError, SystemCallError
         nil
-      end
-
-      def pinned_release
-        return not_a_pull(checkout_head) if checkout_head != recorded
-
-        answer('custom', "Pinned release #{@release}; install another version in a new directory with --take-over. " \
-                         'Keep this checkout for active chats and rollback.', 'pinned_release')
       end
 
       def current = answer('current', "This installed revision matches #{@target}.")

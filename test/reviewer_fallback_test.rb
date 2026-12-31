@@ -362,3 +362,40 @@ class ReviewerFallbackBoundaryTest < Minitest::Test
     end
   end
 end
+
+class ReviewerFallbackExclusionsTest < Minitest::Test
+  include ReviewerFallbackFixture
+
+  def test_an_eligible_fallback_keeps_its_own_effort
+    list = [{ 'cli' => 'claude', 'effort' => 'maximum' }, { 'cli' => 'claude', 'model' => 'claude-sonnet-5-5' }]
+    with_fallback_repository([CODEX], list:) do |root|
+      result = select(root, %w[claude codex], '--count', '2')
+
+      assert_equal %w[codex claude/claude-sonnet-5-5], result['reviewers']
+      assert_equal ['claude/claude-sonnet-5-5'], result['fallbacks']
+    end
+  end
+
+  def test_exclusions_apply_to_the_repository_and_machine_before_ranking
+    neon = { 'cli' => 'agy', 'model' => 'gemini-4-neon' }
+    with_fallback_repository([CLAUDE, CODEX, neon]) do |root|
+      clis = %w[claude codex agy grok]
+      assert_equal %w[codex agy/gemini-4-neon], select(root, clis, '--count', '2')['reviewers']
+
+      exclude_private_files(root)
+      assert_equal %w[codex claude], select(root, clis, '--count', '2')['reviewers']
+      result = select(root, clis, '--count', '2', '--unavailable', 'codex')
+      assert_equal ['claude'], result['reviewers']
+      assert_equal 1, result.dig('shortfall', 'selected')
+    end
+  end
+
+  private
+
+  def exclude_private_files(root)
+    path = File.join(root, '.agents/shaka/config.yml')
+    data = YAML.safe_load_file(path)
+    data['review']['local_excluded_paths'] = ['private']
+    File.write(path, YAML.dump(data))
+  end
+end

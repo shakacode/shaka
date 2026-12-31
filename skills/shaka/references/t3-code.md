@@ -100,6 +100,15 @@ missing or stale answer. If inconclusive, report the uncertainty and leave the t
 
 ## Watch the PR
 
+For report-only monitoring, check the live head, checks and
+[trusted feedback](public-comments-safety.md). When Tstack’s `babysit-pr`
+is active, apply [its read-only scope and triage](t3-babysit-pr.md) first.
+Report in chat and stop. Leave all watches, GitHub and the checkout unchanged.
+Say follow-up is manual. Give a prompt requesting another monitoring pass
+with the PR URL, scope, stop condition and “report only, no changes”.
+
+### Delivery
+
 Use the workflow's full handoff command and attention rules, including QA and
 the configured CI review threshold. Omit `--woken-by` and use
 [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)

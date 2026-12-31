@@ -15,6 +15,32 @@ module EarlierVerificationLayouts
     end
   end
 
+  def test_advice_stays_visible_without_becoming_evidence_or_replacing_external_scores
+    scores = "## Council review\n\n| Reviewer | Score |\n| --- | --- |\n| Elm | 9/10 |"
+    @summary = 'Advisory scores only. Reviewed commit, findings and cost are `UNKNOWN`.'
+    first, = republish("#{prior_description}\n#{scores}")
+    assert_includes first, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+
+    @summary = 'Advisory council on `aaaaaaa` caught duplicate sends. A retry guard fixed them on `ccccccc`. ' \
+               'We declined a second warning because the form already shows one. Cost is partial without Elm usage.'
+    second, result = republish(first)
+    assert_nil result['evidence_kept']
+    assert_includes second.split('Evidence and limitations').first, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+    assert_equal scores, second.split('<!-- shaka:end -->').last.strip
+  end
+
+  def test_a_failed_council_refresh_does_not_carry_an_earlier_review_forward
+    previous = self.class::SHOWN.sub('ccccccc', 'aaaaaaa')
+    old = prior_description('Formal council on `aaaaaaa`.').sub('**Validation and review:** UNKNOWN', previous)
+    @summary = 'Formal council on `ccccccc` failed. Neither Elm nor Oak returned a report. ' \
+               'Only `aaaaaaa` was reviewed. Cost is unknown.'
+    body, result = republish(old)
+
+    assert_nil result['evidence_kept']
+    assert_includes body, "#{Shaka::VerificationLine::UNKNOWN}\n\n#{@summary}"
+    refute_includes body, previous
+  end
+
   private
 
   def assert_refused_examples(old)

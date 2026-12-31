@@ -30,8 +30,9 @@ class ValidateWorkflowTest < Minitest::Test
     assert_equal "${{ github.event_name == 'pull_request' }}", concurrency.fetch('cancel-in-progress')
   end
 
+  # The shards fetch their own checkout; see validate_workflow_checkout_test.rb.
   def test_checkout_has_the_history_needed_for_comparison
-    %w[changes test rubocop].each do |job|
+    %w[changes rubocop].each do |job|
       checkout = step_using('actions/checkout@', @workflow.dig('jobs', job, 'steps'))
 
       assert_equal 0, checkout.dig('with', 'fetch-depth'), "expected fetch-depth: 0 in #{job}"
@@ -46,11 +47,12 @@ class ValidateWorkflowTest < Minitest::Test
 
   # Pull requests read gem caches only from main, whose shards save none for ARM.
   def test_main_saves_the_gem_cache_the_arm_shards_need
-    job = @workflow.dig('jobs', 'cache-durations')
+    job = @workflow.dig('jobs', 'arm-gems')
     shard_setup = step_using('ruby/setup-ruby@', @workflow.dig('jobs', 'test', 'steps'))
 
+    assert_equal "github.event_name == 'push' && github.ref == 'refs/heads/main'", job['if']
     assert_equal 'ubuntu-24.04-arm', job['runs-on']
-    assert_equal shard_setup, step_using('ruby/setup-ruby@', job['steps'])
+    assert_equal shard_setup.except('if'), step_using('ruby/setup-ruby@', job['steps'])
   end
 
   def test_detector_and_validation_select_the_base_for_each_event_type
@@ -78,10 +80,7 @@ class ValidateWorkflowTest < Minitest::Test
   end
 
   def test_full_validation_is_skipped_for_docs
-    %w[test rubocop].each do |job|
-      assert_equal "needs.changes.outputs.docs_only != 'true'", @workflow.dig('jobs', job, 'if')
-    end
-    assert_includes @workflow.dig('jobs', 'cache-durations', 'if'), "needs.changes.outputs.docs_only != 'true'"
+    assert_equal "needs.changes.outputs.docs_only != 'true'", @workflow.dig('jobs', 'rubocop', 'if')
   end
 
   def test_local_validation_checks_untracked_document_whitespace

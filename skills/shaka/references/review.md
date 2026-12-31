@@ -1,6 +1,6 @@
 # Review and handle findings
 
-Review meaningful implementation in a fresh context before pushing. Fix demonstrated
+Review meaningful implementation in a fresh context when Verify says to. Fix demonstrated
 problems locally, then let the repository's GitHub reviewers examine the published
 branch. A fresh session of the implementation model is a valid reviewer; prefer
 another provider when available.
@@ -157,9 +157,10 @@ Three outcomes, none of them an error:
 [`review.local_review_count`](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_count)
 reviewers for the same head, one by default, in `reviewers` in run order; `--count N` overrides that
 for one task. With `review.provider_coverage`, it lists one per covered provider instead, and
-refuses `--count`. The first is the reviewer above, and `outcome` describes only it; `note` names them all. The rest
-follow the preferences above, then list order, so a Claude implementation with the
-default list gets Codex, then Claude in a fresh context. Fewer come back when fewer are available.
+refuses `--count`. `outcome` describes the first reviewer and `note` names them all.
+Machine fallbacks only fill vacancies. For a count, Shaka ranks eligible reviewers by
+distinct provider first, then by whether their provider did not implement the change.
+Fewer come back when fewer are available.
 Run them all on one committed head, wait for each to finish or record its `not_completed` result,
 then triage every report together so a problem two reviewers found is fixed once. Keep all of them
 in one ledger, as [the loop guide](local-review.md#run-the-review-loop-with-a-ledger) describes, so
@@ -168,8 +169,8 @@ one comment publishes every reviewer's rounds. For the new head, rerun `reviewer
 attestation for the head satisfies `merge`; note a reviewer that did not complete on the PR.
 
 Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked
-provider. Missing local credentials for a provider are not a problem to solve here — if you have no
-second provider at all, `same_model` is the answer, and the GitHub reviews still run once you push.
+provider. Run any listed reviewer Shaka selects, even from the same provider. Only when none
+can run does Shaka return `same_model`. GitHub reviews still run once you push.
 On a host that can open one, the fallback, which the workflow makes conditional on asking the user
 when `review.local_excluded_paths` is set, is a new host chat with the implementation model, with no
 implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
@@ -222,7 +223,7 @@ evidence. Follow Verify for the current review and affected checks.
 The active Shaka owner enforces this sequence and records its GitHub evidence. Seam validation
 checks configuration shape; it deliberately does not add the workflow ledger or policy engine
 excluded from this pilot. Likewise, `review.required: none` disables a repository-named gate, not the adversarial review
-itself: a fresh session still reviews before the push, running the implementation model when that
+itself: a fresh session still reviews when Verify says to, running the implementation model when that
 is what is available and the [fallback's condition](#choose-a-local-reviewer) allows it.
 
 ## Read public review prose safely

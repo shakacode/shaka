@@ -18,14 +18,14 @@ class RunTestsTest < Minitest::Test
     FileUtils.remove_entry(@directory)
   end
 
-  def test_without_a_record_workers_split_classes_by_name_and_run_each_test_once
-    assert_each_test_runs_once(%w[alpha gamma], %w[beta], split: 'split by class name')
+  def test_without_a_record_each_test_runs_once
+    assert_each_test_runs_once(split: 'split by class name')
   end
 
-  def test_a_recorded_slow_class_gets_a_worker_of_its_own_and_each_test_still_runs_once
+  def test_with_a_record_each_test_runs_once
     File.write(@durations, '{"AlphaFixtureTest":10.0,"BetaFixtureTest":1.0,"GammaFixtureTest":1.0}')
 
-    assert_each_test_runs_once(%w[alpha], %w[beta gamma], split: 'balanced by recorded class times')
+    assert_each_test_runs_once(split: 'balanced by recorded class times')
   end
 
   def test_a_partial_run_updates_the_record_and_a_whole_suite_run_replaces_it
@@ -106,21 +106,20 @@ class RunTestsTest < Minitest::Test
     output, status = run_tests([], workers: 2, env:, runner:)
 
     assert_predicate status, :success?, output
-    assert_equal [%w[alpha], %w[beta gamma]], workers_ran
+    assert_equal %w[alpha#one beta#one gamma#one], tests_ran
     assert_includes output, 'balanced by recorded class times'
     assert_equal %w[AlphaFixtureTest BetaFixtureTest GammaFixtureTest], JSON.parse(File.read(default_record)).keys
   end
 
   private
 
-  def assert_each_test_runs_once(*workers, split:)
+  def assert_each_test_runs_once(split:)
     files = %w[alpha beta gamma].map { |name| fixture(name, %w[one two]) }
     log = File.join(@directory, 'phases.jsonl')
     output, status = run_tests(files, workers: 2, env: { 'SHAKA_PHASE_LOG' => log })
 
     assert_predicate status, :success?, output
     refute_path_exists log, 'A passing run names no failing classes'
-    assert_equal workers, workers_ran
     assert_equal %w[alpha beta gamma].product(%w[one two]).map { it.join('#') }, tests_ran
     assert_match(/^Total: 6 runs, .* across 2 workers, #{split}$/, output)
   end

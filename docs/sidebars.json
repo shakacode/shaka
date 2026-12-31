@@ -11,6 +11,7 @@
       "id": "getting-started",
       "label": "Start here"
     },
+    "t3-code",
     "working-with-shaka",
     "maintainer-pr-handoff",
     "faq",
@@ -66,6 +67,8 @@
       "label": "Articles & case studies",
       "collapsed": true,
       "items": [
+        "articles/building-shaka",
+        "articles/shaka-usage",
         "articles/engineering-teams-software-factory",
         "articles/pull-requests-in-the-age-of-agents",
         {

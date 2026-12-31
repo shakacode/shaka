@@ -75,7 +75,34 @@ class UpdateCheckSavedAnswerTest < Minitest::Test
     assert_equal %w[unknown checkout_unreadable], unreadable.values_at('status', 'reason')
   end
 
+  def test_a_pin_does_not_replay_branch_update_instructions_for_the_same_commit
+    save('available')
+    record_pin(SOURCE.merge('release' => '1.0.0'))
+    assert_nil startup_notice
+  end
+
+  def test_re_registering_a_pin_at_the_same_commit_retires_the_previous_repositorys_offer
+    source = SOURCE.merge('release' => '1.0.0')
+    record_pin(source)
+    github = [JSON.generate(tag_name: 'v1.1.0', draft: false, prerelease: false), '', true]
+    instance = checker(nil, source:, home: @home, checkout: @checkout, github:)
+    instance.remember(instance.result)
+    assert_includes startup_notice, '1.1.0'
+    record_pin(source.merge('repository' => 'https://github.com/owner/other.git'))
+    assert_nil startup_notice
+    record_pin(source.merge('release' => '1.1.0'))
+    assert_nil startup_notice
+  end
+
   private
+
+  def record_pin(source)
+    FileUtils.mkdir_p(File.join(@checkout, '.git'))
+    record = { release: source['release'], identity: { source: source.except('release') } }
+    File.write(File.join(@checkout, '.git/shaka-install.json'), JSON.generate(record))
+  end
+
+  def startup_notice = Shaka::StartupNotice.new(root: @checkout, home: @home).saved_update
 
   def save(status, at: Time.now - HOUR, commit: SHA, revision: SHA, compared: TARGET)
     Shaka::UpdateCheck::Cache.record(@checkout, { 'status' => status, 'guidance' => "#{status} guidance" },

@@ -58,7 +58,7 @@ class ChangedTests
       return full_suite('foundation', path, &on_fallback) if FOUNDATIONS.include?(path)
       return full_suite('unsupported', path, &on_fallback) unless %w[M A D].include?(status)
 
-      found = listed_readers(path) || tests_for_path(status, path, base)
+      found = listed_readers(status, path) || tests_for_path(status, path, base)
       return full_suite('unmapped', path, &on_fallback) unless found
 
       selected.concat(found)
@@ -94,7 +94,7 @@ class ChangedTests
     found && (found & map.keys)
   end
 
-  def listed_readers(path) = TextReaders.for(path) { namers(it) }&.intersection(map.keys)
+  def listed_readers(status, path) = TextReaders.for(status, path) { namers(it) }&.intersection(map.keys)
 
   # A file names a data file by its last two path segments, such as docs/settings.md. Only files
   # under test/ count: library and bin files name these pages in links and comments, and the

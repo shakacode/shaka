@@ -77,7 +77,7 @@ would be held, such as a hold label or a size limit.
 Use the **Linked code review** line to decide whether to open the review:
 
 > 7 defects and risks, all resolved: 5 fixed, 2 dismissed. 4 nits.
-> 3 commits reviewed by 2 reviewers. $1.24 estimated.
+> 3 rounds · 2 reviewers. $1.24 estimated.
 
 - **Needs attention**, in bold at the start, counts findings that still need a fix or a
   decision. Open the review.
@@ -88,18 +88,22 @@ Use the **Linked code review** line to decide whether to open the review:
 - **Nits** are small suggestions your agent recorded without fixing. **Needs attention**
   includes one that is waiting for a decision.
 
-Each finding counts once, by its latest outcome. Each commit is one round of review: your
-agent fixes what the reviewers found, then they read the new commit. A reviewer is one
-tool and model.
+A round is one reviewed commit within a review comment. Two reviewers reading the
+same commit count as one round. A reviewer is one tool and model pair.
 
-The cost covers only the reviews in the linked comment. A `+` after the amount means
-some usage went unreported, so the amount is a minimum. With no usage to price, the
-line leaves the cost out.
+After a rebase, Shaka counts rounds across linked review comments from the same
+account on this PR. **Latest review** gives the reviewers, findings and cost for
+the linked comment alone. A `+` marks a minimum cost. Open the comment for earlier
+results. **Earlier reviews flagged open findings** means you should check whether
+the latest changes addressed them.
 
-The line covers one review comment. After a rebase, your agent may start a new comment,
-and the totals then leave out the earlier reviews. The new comment links the previous
-one when it has room. A review published before Shaka recorded totals, or one too large to hold
-them, shows only its link.
+If Shaka cannot read the linked comment, you see just the link. **Incomplete review
+history** means an earlier link failed, a comment lacked totals or Shaka reached
+its limit of eight comments. When totals are missing, Shaka uses the comment’s
+**Commits reviewed** count if available. Unlinked reviews are absent.
+
+For a [Council review](../t3-review-council.md), look for the agent's **Council** line
+for the outcome and any gaps. Open **Verification** for the findings and decisions.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent
@@ -350,6 +354,11 @@ An existing failure can leave unrelated work in a **blocked draft**. The PR shou
 show the failure without the change and name what happens next. It is not ready
 to merge; accepting a known failure does not waive required checks, security,
 trust, or repository protection.
+
+When an existing draft conflicts with its base, your agent can push a fix that passed local
+validation before reviews finish. At a review limit, the agent waits for your permission
+to push. GitHub can start checks on the updated draft. Its description lists pending
+reviews and checks. The usual merge requirements still apply.
 
 For unfinished work and attention labels, use [the task guide](../working-with-shaka.md#find-prs-waiting-on-you).
 For measurements, use [usage and cost](usage-and-cost.md) and [timings](timings.md).

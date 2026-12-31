@@ -9,6 +9,9 @@ Give your agent a task. You get a pull request (PR) with test results and an
 independent review of substantial changes. The PR also says what the agent
 couldn't verify.
 
+[Use Shaka in T3 Code](docs/t3-code.md) to start a task on your computer,
+request a review from several AI providers, and follow up from a connected phone.
+
 ![A Shaka pull request opens with "Recommendation: Merge". Below it come what changed and why, the proof (tests passed, independent review, screenshots), the risk and what was not verified, and Merge or Revise buttons. Callouts read: starts with the answer, every claim has evidence, you decide.](docs/img/pr-at-a-glance.webp)
 
 [Watch the 52-second demo](https://www.youtube.com/watch?v=T6Fstx2fGJI) ·
