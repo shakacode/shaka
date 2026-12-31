@@ -185,43 +185,31 @@ deliberate wait, such as for your answer or merge. A check that can't be sure, o
 a PR whose WIP Details is gone, leaves the comment as it is. To pick a PR back up,
 [resume unfinished work](#resume-unfinished-work).
 
-## Avoid two people doing the same task
+## Let your team see that work is happening
 
-Give your agent the task's link instead of describing it. The link lets the agent see
-who already has the task:
+Anyone can start an agent on any task. Give it the task's link instead of describing the
+task, so your team can see the work on the ticket:
 
 ```text
 /shaka https://linear.app/ACME/issue/ENG-123
 ```
 
-Before it edits anything, the agent looks for an open PR, a pushed branch, another person
-assigned, or a start comment from another chat, even one of yours. If it finds one, it
-tells you who has the task and waits for your decision.
-
-If the task is free, the agent claims it:
-
-| Where the task lives | What the agent does |
+| Where the task lives | What the agent does when it starts |
 | --- | --- |
 | GitHub issue | Posts a start comment naming the chat and branch; leaves the assignee alone |
-| Linear, Jira, Shortcut, or a similar tracker | Assigns the task to you when it can identify your account, moves it to in progress, and posts a start comment naming the chat's owner and branch |
+| Linear, Jira, Shortcut, or a similar tracker | Posts a start comment, assigns the task to you if nobody has it, and moves it to in progress |
 
-In those other trackers, the agent also posts a short progress comment on each day it
-works on the task, until its last PR merges or closes. The start comment counts as the
-first day's. If the comments stop, check the PR or ask the task's owner; the agent may
-have stalled. On GitHub, the linked PR shows progress.
+In those other trackers, the agent also posts a short progress comment on each day it works
+on the task, until its last PR merges or closes. The start comment counts as the first
+day's. On GitHub, the linked PR shows progress.
 
-To move a task to another chat, tell the new chat that it has the task now. Otherwise, it
-finds the first chat's start comment and asks you. If the task already has a PR, the new
-chat updates the PR and posts no daily comments on the tracker.
+If someone else, or another of your chats, already seems to be working on the task, the
+agent tells you and keeps going. It stops to ask only when it finds an open PR or a pushed
+branch for the task. The comments reserve nothing, so two agents can still do the same work.
 
-The agent needs a connection that can write to your tracker. Without one, it tells you the
-task is unclaimed and continues. To keep it from writing there, say so in your prompt, or
-in `AGENTS.md` for every task.
-
-A claim is a visible note, not a lock. The agent checks again after posting, and if another
-chat claimed the task at the same moment, it stops and asks you. Two agents that start
-without the link can still overlap. For the least overlap, assign each task to one person
-before anyone starts an agent on it.
+The agent needs a connection that can write to your tracker. If it can't post, it tells you
+and continues. To keep it from writing there, say so in your prompt, or in `AGENTS.md` for
+every task.
 
 ## Resume unfinished work
 

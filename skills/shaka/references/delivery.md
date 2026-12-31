@@ -233,7 +233,6 @@ the first push, the branch exists only on the machine Owner names. The helper re
 fields as WIP Details, applies `wip.include_checkout_path`, refuses a PR number, and
 keys the comment by owner tag, so a rerun replaces it and a new owner posts its own.
 Post it once; after the PR exists, its WIP Details is the record.
-Before and after posting, [check for another owner](claim-work-item.md#check-for-another-owner).
 
 The note records state. It is not a lock or authorization, and the read/write gap
 still allows a race. Maintainer confirmation prevents competing owners.

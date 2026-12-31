@@ -52,7 +52,7 @@ phases:
       - Read the task through an available connection; if it is inaccessible, ask for its
         description and acceptance criteria. Keep requirements in the original tracker and
         delivery state on GitHub. Reading a tracker does not authorize updating it beyond the
-        claim in Implement and its progress comments; do not create a duplicate issue. Link the work item from the PR only when sharing is authorized, and
+        start in Implement and its progress comments; do not create a duplicate issue. Link the work item from the PR only when sharing is authorized, and
         keep private task content and links out of public artifacts.
         On resume, read the current task plan, its recorded decisions, and linked PRs before
         choosing the next step. Reconcile them with live PR state and confirmed ownership;
@@ -86,10 +86,7 @@ phases:
         that offers a branch name for the work item, such as Linear's copy-branch-name action,
         pass it as `--branch NAME` so the tracker links the pull request. For a task given as a
         sentence, run `claim --description SLUG` with a short lowercase slug of the task, such
-        as `add-button-counter`; it checks for the same slug. `claim` cannot see unpushed work,
-        so for an issue or tracker item also
-        [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>).
-        On a hit, report the
+        as `add-button-counter`; it checks for the same slug. On a hit, report the
         open pull requests and remote branches and stop for a decision unless the user already
         authorized a comparison or override. Do not open a second PR. When `claim` reports
         `readOver: rest`, report its `unknownFields` as unknown. Use the reported
@@ -318,10 +315,10 @@ phases:
         creating the branch and before the first edit, following
         [announce the start](<{{package_root}}/skills/shaka/references/delivery.md#announce-the-start-on-the-issue>).
         For an item in another tracker, such as Linear, Jira, or Shortcut, instead
-        [claim it there](<{{package_root}}/skills/shaka/references/claim-work-item.md#claim-an-item-in-another-tracker>)
-        at the same point. Skip both for a described task, a private trial, a resumed or adopted
-        PR, or when the user asked not to comment. When comments are declined, still check for
-        another owner again before the first edit.
+        [announce it there](<{{package_root}}/skills/shaka/references/tracker-updates.md#announce-the-start-in-another-tracker>)
+        at the same point. Before either, [mention other work](<{{package_root}}/skills/shaka/references/tracker-updates.md#mention-other-work>)
+        on the item. Skip the comment for a described task, a private trial, a resumed or adopted
+        PR, or when the user asked not to comment.
       - Choose routine, reversible approaches yourself. Ask consequential questions with a
         recommendation, await required answers before dependent work, and continue independent work
         meanwhile. Retain decisions in the task or PR within its privacy; silence is not approval.
@@ -1174,12 +1171,9 @@ always: |-
   [takeover procedure](<{{package_root}}/skills/shaka/references/delivery.md#recover-an-unfinished-pr>)
   governs that and orders its own check. Push the task branch with `branch push --root DIR`,
   adding `--rewrite` only for an intended rebase.
-  When resuming a task on an issue or tracker item that has no PR yet, first
-  [check for another owner](<{{package_root}}/skills/shaka/references/claim-work-item.md#check-for-another-owner>).
-  If the task already reached Implement, continue there from its first unfinished step.
-  When this task claimed an item in another tracker, update its
-  [daily progress](<{{package_root}}/skills/shaka/references/claim-work-item.md#post-daily-progress>)
-  before ending a turn that did work, or that paused or stopped the task.
+  When this task announced its start in another tracker, update its
+  [daily progress](<{{package_root}}/skills/shaka/references/tracker-updates.md#post-daily-progress>)
+  before ending a turn that did work.
 
   Before ending any turn on a task that owns an open PR, run the saved helper's
   `handoff OWNER/REPO NUMBER --head SHA --root DIR --ref SHA`. For a task known to

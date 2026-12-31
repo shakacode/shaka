@@ -29,7 +29,7 @@ must cite that evidence before claiming the pilot's real-use acceptance.
   Keep published walkthroughs and their selective inline notes.
 - **R9 — Accept work from any tracker.** Use a task link or description, resolve its
   checkout, and ask for missing context. Requirements remain in the original
-  tracker; delivery evidence belongs on GitHub. Starting a task on an item permits claiming it:
+  tracker; delivery evidence belongs on GitHub. Starting a task on an item permits updating
   its assignee, in-progress status, and start and progress comments. Reading grants no other
   tracker-write permission. Share private context or links only when authorized.
 - **R13 — Be understood on the first reading.** One owner explains outcomes,
