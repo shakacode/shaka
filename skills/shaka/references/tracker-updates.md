@@ -13,10 +13,10 @@ hit.
 ## Announce the start in another tracker
 
 A user's request to work on an item authorizes the comments below and setting its assignee
-and status. Make no other write to the item, and skip any the user or trusted `AGENTS.md`
-declines. A private trial writes nothing. Use only the connection that read the item. Begin each comment with the workflow's
-AI identity line. Leave out local paths and any detail or link the item's readers are not
-authorized to see.
+and status. Make no other write to the item unless the user asked for it, and skip any the
+user or trusted `AGENTS.md` declines. A private trial writes nothing. Use only the
+connection that read the item. Begin each comment with the workflow's AI identity line.
+Leave out local paths and any detail or link the item's readers are not authorized to see.
 
 1. Post one start comment with the outcome this task will deliver, the Owner value
    [WIP Details](delivery.md#recover-an-unfinished-pr) uses, and the branch, noting that it

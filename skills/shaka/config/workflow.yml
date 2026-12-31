@@ -1171,7 +1171,7 @@ always: |-
   [takeover procedure](<{{package_root}}/skills/shaka/references/delivery.md#recover-an-unfinished-pr>)
   governs that and orders its own check. Push the task branch with `branch push --root DIR`,
   adding `--rewrite` only for an intended rebase.
-  When this task's item is in another tracker, update its
+  Once implementation has begun on a task whose item is in another tracker, update its
   [daily progress](<{{package_root}}/skills/shaka/references/tracker-updates.md#post-daily-progress>),
   within that guide's write limits, before ending a turn that did work.
 
