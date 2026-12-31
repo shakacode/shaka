@@ -29,9 +29,6 @@ For a GitHub checkout, use `OWNER/REPO` as `source`. If `description` returns
 correction only if the recorded source or revision was wrong. Keep accurate
 records even if the installed copy has changed. Shaka skips `UNKNOWN` revisions.
 
-When `description` returns `skill_revisions_kept`, your task record said `UNKNOWN` for
-revisions the PR already shows. Copy each one into the matching entry.
-
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as
 `cursor/plugins/pstack`. Name the original even when you installed a fork or a renamed
