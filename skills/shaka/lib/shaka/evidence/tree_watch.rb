@@ -10,7 +10,7 @@ require_relative 'windows_check'
 module Shaka
   module Evidence
     # A binary buffer for one pipe. Hold at most three trailing bytes when a switch to
-    # another stream would split a UTF-8 character. Never transcode or discard non-text.
+    # another stream would split a UTF-8 character. Pass binary data through without transcoding.
     class OutputBuffer
       CHUNK_SIZE = 8192
       LIMIT = 256 * 1024
@@ -23,7 +23,12 @@ module Shaka
       # Drop one block on overflow so tiny reads never move the whole buffer per byte.
       def append(chunk)
         @bytes << chunk.b
-        @bytes.slice!(0, CHUNK_SIZE) if @bytes.bytesize > LIMIT
+        return if @bytes.bytesize <= LIMIT
+
+        dropped = @bytes.slice!(0, CHUNK_SIZE)
+        # If eviction split a character, discard its continuation bytes as well.
+        @bytes.slice!(/\A[\x80-\xbf]{1,3}/n)
+        dropped
       end
 
       def shift(closing)
@@ -39,8 +44,8 @@ module Shaka
     end
 
     # Streams check output onto standard error through bounded per-stream buffers and one writer thread.
-    # Once a stream's buffer fills, its oldest chunks drop with one truncation notice so a stalled stderr
-    # pipe cannot stall the check or let stdout evict stderr diagnostics, while notices keep priority.
+    # Once a stream's buffer fills, it drops older bytes. Report each loss cause once. A stalled stderr
+    # pipe cannot stall the check or let stdout evict stderr diagnostics. Notices keep priority.
     class OutputSink
       KILL_WAIT_SECONDS = 1
       TRUNCATED_NOTICE = "shaka: check output truncated\n"
@@ -48,7 +53,7 @@ module Shaka
       def initialize(io)
         @io = io
         @closing = false
-        @lost = false
+        @losses = {}
         @lanes = { err: OutputBuffer.new, out: OutputBuffer.new }
         @first = :err
         @second = :out
@@ -73,7 +78,7 @@ module Shaka
 
       def truncate(reason) = publish { record_loss("shaka: check output truncated: #{reason}\n") }
 
-      def truncated? = @lock.synchronize { @lost }
+      def truncated? = @lock.synchronize { !@losses.empty? }
 
       # Flushes queued output up to TIMEOUT seconds, then terminates a still-blocked writer.
       # Killing mid-write may cut the in-flight chunk; any loss is recorded in #truncated?.
@@ -92,7 +97,7 @@ module Shaka
       def publish
         @lock.synchronize do
           if @closing
-            @lost = true
+            @losses[:closed] = true
             return false
           end
 
@@ -106,8 +111,8 @@ module Shaka
       end
 
       def record_loss(notice = TRUNCATED_NOTICE)
-        @notices << notice unless @lost
-        @lost = true
+        @notices << notice unless @losses[notice]
+        @losses[notice] = true
       end
 
       def begin_close
@@ -127,7 +132,7 @@ module Shaka
 
       def disable_queues
         @lock.synchronize do
-          @lost = true
+          @losses[:closed] = true
           @closing = true
           @lanes.clear
           @notices.clear

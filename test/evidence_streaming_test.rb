@@ -333,7 +333,31 @@ class EvidenceStalledStderrTest < Minitest::Test
 end
 
 # Hold the first write until every short read has reached the sink, independent of pipe capacity.
+module StalledWriter
+  def stall_writer(entered, release)
+    @output.define_singleton_method(:write) do |bytes|
+      entered << true
+      release.pop
+      super(bytes)
+    end
+    @sink.warn('')
+  end
+
+  def while_stalled
+    entered = Queue.new
+    release = Queue.new
+    stall_writer(entered, release)
+    assert entered.pop(timeout: 5)
+    yield release
+  ensure
+    release.close
+    @sink.close(timeout: 5)
+  end
+end
+
 class EvidenceOutputSinkTest < Minitest::Test
+  include StalledWriter
+
   def setup
     @output = StringIO.new
     @sink = Shaka::Evidence::OutputSink.new(@output)
@@ -361,6 +385,18 @@ class EvidenceOutputSinkTest < Minitest::Test
       assert_predicate @sink, :truncated?
     end
     assert_overflow_output(limit)
+  end
+
+  def test_overflow_preserves_text_boundaries_and_cannot_mask_a_later_read_error
+    bytes = "#{'x' * 8191}é#{'z' * ((256 * 1024) - 8192)}"
+    while_stalled do
+      @sink.copy(StringIO.new(bytes.b))
+      @sink.copy(StringIO.new.tap(&:close_read), lane: :err)
+    end
+    text = @output.string.force_encoding('UTF-8')
+    assert_predicate text, :valid_encoding?
+    assert_includes text, Shaka::Evidence::OutputSink::TRUNCATED_NOTICE
+    assert_includes text, 'read failed'
   end
 
   def test_stderr_backlog_cannot_starve_stdout_progress
@@ -426,26 +462,6 @@ class EvidenceOutputSinkTest < Minitest::Test
       end
     end
     assert_raises(Interrupt) { @sink.close(timeout: 5) }
-  end
-
-  def stall_writer(entered, release)
-    @output.define_singleton_method(:write) do |bytes|
-      entered << true
-      release.pop
-      super(bytes)
-    end
-    @sink.warn('')
-  end
-
-  def while_stalled
-    entered = Queue.new
-    release = Queue.new
-    stall_writer(entered, release)
-    assert entered.pop(timeout: 5)
-    yield release
-  ensure
-    release.close
-    @sink.close(timeout: 5)
   end
 end
 
