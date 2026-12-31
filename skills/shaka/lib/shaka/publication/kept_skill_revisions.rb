@@ -13,7 +13,7 @@ module Shaka
   module KeptSkillRevisions
     UNKNOWN = 'UNKNOWN'
     USE = %w[name source phase].freeze
-    COLUMNS = %w[name source revision phase contribution].freeze
+    COLUMNS = %w[name source revision phase].freeze
     HEADING = "<summary>#{SkillsUsed::SUMMARY}</summary>".freeze
 
     # records render; kept lists the ones that took a published revision.
@@ -39,27 +39,17 @@ module Shaka
       kept.empty? ? {} : { 'skill_revisions_kept' => kept.map { |record| record.slice(*COLUMNS) } }
     end
 
-    # One listed use takes the single published revision. When an update lists several, only a
-    # contribution no other record shares says which one was published; the rest may be new uses.
+    # Only one row on each side is surely the same use. With more, a guess could credit a revision to a new
+    # use, or bring back one an agent withheld, so those stay as supplied.
     def revision_for(record, rows, records)
-      revision = only_revision(uses(rows, record, USE)) if uses(records, record, USE).one?
-      same = [*USE, 'contribution']
-      revision ||= only_revision(uses(rows, record, same)) if uses(records, record, same).one?
-      revision if revision && unclaimed?(record.merge('revision' => revision), rows, records)
+      published = uses(rows, record)
+      return unless published.one? && uses(records, record).one?
+
+      revision = published.first['revision'].to_s.strip
+      revision unless ['', UNKNOWN].include?(revision)
     end
 
-    # A record that still names the revision accounts for one published row, even when its wording changed.
-    def unclaimed?(kept, rows, records)
-      named = [*USE, 'revision']
-      uses(rows, kept, named).size > uses(records, kept, named).size
-    end
-
-    def uses(entries, record, fields) = entries.select { |entry| entry.slice(*fields) == record.slice(*fields) }
-
-    def only_revision(rows)
-      revisions = rows.map { |row| row['revision'].to_s.strip }.uniq
-      revisions.first if revisions.one? && !['', UNKNOWN].include?(revisions.first)
-    end
+    def uses(entries, record) = entries.select { |entry| entry.slice(*USE) == record.slice(*USE) }
 
     # A fork author can edit the body, so a fork's rows are never carried, as with provenance. The generated
     # table follows the provenance marker, which skips an example of it quoted in the summary or evidence.
@@ -85,6 +75,6 @@ module Shaka
           .map { |cell| CGI.unescapeHTML(PublicationText.table_cell_text(cell)) }
     end
 
-    private_class_method :revision_for, :unclaimed?, :uses, :only_revision, :published, :records, :cells
+    private_class_method :revision_for, :uses, :published, :records, :cells
   end
 end

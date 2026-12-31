@@ -120,65 +120,33 @@ class KeptSkillRevisionsTest < Minitest::Test
 
   def test_the_note_lists_only_kept_revisions
     publish_skills(skill('revision' => FIRST))
-    kept = skill('revision' => FIRST).slice('name', 'source', 'revision', 'phase', 'contribution')
+    kept = skill('revision' => FIRST).slice('name', 'source', 'revision', 'phase')
 
     assert_equal({ 'skill_revisions_kept' => [kept] }, note([skill, skill('name' => 'specs')]))
     [[skill('revision' => FIRST)], [], nil].each { |records| assert_empty note(records) }
   end
 end
 
-# A revision credited to the wrong use would be a false record, so an unclear match stays UNKNOWN.
-class AmbiguousSkillUsesTest < Minitest::Test
+# A revision credited to the wrong use would be a false record, so repeated uses stay as supplied.
+class RepeatedSkillUsesTest < Minitest::Test
   include SkillPublishing
 
-  # The published revision is still listed, so the second record may be a new use at another revision.
   def test_a_new_use_beside_the_published_one_stays_unknown
-    publish_skills(skill('revision' => FIRST))
-    publish_skills(skill('revision' => FIRST), skill('contribution' => 'A later use.'))
+    [skill('revision' => FIRST), skill('revision' => 'WITHHELD'), skill].each do |original|
+      @body = ''
+      publish_skills(skill('revision' => FIRST))
+      publish_skills(original, skill('contribution' => 'A later use.'))
 
-    assert_equal [FIRST, 'UNKNOWN'], revisions
+      assert_equal 'UNKNOWN', revisions.last
+      assert_empty note([original, skill('contribution' => 'A later use.')])
+    end
   end
 
-  def test_a_new_use_that_takes_over_the_old_wording_stays_unknown
-    publish_skills(skill('revision' => FIRST))
-    publish_skills(skill('revision' => FIRST, 'contribution' => 'Reworded.'), skill)
-    assert_equal [FIRST, 'UNKNOWN'], revisions
+  def test_one_use_left_of_several_stays_unknown
+    publish_skills(skill('revision' => FIRST), skill('revision' => SECOND, 'contribution' => 'A later use.'))
+    publish_skills(skill)
 
-    @body = ''
-    uses = [skill('revision' => FIRST), skill('revision' => FIRST, 'contribution' => 'Another.')]
-    publish_skills(*uses)
-    publish_skills(uses.first, uses.last.merge('revision' => 'UNKNOWN'))
-    assert_equal [FIRST, FIRST], revisions
-  end
-
-  def test_two_published_revisions_are_told_apart_by_contribution
-    one, two, neither = %w[One. Two. Neither.].map { |text| skill('contribution' => text) }
-    publish_skills(one.merge('revision' => FIRST), two.merge('revision' => SECOND))
-    kept = note([neither, two, one])['skill_revisions_kept']
-    publish_skills(neither, two, one)
-
-    assert_equal ['UNKNOWN', SECOND, FIRST], revisions
-    assert_equal([['Two.', SECOND], ['One.', FIRST]], kept.map { |use| use.values_at('contribution', 'revision') })
-  end
-
-  def test_two_unknown_uses_do_not_share_one_published_revision
-    publish_skills(skill('revision' => FIRST))
-    publish_skills(skill('contribution' => 'Reworded.'), skill('contribution' => 'A later use.'))
-    assert_equal %w[UNKNOWN UNKNOWN], revisions
-
-    @body = ''
-    publish_skills(skill('revision' => FIRST))
-    publish_skills(skill('contribution' => 'A later use.'), skill)
-    assert_equal ['UNKNOWN', FIRST], revisions
-  end
-
-  def test_uses_the_update_cannot_tell_apart_stay_unknown
-    publish_skills(skill('revision' => FIRST))
-    twins = [skill, skill('evidence' => 'corroborated', 'corroboration' => 'Native event')]
-
-    assert_empty note(twins)
-    publish_skills(*twins)
-    assert_equal %w[UNKNOWN UNKNOWN], revisions
+    assert_equal ['UNKNOWN'], revisions
   end
 end
 
