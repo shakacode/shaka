@@ -481,8 +481,9 @@ in the [WIP Details Owner field](delivery.md#recover-an-unfinished-pr), never a 
 
 The recommendation records the plan. On a same-repository PR, `description` keeps the
 recommended model and effort its provenance history recorded and reports
-`recommendation_kept` when the supplied ones differ. Only a recorded `UNKNOWN` takes a new
-value. Describe a changed plan in `task_history`.
+`recommendation_kept` when the supplied ones differ. Only a recorded `UNKNOWN` or bare
+model family, such as `GPT-6`, takes a new value. Supply full model IDs as `recommended_model`
+and `active_model`; Ruby refuses a bare family there. Describe a changed plan in `task_history`.
 
 The renderer also fills the workflow version with the commit the helper runs from,
 because every commit between releases shares one version number. When the helper came
