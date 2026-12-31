@@ -41,12 +41,36 @@ class KeptSkillRevisionsTest < Minitest::Test
     assert_equal [FIRST, 'UNKNOWN'], revisions
   end
 
-  def test_two_published_revisions_are_told_apart_by_contribution
-    uses = %w[One. Two.].map { |text| skill('contribution' => text) }
-    publish_skills(*uses.zip([FIRST, SECOND]).map { |use, revision| use.merge('revision' => revision) })
-    publish_skills(*uses, skill('contribution' => 'Neither.'))
+  def test_two_unknown_uses_do_not_share_one_published_revision
+    publish_skills(skill('revision' => FIRST))
+    publish_skills(skill('contribution' => 'Reworded.'), skill('contribution' => 'A later use.'))
+    assert_equal %w[UNKNOWN UNKNOWN], revisions
 
-    assert_equal [FIRST, SECOND, 'UNKNOWN'], revisions
+    @body = ''
+    publish_skills(skill('revision' => FIRST))
+    publish_skills(skill('contribution' => 'A later use.'), skill)
+    assert_equal ['UNKNOWN', FIRST], revisions
+  end
+
+  # A PR about this table may quote one in its summary; only the generated table is evidence.
+  def test_an_example_table_in_the_summary_is_not_read
+    publish_skills(skill('revision' => SECOND))
+    @summary = "A summary.\n\n```html\n#{@body[%r{<details>\n<summary>Skills used</summary>.*?</details>}m]}\n```"
+    publish_skills(skill('revision' => FIRST))
+    assert_equal [SECOND, FIRST], revisions
+    publish_skills(skill)
+
+    assert_equal [SECOND, FIRST], revisions
+  end
+
+  def test_two_published_revisions_are_told_apart_by_contribution
+    one, two, neither = %w[One. Two. Neither.].map { |text| skill('contribution' => text) }
+    publish_skills(one.merge('revision' => FIRST), two.merge('revision' => SECOND))
+    kept = note([neither, two, one])['skill_revisions_kept']
+    publish_skills(neither, two, one)
+
+    assert_equal ['UNKNOWN', SECOND, FIRST], revisions
+    assert_equal([['Two.', SECOND], ['One.', FIRST]], kept.map { |use| use.values_at('contribution', 'revision') })
   end
 
   def test_cells_the_table_escapes_still_match
@@ -81,7 +105,7 @@ class KeptSkillRevisionsTest < Minitest::Test
 
   def test_the_note_lists_only_kept_revisions
     publish_skills(skill('revision' => FIRST))
-    kept = skill('revision' => FIRST).slice('name', 'source', 'phase', 'revision')
+    kept = skill('revision' => FIRST).slice('name', 'source', 'revision', 'phase', 'contribution')
 
     assert_equal({ 'skill_revisions_kept' => [kept] }, note([skill, skill('name' => 'specs')]))
     [[skill('revision' => FIRST)], [], nil].each { |records| assert_empty note(records) }
@@ -91,7 +115,7 @@ class KeptSkillRevisionsTest < Minitest::Test
 
   def note(records) = Shaka::KeptSkillRevisions.note(pull_for(HEADS[1]), records)
 
-  def content(**) = super.merge('skills_used' => @skills)
+  def content(**) = super.merge({ 'skills_used' => @skills, 'summary' => @summary }.compact)
 
   def publish_skills(*skills, **)
     @skills = skills

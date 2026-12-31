@@ -191,8 +191,9 @@ Shaka skips `UNKNOWN` revisions. All rows stay in the table, including those
 skipped when time runs out.
 
 If a later update reports `UNKNOWN` for a revision the PR already shows, Shaka keeps
-the published revision when the skill, source, and phase match. It doesn’t do this on
-PRs from forks.
+the published revision when the skill, source, and phase match. The row stays `UNKNOWN`
+when it could be a new use of the skill or when several published revisions could apply.
+Shaka doesn’t carry revisions on PRs from forks.
 
 Some skills come from a skill pack, a set of skills published together, such as
 [pstack](../pstack.md). When the agent knows a skill's pack, the table adds a **Pack**
