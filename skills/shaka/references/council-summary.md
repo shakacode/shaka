@@ -49,12 +49,12 @@ For every refresh or polish, even after rollback, use a version supporting
 shaka usage publish OWNER/REPO NUMBER --council FILE
 ```
 
-Copy the returned `summary` into `verification.summary` and use the returned
-`usage` object for the description. It includes the journal and marks known gaps
-with `council_partial: true` so totals show a minimum. Keep that flag through
-polish or refresh. To clear a previous gap, set `usage.council_partial` to
-`false` only after verifying the complete list covers every requested delegate
-across all rounds and the retry reports complete coverage.
+Use the returned `summary` in `verification.summary` and `usage` in the description.
+Keep each unresolved provider and round named in the summary, even if a retry
+omits it. Keep `council_partial: true` through polish and refresh so totals show
+a minimum. To clear a previous gap, set `usage.council_partial` to `false` only
+after verifying the retry covers every requested delegate across all rounds
+and reports complete coverage.
 If there are no records, add the [usual task report](usage-reporting.md)
 and retain the named Council gaps. Retry with the full list. A conflicting round
 or commit leaves the original charge in place and the new attribution missing.

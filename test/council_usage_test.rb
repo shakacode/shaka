@@ -201,6 +201,7 @@ class CouncilUsageTest < Minitest::Test
     create_tables
     [1, 2].each { |round| DRIVERS.each_key { |host| add_delegate(host, round) } }
     @delegates << @delegates.first
+    @delegates << @delegates.first.merge(extra: 'ignored')
   end
 
   def assert_totals
@@ -556,6 +557,9 @@ class CouncilGapTest < Minitest::Test
     @delegates.pop
     retry_usage = publish['usage']
     assert_equal '$0.14+', refreshed(prior, retry_usage)
+    [nil, 'false'].each do |value|
+      assert_equal '$0.14+', refreshed(prior, retry_usage.merge('council_partial' => value))
+    end
     assert_equal '$0.14', refreshed(prior, retry_usage.merge('council_partial' => false))
   end
 

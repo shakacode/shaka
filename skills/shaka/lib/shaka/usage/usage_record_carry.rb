@@ -16,6 +16,7 @@ module Shaka
     end
 
     COUNCIL_GAP = '<!-- shaka:council-partial -->'
+    PARTIAL = 'council_partial'
 
     # Only carry may fill `carried`, and only from a same-repository PR body it checked.
     def without_caller_carry(content)
@@ -30,7 +31,7 @@ module Shaka
       return [content, stats] unless region
 
       # A plain journal refresh has no delegate list. Only an explicit coverage result clears the gap.
-      usage = { 'council_partial' => true }.merge(usage) if region.include?(COUNCIL_GAP)
+      usage = usage.merge(PARTIAL => true) if region.include?(COUNCIL_GAP) && usage[PARTIAL] != false
       usage = with_inherited_commits(usage, fresh, records.text_records(region))
       kept = records.carried(region, '', stats, replacement_groups(usage))
       usage = usage.merge('carried' => UsagePricing.inline(kept, blocks(region)).join("\n\n")) unless kept.empty?

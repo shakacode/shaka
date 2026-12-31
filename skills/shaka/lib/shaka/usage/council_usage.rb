@@ -12,7 +12,7 @@ module Shaka
       rows = JSON.parse(File.read(path))
       raise Error, INVALID unless rows.is_a?(Array) && rows.any? && rows.all? { |row| valid?(row) }
 
-      @delegates = rows.uniq
+      @delegates = rows.uniq { |row| row.values_at('host', 'thread', 'run', 'round', 'commit') }
       @sessions = T3Session.new(environment)
     rescue SystemCallError, JSON::ParserError, ArgumentError
       raise Error, INVALID
