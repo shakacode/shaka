@@ -248,6 +248,7 @@ class CouncilRefreshTest < Minitest::Test
     add_delegate('claude-code', 1)
     transcript(@directory, "#{@native}/subagents/agent.jsonl", [prompt('turn'), priced_reply('nested', 100_000)])
     assert_match(/\$0.05.*partial.*claude-code/, publish['summary'])
+    assert_recovered_minimum
     FileUtils.remove_entry(File.join(@directory, 'projects/repo', @native))
     retry_result = publish
     assert_match(/partial.*claude-code/, retry_result['summary'])
@@ -290,6 +291,13 @@ class CouncilRefreshTest < Minitest::Test
   end
 
   private
+
+  def assert_recovered_minimum
+    @journal.publish([record('implementation')], event: 'commit')
+    detail = Shaka::UsageDetails.new(@journal.collect).detail
+    assert_equal '$0.15+', detail['estimate']
+    assert_includes detail['body'], 'nested work omitted'
+  end
 
   def ordinary_snapshot
     create_tables
