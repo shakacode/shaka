@@ -11,7 +11,7 @@ class ModelNameTest < Minitest::Test
 
   FAMILIES = %w[GPT-6 gpt-6 gpt-6.2 gpt6 gpt-10 GPT Codex claude claude-5 claude-5-6 Opus claude-opus
                 gemini gemini-4
-                Gemini4 Claude5 Grok].freeze
+                Gemini4 Claude5 Grok].push('GPT 6', 'Claude Opus').freeze
   MODELS = %w[gpt-6-sol gpt-6-astra gpt-6.2-sol gpt-6.3-astra gpt-5 gpt-5.4 gpt-5.6-terra gpt-5.3-codex
               codex-auto-review claude-opus-5-6 claude-fable-5-2 gemini-4-neon gemini-4-neon-high grok-4.7 o5
               UNKNOWN].freeze

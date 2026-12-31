@@ -15,7 +15,8 @@ module Shaka
 
     module_function
 
-    def family?(value) = value.is_a?(String) && value.strip.match?(FAMILY)
+    # The checkpoint takes any text, so a spaced name such as GPT 6 reads like the hyphenated one.
+    def family?(value) = value.is_a?(String) && value.strip.gsub(/[\s_]+/, '-').match?(FAMILY)
 
     def refuse_family!(value, field)
       return unless family?(value)
