@@ -553,6 +553,7 @@ class CouncilGapTest < Minitest::Test
     @journal.publish([record('other')], event: 'commit')
     @delegates << { host: 'grok', round: 1, commit: COMMIT }
     prior = partial_report
+    assert_saved_gap(prior)
     assert_equal '$0.14+', refreshed(prior, @journal.collect)
     assert_shortened_retry(prior)
   end
@@ -560,6 +561,15 @@ class CouncilGapTest < Minitest::Test
   private
 
   def partial_report = Shaka::UsageDetails.new(publish['usage']).detail['body']
+
+  def assert_saved_gap(body)
+    # A writer that only understands ordinary usage records must carry the minimum.
+    records = Shaka::UsageRecords.text_records(body)
+    gaps = records.reject { |record| record['complete'] || record['responses'].any? }
+    assert_equal 1, gaps.size
+    assert_empty gaps.first['commits']
+    assert_empty gaps.first['sources']
+  end
 
   def assert_shortened_retry(prior)
     @delegates.pop

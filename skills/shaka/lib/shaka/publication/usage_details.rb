@@ -120,9 +120,28 @@ module Shaka
     def self.metrics(region) = region.split(BOUNDARY, 2)[1]
   end
 
-  # Flags a total that does not count a fully priced implementation report.
-  module UsageImplementationGap
+  # Keeps incomplete coverage visible in the total.
+  module UsageCoverage
+    COUNCIL_GAP = { 'host' => 'council', 'contribution' => 'review', 'complete' => false,
+                    'responses' => [], 'commits' => [], 'sources' => [], 'from' => 'UNKNOWN', 'to' => 'UNKNOWN' }.freeze
+
     private
+
+    # Older writers carry incomplete reports too. This description-only row has no
+    # response, price or commit, so it can never establish handoff coverage.
+    def council_coverage
+      saved = @reports.reject! { |report| report['identity'] == COUNCIL_GAP }
+      flag = @spec['council_partial']
+      return unless nested_gap? || flag == true || (saved && flag != false)
+
+      column = UsageColumnCheck::KEYS.to_h { |key| [key, 'UNKNOWN'] }
+      column['label'] = 'Unmeasured Council work'
+      @reports << record_entry(COUNCIL_GAP.merge('columns' => [column]))
+    end
+
+    def nested_gap?
+      @reports.any? { |report| report['columns'].any? { |column| UsageColumnCheck.nested_gap?(column) } }
+    end
 
     # Review spend alone must not read as the PR's total, so a total without a priced
     # implementation report says so; a sum of nothing stays UNKNOWN, never $0. Shared
@@ -154,7 +173,7 @@ module Shaka
     end
 
     include UsageColumnCheck
-    include UsageImplementationGap
+    include UsageCoverage
 
     SUMMARY = 'Usage and cost'
     GUIDE = '[Understand the columns and accounting rules](https://shaka.shakacode.com/docs/reference/usage-and-cost).'
@@ -172,9 +191,6 @@ module Shaka
     def detail(include_records: true)
       checked
       columns = counted_columns
-      # Journal recovery can precede the first description and its coverage marker.
-      @partial = @spec['council_partial'] == true || columns.any? { |column| UsageColumnCheck.nested_gap?(column) }
-      columns << { 'label' => 'Unmeasured Council work' } if @partial
       rows = UsageRows.new(columns, earlier: earlier_reports.any?)
       { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
     end
@@ -183,7 +199,6 @@ module Shaka
 
     def body(rows, include_records: true)
       parts = [rows.table, rows.legend, GUIDE, UsagePricing.details(pricing_pairs)]
-      parts << UsageRecordCarry::COUNCIL_GAP if @partial
       parts << UsagePricing.concise(@note) unless @note.empty?
       parts.concat(earlier_reports)
       parts.concat(record_blocks) if include_records
@@ -198,6 +213,7 @@ module Shaka
       @note = note(@spec['note'])
       @carried = carried_blocks
       @reports = carried_reports + records
+      council_coverage
     end
 
     def refuse_keys(keys, problem)
