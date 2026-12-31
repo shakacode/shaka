@@ -37,6 +37,9 @@ module Shaka
 
     def detail = { 'summary' => SUMMARY, 'body' => [body, *matches, NOTE].join("\n\n") }
 
+    # The records, once each has the shape the table needs.
+    def checked = rows.map(&:first)
+
     # Names only, for readers who leave the fold closed. The table repeats a skill for each phase; this does not.
     def visible_line
       names = listed.map { |record, _| record['name'] }.uniq
