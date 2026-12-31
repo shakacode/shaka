@@ -14,7 +14,7 @@ hit.
 
 A user's request to work on an item authorizes the comments below and setting its assignee
 and status. Make no other write to the item, and skip any the user or trusted `AGENTS.md`
-declines. Use only the connection that read the item. Begin each comment with the workflow's
+declines. A private trial writes nothing. Use only the connection that read the item. Begin each comment with the workflow's
 AI identity line. Leave out local paths and any detail or link the item's readers are not
 authorized to see.
 
@@ -30,11 +30,11 @@ authorized to see.
 
 ## Post daily progress
 
-At the end of a turn that did work, post a progress comment if the item has no start or
-progress comment with this task's owner tag today, in the user's time zone. Give the owner
-tag, what was finished, what comes next, any blocker, and the PR link once one exists, in a
-few lines. A scheduled comment would report a stalled task as active, so post only from such
-a turn.
+At the end of a turn that did work, post a progress comment if no agent has posted a start or
+progress comment on the item today, in the user's time zone. Give the owner tag, what was
+finished, what comes next, any blocker, and the PR link once one exists, in a few lines. A
+scheduled comment would report a stalled task as active, so post only from such a turn. The
+write limits above apply.
 
 Stop when the task's last PR merges or closes; the tracker's own rules move the status then.
-If the user abandons the task sooner, say so by editing its latest comment.
+If the user abandons the task sooner, say so in a comment.

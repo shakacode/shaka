@@ -317,7 +317,7 @@ phases:
         For an item in another tracker, such as Linear, Jira, or Shortcut, instead
         [announce it there](<{{package_root}}/skills/shaka/references/tracker-updates.md#announce-the-start-in-another-tracker>)
         at the same point. Before either, [mention other work](<{{package_root}}/skills/shaka/references/tracker-updates.md#mention-other-work>)
-        on the item. Skip the comment for a described task, a private trial, a resumed or adopted
+        on the item. Skip the announcement for a described task, a private trial, a resumed or adopted
         PR, or when the user asked not to comment.
       - Choose routine, reversible approaches yourself. Ask consequential questions with a
         recommendation, await required answers before dependent work, and continue independent work
@@ -1171,7 +1171,7 @@ always: |-
   [takeover procedure](<{{package_root}}/skills/shaka/references/delivery.md#recover-an-unfinished-pr>)
   governs that and orders its own check. Push the task branch with `branch push --root DIR`,
   adding `--rewrite` only for an intended rebase.
-  When this task announced its start in another tracker, update its
+  When this task's item in another tracker has an agent's start comment, update its
   [daily progress](<{{package_root}}/skills/shaka/references/tracker-updates.md#post-daily-progress>)
   before ending a turn that did work.
 
