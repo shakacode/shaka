@@ -126,6 +126,16 @@ class EvidenceStreamingTest < Minitest::Test
     end
   end
 
+  def test_interrupt_after_windows_drain_still_reports_stop_limitation
+    skip 'requires the no-job fallback' if Shaka::ExecutableFile.windows?
+
+    output = StringIO.new
+    watch = Shaka::Evidence::TreeWatch.new([RbConfig.ruby, '-e', 'exit'], root: Dir.pwd, tree: nil, windows: true)
+    watch.define_singleton_method(:drain_output) { |*args| super(*args).tap { raise Interrupt } }
+    assert_raises(Interrupt) { watch.run(stderr: output) }
+    assert_includes output.string, Shaka::Evidence::WindowsCheck::LIMITATION
+  end
+
   def test_interrupt_keeps_output_streamed_before_stop
     Dir.mktmpdir('shaka-stream-int-') do |root|
       command = [RbConfig.ruby, '-e', '$stdout.sync = true; puts "before-interrupt"; sleep 60']
@@ -353,6 +363,15 @@ class EvidenceOutputSinkTest < Minitest::Test
     assert_overflow_output(limit)
   end
 
+  def test_stderr_backlog_cannot_starve_stdout_progress
+    while_stalled do
+      @sink.copy(StringIO.new('e' * (256 * 1024)), lane: :err)
+      @sink.copy(StringIO.new('progress'))
+    end
+    assert_operator @output.string.index('progress'), :<=, 8192
+    refute_predicate @sink, :truncated?
+  end
+
   def test_an_interrupt_during_close_preserves_a_queued_stop_warning
     while_stalled do |release|
       @sink.warn(Shaka::Evidence::WindowsCheck::LIMITATION)
@@ -374,15 +393,6 @@ class EvidenceOutputSinkTest < Minitest::Test
     assert_predicate @sink, :truncated?
   end
 
-  def test_interrupt_after_windows_drain_still_reports_stop_limitation
-    skip 'requires the no-job fallback' if Shaka::ExecutableFile.windows?
-
-    watch = Shaka::Evidence::TreeWatch.new([RbConfig.ruby, '-e', 'exit'], root: Dir.pwd, tree: nil, windows: true)
-    watch.define_singleton_method(:drain_output) { |*args| super(*args).tap { raise Interrupt } }
-    assert_raises(Interrupt) { watch.run(stderr: @output) }
-    assert_includes @output.string, Shaka::Evidence::WindowsCheck::LIMITATION
-  end
-
   def test_read_error_reports_loss_but_eof_does_not
     @sink.copy(StringIO.new('ok'))
     refute_predicate @sink, :truncated?
@@ -393,16 +403,17 @@ class EvidenceOutputSinkTest < Minitest::Test
     end
     @sink.close(timeout: 2)
     assert_predicate @sink, :truncated?
-    assert_includes @output.string, Shaka::Evidence::OutputSink::TRUNCATED_NOTICE
+    assert_includes @output.string, 'output truncated: read failed'
   end
 
   private
 
   def assert_overflow_output(limit)
     assert_equal 1, @output.string.scan(Shaka::Evidence::OutputSink::TRUNCATED_NOTICE).size
-    assert_includes @output.string, 'e' * limit
+    payload = @output.string.delete_prefix(Shaka::Evidence::OutputSink::TRUNCATED_NOTICE)
+    assert_equal limit, payload.delete_suffix('overflow').count('e')
     assert @output.string.end_with?('overflow')
-    assert_operator @output.string.bytesize, :<=, (2 * limit) + Shaka::Evidence::OutputSink::TRUNCATED_NOTICE.bytesize
+    assert_operator payload.bytesize, :<=, 2 * limit
   end
 
   def interrupt_close(release)

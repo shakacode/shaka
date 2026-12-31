@@ -50,6 +50,8 @@ module Shaka
         @closing = false
         @lost = false
         @lanes = { err: OutputBuffer.new, out: OutputBuffer.new }
+        @first = :err
+        @second = :out
         @notices = []
         @lock = Mutex.new
         @ready = ConditionVariable.new
@@ -65,11 +67,11 @@ module Shaka
       rescue EOFError
         nil
       rescue IOError, SystemCallError
-        truncate
+        truncate('read failed')
         stream.close unless stream.closed?
       end
 
-      def truncate = publish { record_loss }
+      def truncate(reason) = publish { record_loss("shaka: check output truncated: #{reason}\n") }
 
       def truncated? = @lock.synchronize { @lost }
 
@@ -103,8 +105,8 @@ module Shaka
         publish { record_loss if @lanes.fetch(lane).append(chunk) }
       end
 
-      def record_loss
-        @notices << TRUNCATED_NOTICE unless @lost
+      def record_loss(notice = TRUNCATED_NOTICE)
+        @notices << notice unless @lost
         @lost = true
       end
 
@@ -154,7 +156,13 @@ module Shaka
       end
 
       def shift_available
-        @notices.shift || @lanes[:err]&.shift(@closing) || @lanes[:out]&.shift(@closing)
+        return @notices.shift unless @notices.empty?
+
+        chunk = @lanes[@first]&.shift(@closing)
+        return @lanes[@second]&.shift(@closing) unless chunk
+
+        @first, @second = @second, @first
+        chunk
       end
     end
 
@@ -252,7 +260,7 @@ module Shaka
         deadline = clock + DRAIN_SECONDS
         # A descendant that left the group can keep a pipe open after the stop, so a stopped
         # check's output is whatever arrived shortly after it.
-        @sink.truncate unless LocalReviewProcess.join_before_deadline(readers, deadline)
+        @sink.truncate('drain timed out') unless LocalReviewProcess.join_before_deadline(readers, deadline)
         @drain_timeout = [deadline - clock, 0.2].max
       end
 

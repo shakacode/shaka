@@ -151,7 +151,8 @@ class EvidenceTreeWatchTest < Minitest::Test
     editor = Thread.new { edit_when_started(pid_file, File.join(root, 'edited.txt')) }
     started = now
     outcome = nil
-    capture_io { outcome = watch.run }
+    _, error = capture_io { outcome = watch.run }
+    assert_includes error, 'output truncated: drain timed out'
     editor.join
     [outcome, now - started]
   end
