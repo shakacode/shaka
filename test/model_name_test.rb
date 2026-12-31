@@ -11,9 +11,10 @@ class ModelNameTest < Minitest::Test
 
   FAMILIES = %w[GPT-6 gpt-6 gpt-6.2 gpt-6-2 gpt6 gpt-10 GPT Codex claude claude-5 claude-5-6 Opus claude-opus
                 gemini gemini-4
-                Gemini4 Claude5 Grok].push('GPT 6', 'Claude Opus').freeze
+                Gemini4 Claude5 Grok DeepSeek].push('GPT 6', 'Claude Opus', 'GPT-6 (configured) ').freeze
   MODELS = %w[gpt-6-sol gpt-6-astra gpt-6.2-sol gpt-6.3-astra gpt-5 gpt-5.4 gpt-5.6-terra gpt-5.3-codex
-              codex-auto-review claude-opus-5-6 claude-fable-5-2 gemini-4-neon gemini-4-neon-high grok-4.7 o5
+              codex-auto-review o5 claude-opus-5-6 claude-fable-5-2 gemini-4-neon gemini-4-neon-high grok-4.7
+              deepseek-v4.1-flash
               UNKNOWN].freeze
   CHECKPOINT = { 'recommended_effort' => 'medium', 'immediate_start' => true, 'settings_available' => true }.freeze
   RECOMMENDED = '| Recommended model / effort |'

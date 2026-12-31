@@ -8,13 +8,15 @@ module Shaka
   module ModelName
     VERSION = /-?\d+(?:[.-]\d+)?/
     # Bare GPT names through GPT-5 were real models. From GPT-6 on, every model adds a name such as gpt-6-sol.
-    FAMILY = /\A(?:codex|grok|(?:gemini|claude)(?:#{VERSION})?|gpt(?:(?!-?[1-5](?:\D|\z))#{VERSION})?
+    FAMILY = /\A(?:codex|grok|deepseek|(?:gemini|claude)(?:#{VERSION})?|gpt(?:(?!-?[1-5](?:\D|\z))#{VERSION})?
                  |(?:claude-)?(?:opus|sonnet|haiku|fable))\z/ix
 
     module_function
 
-    # The checkpoint takes any text, so a spaced name such as GPT 6 reads like the hyphenated one.
-    def family?(value) = value.is_a?(String) && value.strip.gsub(/[\s_]+/, '-').match?(FAMILY)
+    # The checkpoint takes any text, so GPT 6 reads like GPT-6, and so does the label the PR's first line adds.
+    def family?(value)
+      value.is_a?(String) && value.strip.delete_suffix('(configured)').strip.gsub(/[\s_]+/, '-').match?(FAMILY)
+    end
 
     def refuse_family!(value, field)
       return unless family?(value)

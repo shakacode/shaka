@@ -33,8 +33,7 @@ module Shaka
       [%w[identity model], %w[provenance active_model]].each do |object, field|
         next unless content[object].is_a?(Hash)
 
-        model = content[object][field].to_s.delete_suffix(' (configured)')
-        ModelName.refuse_family!(model, "Publication #{object} #{field}")
+        ModelName.refuse_family!(content[object][field], "Publication #{object} #{field}")
       end
     end
 
