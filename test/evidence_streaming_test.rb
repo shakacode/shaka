@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'io/wait'
+require 'stringio'
 require_relative 'evidence_fixture'
 require 'shaka/evidence/tree_watch'
 
@@ -318,5 +319,101 @@ class EvidenceStalledStderrTest < Minitest::Test
         stop_runner(runner)
       end
     end
+  end
+end
+
+# Hold the first write until every short read has reached the sink, independent of pipe capacity.
+class EvidenceOutputSinkTest < Minitest::Test
+  def setup
+    @output = StringIO.new
+    @sink = Shaka::Evidence::OutputSink.new(@output)
+  end
+
+  def teardown
+    @sink.close(timeout: 2)
+  end
+
+  def test_short_reads_preserve_the_first_diagnostic
+    chunks = ['diagnostic'.ljust(100)] + Array.new(32, 'x' * 100)
+    while_stalled { chunks.each { |chunk| @sink.copy(StringIO.new(chunk), lane: :err) } }
+
+    refute_predicate @sink, :truncated?
+    assert_equal chunks.join, @output.string
+  end
+
+  def test_only_overflowing_stream_drops_bytes_and_warns_once
+    limit = 256 * 1024
+    while_stalled do
+      @sink.copy(StringIO.new('e' * limit), lane: :err)
+      @sink.copy(StringIO.new('x' * limit))
+      refute_predicate @sink, :truncated?
+      @sink.copy(StringIO.new("#{'y' * 16_384}overflow"))
+      assert_predicate @sink, :truncated?
+    end
+    assert_overflow_output(limit)
+  end
+
+  def test_late_copy_reports_loss_after_clean_close
+    @sink.close(timeout: 2)
+    refute_predicate @sink, :truncated?
+    @sink.copy(StringIO.new('late diagnostic'))
+    assert_predicate @sink, :truncated?
+  end
+
+  def test_late_warning_reports_loss_after_clean_close
+    @sink.close(timeout: 2)
+    refute @sink.warn("late warning\n")
+    assert_predicate @sink, :truncated?
+  end
+
+  def test_interrupt_after_windows_drain_still_reports_stop_limitation
+    skip 'requires the no-job fallback' if Shaka::ExecutableFile.windows?
+
+    watch = Shaka::Evidence::TreeWatch.new([RbConfig.ruby, '-e', 'exit'], root: Dir.pwd, tree: nil, windows: true)
+    watch.define_singleton_method(:drain_output) { |*args| super(*args).tap { raise Interrupt } }
+    assert_raises(Interrupt) { watch.run(stderr: @output) }
+    assert_includes @output.string, Shaka::Evidence::WindowsCheck::LIMITATION
+  end
+
+  def test_read_error_reports_loss_but_eof_does_not
+    @sink.copy(StringIO.new('ok'))
+    refute_predicate @sink, :truncated?
+    IO.pipe do |reader, _writer|
+      reader.define_singleton_method(:readpartial) { |_| raise Errno::EIO }
+      @sink.copy(reader)
+      assert_predicate reader, :closed?, 'a child could block forever writing to an undrained pipe'
+    end
+    @sink.close(timeout: 2)
+    assert_predicate @sink, :truncated?
+    assert_includes @output.string, Shaka::Evidence::OutputSink::TRUNCATED_NOTICE
+  end
+
+  private
+
+  def assert_overflow_output(limit)
+    assert_equal 1, @output.string.scan(Shaka::Evidence::OutputSink::TRUNCATED_NOTICE).size
+    assert_includes @output.string, 'e' * limit
+    assert @output.string.end_with?('overflow')
+    assert_operator @output.string.bytesize, :<=, (2 * limit) + Shaka::Evidence::OutputSink::TRUNCATED_NOTICE.bytesize
+  end
+
+  def stall_writer(entered, release)
+    @output.define_singleton_method(:write) do |bytes|
+      entered << true
+      release.pop
+      super(bytes)
+    end
+    @sink.warn('')
+  end
+
+  def while_stalled
+    entered = Queue.new
+    release = Queue.new
+    stall_writer(entered, release)
+    assert entered.pop(timeout: 5)
+    yield
+  ensure
+    release.close
+    @sink.close(timeout: 5)
   end
 end

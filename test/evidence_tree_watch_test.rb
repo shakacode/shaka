@@ -133,11 +133,16 @@ class EvidenceTreeWatchTest < Minitest::Test
         outcome, seconds = run_escaped(root, pid_file, leader)
 
         assert_operator seconds, :<, 20
-        assert_predicate outcome, :stopped?
+        assert_escaped_outcome(outcome)
       ensure
         stop_escaped(pid_file)
       end
     end
+  end
+
+  def assert_escaped_outcome(outcome)
+    assert_predicate outcome, :stopped?
+    assert outcome.output_truncated, 'an escaped descendant still held the pipe at the drain deadline'
   end
 
   def run_escaped(root, pid_file, leader)
