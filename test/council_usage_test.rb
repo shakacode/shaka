@@ -558,6 +558,17 @@ class CouncilGapTest < Minitest::Test
     assert_shortened_retry(prior)
   end
 
+  def test_recovery_before_the_first_description_cannot_prove_coverage
+    create_tables
+    add_delegate('codex', 1)
+    @journal.publish([record('other')], event: 'commit')
+    @delegates << { host: 'grok', round: 1, commit: COMMIT }
+    publish
+    recovered = Shaka::UsageDetails.new(reader(@github).collect).detail
+    assert_equal '$0.14+', recovered['estimate']
+    assert_includes recovered['body'], 'Unmeasured Council work'
+  end
+
   private
 
   def partial_report = Shaka::UsageDetails.new(publish['usage']).detail['body']

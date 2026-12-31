@@ -107,6 +107,16 @@ module Shaka
 
     def council?(row) = UsageColumnCheck.council?(row['columns'].first)
 
+    def summary(records, council_checked: false)
+      # The table groups Council rows after checking each response against earlier PR estimates.
+      council, ordinary = records.partition { |row| council?(row) }
+      usage = { 'note' => 'Durable PR snapshots; each native response is counted once. Native usage remains PARTIAL.',
+                'records' => UsageJournalSummary.compact(ordinary) + council }
+      # A first publication can stop after saving charges but before describing missing delegates.
+      usage['council_partial'] = true if council.any? && !council_checked
+      usage
+    end
+
     def marker(records) = council?(records.first) ? COUNCIL_MARK : UsageJournal::MARK
 
     def snapshot?(body)
@@ -165,12 +175,7 @@ module Shaka
 
     def response_records = UsageJournalRecords.combine(stored_records)
 
-    def collect(records = response_records)
-      # The table groups Council rows after checking each response against earlier PR estimates.
-      council, ordinary = records.partition { |row| UsageJournalSnapshots.council?(row) }
-      { 'note' => 'Durable PR snapshots; each native response is counted once. Native usage remains PARTIAL.',
-        'records' => UsageJournalSummary.compact(ordinary) + council }
-    end
+    def collect = UsageJournalSnapshots.summary(response_records)
 
     # Whether a trusted snapshot measured a response for this commit, so handoff can tell if the head's usage is
     # on the PR. Earlier v1 placeholders and incomplete unreadable records prove no usage was saved. Combining first

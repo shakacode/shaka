@@ -55,9 +55,13 @@ omits it. Keep `council_partial: true` through polish and refresh so totals show
 a minimum. To clear a previous gap, set `usage.council_partial` to `false` only
 after verifying the retry covers every requested delegate across all rounds
 and reports complete coverage.
-If there are no records, add the [usual task report](usage-reporting.md)
-and retain the named Council gaps. Retry with the full list. A conflicting round
+Add the [usual task report](usage-reporting.md) once for work absent from
+the journal, including an aggregate-only implementation even when Council
+records exist. Don't add an aggregate that overlaps recorded work.
+Plain `usage collect` treats Council charges as a minimum
+because it lacks the delegate list. Retry with the full list. A conflicting round
 or commit leaves the original charge in place and the new attribution missing.
 
 Keep IDs and paths private. Without the list or a known revision, preserve earlier
-estimates as previously reported and name the gaps. Usage never establishes formal review.
+estimates as previously reported and name the gaps. If coverage is unknown,
+keep `council_partial: true`. Usage never establishes formal review.

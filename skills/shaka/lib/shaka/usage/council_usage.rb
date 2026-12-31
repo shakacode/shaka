@@ -24,7 +24,8 @@ module Shaka
       records = charges(selected, stored)
       comments = records.empty? ? [] : journal.publish(records, event: 'review')
       stored = journal.response_records unless records.empty?
-      report(selected, council_rows(stored), journal.collect(stored)).merge('comments' => comments)
+      usage = UsageJournalSnapshots.summary(stored, council_checked: true)
+      report(selected, council_rows(stored), usage).merge('comments' => comments)
     end
 
     private
