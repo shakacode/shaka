@@ -47,14 +47,21 @@ class ModelNameTest < Minitest::Test
     typed = { 'identity' => {}, 'provenance' => PUBLIC_PROVENANCE.merge('active_model' => 'GPT-6') }
     error = assert_raises(Shaka::Error) { Shaka::PublisherAttribution.prepare(typed, environment: {}) }
     assert_includes error.message, 'active_model: GPT-6 names a model family'
-    writer = { 'identity' => { 'model' => 'GPT-6' } }
-    assert_raises(Shaka::Error) { Shaka::PublisherAttribution.prepare(writer, environment: {}) }
 
     observed = { 'provider' => 'openai', 'model' => 'gpt-7', 'effort' => 'high' }
     unread = PUBLIC_PROVENANCE.merge('active_model' => 'UNKNOWN', 'active_effort' => 'high')
     content = typed.merge('provenance' => unread)
     prepared = Shaka::PublisherAttribution.send(:apply, content, Shaka::CodexPublisherSettings, observed)
     assert_includes publish(HEADS[0], **prepared['provenance']), '| Active model / effort | gpt-7 / high |'
+  end
+
+  def test_a_typed_writer_family_is_refused
+    ['GPT-6', 'GPT-6 (configured)'].each do |model|
+      writer = { 'identity' => { 'model' => model } }
+      assert_raises(Shaka::Error) { Shaka::PublisherAttribution.prepare(writer, environment: {}) }
+    end
+    full = { 'identity' => { 'model' => 'gpt-6-sol (configured)' } }
+    assert_equal full['identity'], Shaka::PublisherAttribution.prepare(full, environment: {})['identity']
   end
 
   def test_the_users_own_words_stay_as_requested
