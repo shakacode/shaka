@@ -101,6 +101,16 @@ module CouncilUsageFixture
     row.merge('responses' => ['other'], 'columns' => [column])
   end
 
+  def unpriced_file
+    rows = [prompt('turn'), reply('reply1', 10_000)]
+    transcript(@directory, "#{@native}.jsonl", rows.map { |row| row.merge(sessionId: @native) })
+  end
+
+  def ordinary_review(commit)
+    Shaka::Usage.new(host: 'claude-code', files: [unpriced_file], all_turns: true, turns: [],
+                     commit:, contribution: 'review').response_records
+  end
+
   def write(path, records)
     file = File.join(@directory, path)
     FileUtils.mkdir_p(File.dirname(file))
@@ -436,15 +446,8 @@ class CouncilOverlapTest < Minitest::Test
     columns.count { |column| Shaka::UsageColumnCheck.council?(column) && Shaka::UsageRows.priced?(column['usd']) }
   end
 
-  def unpriced_file
-    rows = [prompt('turn'), reply('reply1', 10_000)]
-    transcript(@directory, "#{@native}.jsonl", rows.map { |row| row.merge(sessionId: @native) })
-  end
-
   def save_ordinary_price
-    usage = Shaka::Usage.new(host: 'claude-code', files: [unpriced_file], all_turns: true, turns: [],
-                             commit: 'b' * 40, contribution: 'review')
-    row = usage.response_records.first
+    row = ordinary_review('b' * 40).first
     row['columns'].first['usd'] = '$0.05'
     @journal.publish([row], event: 'review')
   end
@@ -480,6 +483,16 @@ end
 class CouncilGapTest < Minitest::Test
   include CouncilUsageFixture
 
+  def test_unpriced_ordinary_review_preserves_a_council_charge_saved_only_in_the_description
+    create_tables
+    add_delegate('claude-code', 1)
+    prior = partial_report
+    @journal = reader(UsageJournalTest::GitHub.new)
+    @journal.publish([record('first')], event: 'commit')
+    @journal.publish(ordinary_review(COMMIT), event: 'review')
+    assert_equal '$0.15+', refreshed(prior, publish['usage'])
+  end
+
   def test_contradictory_claude_session_ids_disqualify_a_single_turn
     create_tables
     add_delegate('claude-code', 1)
@@ -494,7 +507,9 @@ class CouncilGapTest < Minitest::Test
     create_tables
     add_delegate('codex', 1)
     file = Shaka::CodexUsage.session_file(@native, environment: @env)
-    File.open(file, 'a') { |io| io.puts JSON.generate(type: 'session_meta', payload: { id: SecureRandom.uuid }) }
+    metadata = { type: 'session_meta', payload: { id: SecureRandom.uuid } }
+    File.write(file, "\n#{metadata.to_json}", mode: 'a')
+    assert_empty Shaka::CodexUsage.new([file], [], all_turns: true).gaps
     assert_match(/UNKNOWN.*codex R1/, publish['summary'])
     assert_empty @github.writes
   end

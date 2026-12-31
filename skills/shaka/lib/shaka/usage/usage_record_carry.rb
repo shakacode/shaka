@@ -39,16 +39,24 @@ module Shaka
 
     def identities(usage) = Array(usage['records']).map { |fields| identity!(without_columns(fields)) }
 
-    # Ordinary refreshes can replace their own reports. When Council responses fill
-    # out a bundle, token-only rows cannot establish coverage of its saved price.
+    # Ordinary refreshes can replace their own reports. When either side includes
+    # Council work, token-only rows cannot establish coverage of a saved price.
     def replacement_groups(usage)
-      fresh = identities(usage)
-      rows = fresh.zip(Array(usage['records']))
-      council, ordinary = rows.partition { |_, row| council_row?(row) }
-      return [fresh] if council.empty?
+      rows = identities(usage).zip(Array(usage['records']))
+      ordinary = rows.filter_map { |identity, row| identity unless council_row?(row) }
+      priced = rows.filter_map { |identity, row| identity if priced_row?(row) }
+      ordinary == priced ? { ordinary: } : { ordinary:, priced: }
+    end
 
-      priced = ordinary.select { |_, row| priced_row?(row) }
-      [ordinary.map(&:first), (council + priced).map(&:first)]
+    def replacements(groups, text)
+      return groups.values unless groups[:priced]
+
+      hidden = text[UsageDetails::HIDDEN, 1]
+      return [groups[:priced]] if hidden && council_row?('columns' => JSON.parse(hidden))
+
+      groups.values
+    rescue JSON::ParserError
+      groups.values
     end
 
     def priced_row?(row)

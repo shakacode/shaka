@@ -51,7 +51,7 @@ module Shaka
     end
 
     def carried(region, body, stats, groups = nil)
-      groups ||= [text_records(body)]
+      groups ||= { ordinary: text_records(body) }
       stats['dropped'] += unterminated(region)
       blocks = parsed_blocks(region)
       shaped = blocks.filter_map { |text, fields| fields if UsageRecordShape.report_shape?(text) }
@@ -71,7 +71,8 @@ module Shaka
       return 'dropped' unless fields && UsageRecordShape.report_shape?(text)
       return if body.include?(text)
 
-      groups.any? { |fresh| replaced?(fields, fresh, others) } ? 'replaced' : 'retained'
+      candidates = UsageRecordCarry.replacements(groups, text)
+      candidates.any? { |fresh| replaced?(fields, fresh, others) } ? 'replaced' : 'retained'
     end
 
     # An identical identity is the same report published again, whatever its completeness.
