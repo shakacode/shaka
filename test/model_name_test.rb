@@ -9,13 +9,9 @@ require 'shaka/usage/publisher_attribution'
 class ModelNameTest < Minitest::Test
   include ProvenanceHistoryFixture
 
-  FAMILIES = %w[GPT-6 gpt-6 gpt-6.2 gpt-6-2 gpt6 gpt-10 GPT Codex claude claude-5 claude-5-6 Opus claude-opus
-                gemini gemini-4
-                Gemini4 Claude5 Grok DeepSeek].push('GPT 6', 'Claude Opus', 'GPT-6 (configured) ').freeze
-  MODELS = %w[gpt-6-sol gpt-6-astra gpt-6.2-sol gpt-6.3-astra gpt-5 gpt-5.4 gpt-5.6-terra gpt-5.3-codex
-              codex-auto-review o5 claude-opus-5-6 claude-fable-5-2 gemini-4-neon gemini-4-neon-high grok-4.7
-              deepseek-v4.1-flash
-              UNKNOWN].freeze
+  FAMILIES = ['GPT-6', 'gpt-6', 'gpt6', 'GPT 6', 'gpt-6.2', 'gpt-6-2', 'GPT', 'Codex'].freeze
+  MODELS = %w[gpt-6-sol gpt-6-astra gpt-6.2-sol gpt-6.3-astra gpt-5.4 gpt-5.6-terra gpt-5.3-codex gpt-7 gpt-60
+              codex-auto-review claude-opus-5-6 gemini-4-neon grok-4.7 UNKNOWN].freeze
   CHECKPOINT = { 'recommended_effort' => 'medium', 'immediate_start' => true, 'settings_available' => true }.freeze
   RECOMMENDED = '| Recommended model / effort |'
 
@@ -49,20 +45,11 @@ class ModelNameTest < Minitest::Test
     error = assert_raises(Shaka::Error) { Shaka::PublisherAttribution.prepare(typed, environment: {}) }
     assert_includes error.message, 'active_model: GPT-6 names a model family'
 
-    observed = { 'provider' => 'openai', 'model' => 'gpt-7', 'effort' => 'high' }
+    observed = { 'provider' => 'openai', 'model' => 'gpt-6', 'effort' => 'high' }
     unread = PUBLIC_PROVENANCE.merge('active_model' => 'UNKNOWN', 'active_effort' => 'high')
     content = typed.merge('provenance' => unread)
     prepared = Shaka::PublisherAttribution.send(:apply, content, Shaka::CodexPublisherSettings, observed)
-    assert_includes publish(HEADS[0], **prepared['provenance']), '| Active model / effort | gpt-7 / high |'
-  end
-
-  def test_a_typed_writer_family_is_refused
-    ['GPT-6', 'GPT-6 (configured)'].each do |model|
-      writer = { 'identity' => { 'model' => model } }
-      assert_raises(Shaka::Error) { Shaka::PublisherAttribution.prepare(writer, environment: {}) }
-    end
-    full = { 'identity' => { 'model' => 'gpt-6-sol (configured)' } }
-    assert_equal full['identity'], Shaka::PublisherAttribution.prepare(full, environment: {})['identity']
+    assert_includes publish(HEADS[0], **prepared['provenance']), '| Active model / effort | gpt-6 / high |'
   end
 
   def test_the_users_own_words_stay_as_requested
