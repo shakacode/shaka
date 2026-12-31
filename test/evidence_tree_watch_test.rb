@@ -153,6 +153,7 @@ class EvidenceTreeWatchTest < Minitest::Test
     outcome = nil
     _, error = capture_io { outcome = watch.run }
     assert_includes error, 'output truncated: drain timed out'
+    refute_includes error, 'read failed'
     editor.join
     [outcome, now - started]
   end

@@ -429,6 +429,14 @@ class EvidenceOutputSinkTest < Minitest::Test
     assert_predicate @sink, :truncated?
   end
 
+  def test_closing_a_timed_out_reader_reports_only_the_deadline
+    @sink.drain_timed_out
+    @sink.copy(StringIO.new.tap(&:close_read))
+    @sink.close(timeout: 2)
+    assert_predicate @sink, :truncated?
+    assert_equal "shaka: check output truncated: drain timed out\n", @output.string
+  end
+
   def test_read_error_reports_loss_but_eof_does_not
     @sink.copy(StringIO.new('ok'))
     refute_predicate @sink, :truncated?

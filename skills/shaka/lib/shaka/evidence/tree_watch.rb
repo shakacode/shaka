@@ -50,6 +50,9 @@ module Shaka
       KILL_WAIT_SECONDS = 1
       TRUNCATED_NOTICE = "shaka: check output truncated\n"
 
+      DRAIN_TIMEOUT = "shaka: check output truncated: drain timed out\n"
+      READ_FAILED = "shaka: check output truncated: read failed\n"
+
       def initialize(io)
         @io = io
         @closing = false
@@ -72,11 +75,12 @@ module Shaka
       rescue EOFError
         nil
       rescue IOError, SystemCallError
-        truncate('read failed')
+        # Platform cleanup closes outstanding readers after the deadline. That IOError is expected.
+        publish { record_loss(READ_FAILED) unless @losses[DRAIN_TIMEOUT] }
         stream.close unless stream.closed?
       end
 
-      def truncate(reason) = publish { record_loss("shaka: check output truncated: #{reason}\n") }
+      def drain_timed_out = publish { record_loss(DRAIN_TIMEOUT) }
 
       def truncated? = @lock.synchronize { !@losses.empty? }
 
@@ -265,7 +269,7 @@ module Shaka
         deadline = clock + DRAIN_SECONDS
         # A descendant that left the group can keep a pipe open after the stop, so a stopped
         # check's output is whatever arrived shortly after it.
-        @sink.truncate('drain timed out') unless LocalReviewProcess.join_before_deadline(readers, deadline)
+        @sink.drain_timed_out unless LocalReviewProcess.join_before_deadline(readers, deadline)
         @drain_timeout = [deadline - clock, 0.2].max
       end
 
