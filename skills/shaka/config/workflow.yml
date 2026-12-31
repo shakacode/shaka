@@ -1171,9 +1171,9 @@ always: |-
   [takeover procedure](<{{package_root}}/skills/shaka/references/delivery.md#recover-an-unfinished-pr>)
   governs that and orders its own check. Push the task branch with `branch push --root DIR`,
   adding `--rewrite` only for an intended rebase.
-  When this task's item in another tracker has an agent's start comment, update its
-  [daily progress](<{{package_root}}/skills/shaka/references/tracker-updates.md#post-daily-progress>)
-  before ending a turn that did work.
+  When this task's item is in another tracker, update its
+  [daily progress](<{{package_root}}/skills/shaka/references/tracker-updates.md#post-daily-progress>),
+  within that guide's write limits, before ending a turn that did work.
 
   Before ending any turn on a task that owns an open PR, run the saved helper's
   `handoff OWNER/REPO NUMBER --head SHA --root DIR --ref SHA`. For a task known to

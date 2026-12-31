@@ -37,4 +37,3 @@ scheduled comment would report a stalled task as active, so post only from such 
 write limits above apply.
 
 Stop when the task's last PR merges or closes; the tracker's own rules move the status then.
-If the user abandons the task sooner, say so in a comment.

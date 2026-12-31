@@ -199,17 +199,17 @@ task, so your team can see the work on the ticket:
 | GitHub issue | Posts a start comment naming the chat and branch; leaves the assignee alone |
 | Linear, Jira, Shortcut, or a similar tracker | Posts a start comment, assigns the task to you if nobody has it, and moves it to in progress |
 
-In those other trackers, the ticket also gets one short progress comment on each day an agent
-works on it, until the last PR merges or closes. The start comment counts as the first
-day's. On GitHub, the linked PR shows progress.
+In those other trackers, the agent also posts a short progress comment on days it works on
+the task, until the last PR merges or closes. It skips a day that already has a start or
+progress comment from an agent. On GitHub, the linked PR shows progress.
 
 If someone else, or another of your chats, already seems to be working on the task, the
-agent tells you and keeps going. It stops to ask only when it finds an open PR or a pushed
-branch for the task. The comments reserve nothing, so two agents can still do the same work.
+agent tells you and keeps going. It still asks first when the work already has an open PR or
+a pushed branch. The comments reserve nothing, so two agents can still do the same work.
 
-The agent needs a connection that can write to your tracker. If it can't post, it tells you,
-leaves the owner and status alone, and continues. To keep it from writing there, say so in your prompt, or in `AGENTS.md` for
-every task.
+The agent needs a connection that can write to your tracker. If its start comment can't be
+posted, it tells you, leaves the owner and status alone, and continues. To keep it from
+writing there, say so in your prompt, or in `AGENTS.md` for every task.
 
 ## Resume unfinished work
 
