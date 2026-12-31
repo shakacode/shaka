@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../publication/model_name'
 require_relative 'antigravity_publisher_settings'
 require_relative 'claude_publisher_settings'
 require_relative 'codex_publisher_settings'
@@ -18,11 +19,19 @@ module Shaka
       hosts = HOST_VARIABLES.select { |variable| present?(environment, variable) }
       reader = READERS[hosts.first] if hosts.one?
       unless reader
+        refuse_family!(content['provenance'])
         return content.merge('publisher_note' => 'Native publisher settings unavailable for this host; ' \
                                                  'supplied attribution is unverified.')
       end
 
       apply(content, reader, reader.read(environment))
+    end
+
+    # A model the host reports is the one it runs, so only a value the agent typed can be a family by mistake.
+    def self.refuse_family!(provenance)
+      return unless provenance.is_a?(Hash)
+
+      ModelName.refuse_family!(provenance['active_model'], 'Publication provenance active_model')
     end
 
     def self.present?(environment, variable)
@@ -71,6 +80,6 @@ module Shaka
       note unless note.empty?
     end
 
-    private_class_method :present?, :apply, :identity, :resolve, :check, :note
+    private_class_method :refuse_family!, :present?, :apply, :identity, :resolve, :check, :note
   end
 end

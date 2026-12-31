@@ -15,8 +15,6 @@ module Shaka
     OPTIONAL_FIELDS = %w[task_number task_relation task_tracker task_key task_url task_url_omission_reason].freeze
     TASK_SOURCES = %w[description issue pull_request].freeze
     TASK_PATHS = { 'issue' => 'issues', 'pull_request' => 'pull' }.freeze
-    # What the user asked for is recorded as they said it, so only the agent's own values need a full ID.
-    FULL_ID_FIELDS = %w[recommended_model active_model].freeze
     REQUESTED_FIELDS = %w[requested_model requested_effort].freeze
     NOT_SPECIFIED = 'Not specified'
     SAFE_VALUE = /\A(?:UNKNOWN|[A-Za-z0-9][A-Za-z0-9._:-]{0,79})\z/
@@ -71,7 +69,8 @@ module Shaka
 
     def validated
       validate_schema
-      FULL_ID_FIELDS.each { |field| validate_full_id(field) }
+      # The requested model stays as the user said it, and PublisherAttribution checks the active one.
+      ModelName.refuse_family!(@spec['recommended_model'], 'Publication provenance recommended_model')
 
       FIELDS.to_h do |field|
         value = @spec.fetch(field)
@@ -81,14 +80,6 @@ module Shaka
 
         [field, value]
       end
-    end
-
-    # History entries never pass here, so a family recorded by an older helper stays readable.
-    def validate_full_id(field)
-      return unless ModelName.family?(@spec[field])
-
-      raise Error, "Publication provenance #{field}: #{ModelName.problem(@spec[field])} " \
-                   'Use UNKNOWN only when the model cannot be established.'
     end
 
     def validate_schema

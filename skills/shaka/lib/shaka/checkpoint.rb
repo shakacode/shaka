@@ -137,9 +137,9 @@ module Shaka
 
     # UNKNOWN is a placeholder and a family is not a model; the agent makes a recommendation before starting.
     def recommendation_present?
-      %w[recommended_model recommended_effort].all? do |field|
+      !ModelName.family?(@content['recommended_model']) && %w[recommended_model recommended_effort].all? do |field|
         value = @content[field]
-        value.is_a?(String) && !value.strip.empty? && !value.strip.casecmp?('UNKNOWN') && !ModelName.family?(value)
+        value.is_a?(String) && !value.strip.empty? && !value.strip.casecmp?('UNKNOWN')
       end
     end
   end

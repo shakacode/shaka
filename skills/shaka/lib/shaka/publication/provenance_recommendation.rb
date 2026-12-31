@@ -23,12 +23,15 @@ module Shaka
       return Result.new(spec:, kept: nil) unless recorded
 
       supplied = SETTINGS.map { |setting| spec["recommended_#{setting}"] }
-      route = recorded.zip(supplied).map { |old, new| replaceable?(old) ? new : old }
+      route = kept(recorded, supplied)
       Result.new(spec: spec.merge('recommended_model' => route.first, 'recommended_effort' => route.last),
                  kept: (route.join(' / ') unless route == supplied))
     end
 
-    def replaceable?(value) = value.casecmp?(UNKNOWN) || ModelName.family?(value)
+    def kept(recorded, supplied)
+      model, effort = recorded.zip(supplied).map { |old, new| old.casecmp?(UNKNOWN) ? new : old }
+      [ModelName.family?(model) ? supplied.first : model, effort]
+    end
 
     def recorded(pull) = ProvenanceHistory.entries(pull).last&.fetch('recommended')&.split(' / ', 2)
 
@@ -36,6 +39,6 @@ module Shaka
       "Kept the plan-time recommendation #{route}. Describe a changed plan in task_history instead."
     end
 
-    private_class_method :replaceable?, :recorded
+    private_class_method :kept, :recorded
   end
 end

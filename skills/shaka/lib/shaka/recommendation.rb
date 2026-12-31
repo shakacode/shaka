@@ -56,8 +56,7 @@ module Shaka
     end
 
     def render
-      raise Error, ModelName.problem(@content['model']) if ModelName.family?(@content['model'])
-
+      ModelName.refuse_family!(@content['model'], 'Recommendation model')
       FIELDS.map do |field|
         "#{field.capitalize}: #{PublicationText.single_line(@content[field], "recommendation #{field}")}\n"
       end.join
