@@ -30,10 +30,10 @@ Leave out local paths and any detail or link the item's readers are not authoriz
 
 ## Post daily progress
 
-At the end of a turn that did work, post a progress comment if no agent has posted a start or
-progress comment on the item today, in the user's time zone. Give the owner tag, what was
-finished, what comes next, any blocker, and the PR link once one exists, in a few lines. A
-scheduled comment would report a stalled task as active, so post only from such a turn. The
-write limits above apply.
+At the end of a turn that did work, read the item's comments again and post a progress
+comment if no agent has posted a start or progress comment on the item today, in the user's
+time zone. Give the owner tag, what was finished, what comes next, any blocker, and the PR
+link once one exists, in a few lines. A scheduled comment would report a stalled task as
+active, so post only from such a turn. The write limits above apply.
 
 Stop when the task's last PR merges or closes; the tracker's own rules move the status then.
