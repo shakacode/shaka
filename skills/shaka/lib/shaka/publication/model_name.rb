@@ -9,8 +9,8 @@ module Shaka
     # Bare GPT names through GPT-5 were real models. From GPT-6 on, every model adds a name such as gpt-6-sol.
     FAMILY = /\A(?:codex|grok
                  |gpt(?:-?(?:[6-9]|\d{2,})(?:\.\d+)?)?
-                 |gemini(?:-\d+(?:\.\d+)?)?
-                 |claude(?:-\d+(?:[.-]\d+)?)?
+                 |gemini(?:-?\d+(?:\.\d+)?)?
+                 |claude(?:-?\d+(?:[.-]\d+)?)?
                  |(?:claude-)?(?:opus|sonnet|haiku|fable))\z/ix
 
     module_function
