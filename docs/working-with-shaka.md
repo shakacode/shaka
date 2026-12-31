@@ -185,6 +185,32 @@ deliberate wait, such as for your answer or merge. A check that can't be sure, o
 a PR whose WIP Details is gone, leaves the comment as it is. To pick a PR back up,
 [resume unfinished work](#resume-unfinished-work).
 
+## Let your team see that work is happening
+
+Anyone can start an agent on any task. Give it the task's link instead of describing the
+task, so your team can see the work on the ticket:
+
+```text
+/shaka https://linear.app/ACME/issue/ENG-123
+```
+
+| Where the task lives | What the agent does when it starts |
+| --- | --- |
+| GitHub issue | Posts a start comment naming the chat and branch; leaves the assignee alone |
+| Linear, Jira, Shortcut, or a similar tracker | Posts a start comment, assigns the task to you if nobody has it, and moves it to in progress |
+
+In those other trackers, the agent also posts a short progress comment on days it works on
+the task, until the last PR merges or closes. It skips a day that already has a start or
+progress comment from an agent. On GitHub, the linked PR shows progress.
+
+If someone else, or another of your chats, already seems to be working on the task, the
+agent tells you and keeps going. It still asks first when the work already has an open PR or
+a pushed branch. The comments reserve nothing, so two agents can still do the same work.
+
+The agent needs a connection that can write to your tracker. If its start comment can't be
+posted, it tells you, leaves the owner and status alone, and continues. To keep it from
+writing there, say so in your prompt, or in `AGENTS.md` for every task.
+
 ## Resume unfinished work
 
 To return to the original chat, open **🤙 Shaka details** in the PR description.
