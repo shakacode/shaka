@@ -528,20 +528,36 @@ class CouncilGapTest < Minitest::Test
     assert_equal '$0.10', refreshed("~~~\n| Unmeasured Council work |\n~~~", @journal.collect)
   end
 
-  def test_refresh_preserves_a_minimum_until_a_complete_publication
+  def test_aggregate_only_source_leaves_other_delegates_available
+    create_tables
+    add_delegate('codex', 1)
+    add_delegate('antigravity', 1)
+    write("brain/#{@native}/.system_generated/logs/transcript.jsonl",
+          [{ conversation_id: @native, status: 'SUCCESS', shaka_usage_scope: 'independent_call' }])
+    assert_match(/0.04.*partial.*antigravity R1/, publish['summary'])
+    assert_empty publish['comments']
+  end
+
+  def test_refresh_preserves_a_minimum_until_the_owner_clears_the_gap
     create_tables
     add_delegate('codex', 1)
     @journal.publish([record('other')], event: 'commit')
     @delegates << { host: 'grok', round: 1, commit: COMMIT }
     prior = partial_report
     assert_equal '$0.14+', refreshed(prior, @journal.collect)
-    @delegates.pop
-    assert_equal '$0.14', refreshed(prior, publish['usage'])
+    assert_shortened_retry(prior)
   end
 
   private
 
   def partial_report = Shaka::UsageDetails.new(publish['usage']).detail['body']
+
+  def assert_shortened_retry(prior)
+    @delegates.pop
+    retry_usage = publish['usage']
+    assert_equal '$0.14+', refreshed(prior, retry_usage)
+    assert_equal '$0.14', refreshed(prior, retry_usage.merge('council_partial' => false))
+  end
 
   def refreshed(prior, usage)
     body = [Shaka::Publishing::OPEN_MARK, prior, Shaka::Publishing::CLOSE_MARK].join("\n")

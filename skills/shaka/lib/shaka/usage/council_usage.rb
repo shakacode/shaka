@@ -103,7 +103,8 @@ module Shaka
     # Include earlier rounds even when the native files are no longer available.
     def report(selected, stored, usage)
       missing = missing_providers(selected, stored)
-      usage['council_partial'] = missing.any?
+      # A complete list for this call cannot prove it includes earlier missing delegates.
+      usage['council_partial'] = true if missing.any?
       { 'summary' => describe(subtotal(stored.values), missing), 'usage' => usage }
     end
 

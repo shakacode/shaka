@@ -43,7 +43,7 @@ Use `codex`, `claude-code` or `antigravity` with that provider's local `CODEX_HO
 With permission to publish usage, save the [ordinary snapshots](usage-reporting.md#save-usage-on-the-pr)
 for handoff first. Have one task owner publish Council costs, one call at a time.
 For every refresh or polish, even after rollback, use a version supporting
-`--council`. Older writers can add overlapping charges back into the total.
+`--council`.
 
 ```text
 shaka usage publish OWNER/REPO NUMBER --council FILE
@@ -51,8 +51,10 @@ shaka usage publish OWNER/REPO NUMBER --council FILE
 
 Copy the returned `summary` into `verification.summary` and use the returned
 `usage` object for the description. It includes the journal and marks known gaps
-with `council_partial: true` so totals show a minimum. Keep that flag when
-carrying a partial or unknown Council estimate through polish or refresh.
+with `council_partial: true` so totals show a minimum. Keep that flag through
+polish or refresh. To clear a previous gap, set `usage.council_partial` to
+`false` only after verifying the complete list covers every requested delegate
+across all rounds and the retry reports complete coverage.
 If there are no records, add the [usual task report](usage-reporting.md)
 and retain the named Council gaps. Retry with the full list. A conflicting round
 or commit leaves the original charge in place and the new attribution missing.
