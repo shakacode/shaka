@@ -21,7 +21,7 @@ module Shaka
       return unless family?(value)
 
       raise Error, "#{field}: #{value.strip} names a model family, not a model. Supply the full model ID the host " \
-                   'lists, such as gpt-6-sol, or UNKNOWN only when it cannot be established.'
+                   'lists, such as gpt-6-sol.'
     end
   end
 end

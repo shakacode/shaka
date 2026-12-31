@@ -27,7 +27,8 @@ module Shaka
       apply(content, reader, reader.read(environment))
     end
 
-    # A model the host reports is the one it runs, so only a value the agent typed can be a family by mistake.
+    # Only what the agent typed is checked. The agent may not contradict a model the host reports, so refusing
+    # that one would leave nothing it could publish.
     def self.refuse_family!(provenance)
       return unless provenance.is_a?(Hash)
 
