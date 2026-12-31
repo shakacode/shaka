@@ -21,6 +21,13 @@ module Shaka
 
     module_function
 
+    # The content with its kept revisions, so every part of a description names the same ones.
+    def apply(content, pull)
+      return content unless content['skills_used']
+
+      content.merge('skills_used' => resolve(pull, SkillsUsed.new(content['skills_used']).checked).records)
+    end
+
     # The records' shape must already be valid; SkillsUsed checks it.
     def resolve(pull, records)
       rows = published(pull)
@@ -39,15 +46,17 @@ module Shaka
       kept.empty? ? {} : { 'skill_revisions_kept' => kept.map { |record| record.slice(*COLUMNS) } }
     end
 
-    # The same contribution names the same use. Otherwise a single published revision applies, unless the
-    # update lists more uses than the PR did, since the UNKNOWN record may then be a new one.
+    # One listed use takes the single published revision. When an update lists several, only a
+    # contribution no other record shares says which one was published; the rest may be new uses.
     def revision_for(record, rows, records)
-      same = uses(rows, record)
-      exact = only_revision(same.select { |row| row['contribution'] == record['contribution'] })
-      exact || (only_revision(same) if uses(records, record).size <= same.size)
+      only = only_revision(uses(rows, record, USE)) if uses(records, record, USE).one?
+      return only if only
+
+      same = [*USE, 'contribution']
+      only_revision(uses(rows, record, same)) if uses(records, record, same).one?
     end
 
-    def uses(entries, record) = entries.select { |entry| entry.slice(*USE) == record.slice(*USE) }
+    def uses(entries, record, fields) = entries.select { |entry| entry.slice(*fields) == record.slice(*fields) }
 
     def only_revision(rows)
       revisions = rows.map { |row| row['revision'] }.uniq

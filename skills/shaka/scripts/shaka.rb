@@ -708,7 +708,7 @@ begin
 
                github = publication_github(repository, number, gh, neutral)
                manage_qa = description_qa_attention(github, candidate_root, options[:ref], git:)
-               described = lookup_note = usage_records = carried = kept = timeline = head = nil
+               described = lookup_note = usage_records = carried = kept = timeline = head = kept_rows = nil
                published = Shaka::DescriptionState.publish(timings, github, prose:, deferred: true, writer:,
                                                                             supplied: -> { described }) do |pull|
                  described, lookup_note, timeline = description_input(description_content, github, pull, options)
@@ -716,13 +716,13 @@ begin
                    described, github, pull, workflow_version, options.merge(root:, timeline:, timings:)
                  )
                  head = pull.dig('head', 'sha')
-                 notes = notes.merge(kept_records(pull, described))
+                 kept_rows = kept_records(pull, described)
                  rendered
                end
                attention = timings.after_labels(published) { Shaka::DecisionLabels.sync(github, carried, manage_qa:) }
                opening = described_opening(options.merge(root:), described)
                refresh = Shaka::CursorUsageRefresh.bind(repository, number, carried['usage']) if carried.is_a?(Hash)
-               notes = kept_notes(notes.merge(Shaka::ClosingIssues.note(described, github)), kept)
+               notes = kept_notes(notes.merge(Shaka::ClosingIssues.note(described, github), kept_rows), kept)
                published.merge('opening' => opening, 'usage_records' => usage_records).merge(notes).tap do |result|
                  result['attention'] = attention if attention
                  result['stale_checkpoint'] = Shaka::PostImplementationStale.new(github).call

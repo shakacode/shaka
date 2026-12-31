@@ -95,10 +95,7 @@ module Shaka
     end
 
     def skills_used
-      @skills_used ||= SkillsUsed.new(
-        KeptSkillRevisions.resolve(@pull, SkillsUsed.new(@content['skills_used']).checked).records,
-        matched: @content[SkillRevisions::MATCHED]
-      )
+      @skills_used ||= SkillsUsed.new(@content['skills_used'], matched: @content[SkillRevisions::MATCHED])
     end
 
     def task_history

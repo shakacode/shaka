@@ -2,12 +2,37 @@
 
 require_relative 'provenance_history_test'
 
-# Issue #1797: an update that rebuilt the skill list as UNKNOWN erased the revisions the PR already showed.
-class KeptSkillRevisionsTest < Minitest::Test
+# Publishes the same description again with other skill records.
+module SkillPublishing
   include ProvenanceHistoryFixture
 
   FIRST = 'a1' * 20
   SECOND = 'b2' * 20
+
+  private
+
+  def note(records) = Shaka::KeptSkillRevisions.note(pull_for(HEADS[1]), records)
+
+  def content(**)
+    super.merge({ 'skills_used' => @skills, 'summary' => @summary, 'companion_results' => @companions }.compact)
+  end
+
+  def publish_skills(*skills, **)
+    @skills = skills
+    publish(HEADS[0], **)
+  end
+
+  def revisions = @body.lines.grep(/\A\| (?:rails|specs) \|/).map { |row| row[/\b(?:\h{40}|UNKNOWN)\b/] }
+
+  def skill(changes = {})
+    { 'name' => 'rails', 'source' => 'example/app', 'revision' => 'UNKNOWN', 'phase' => 'implementation',
+      'contribution' => 'Checked the route.', 'evidence' => 'agent-reported', 'corroboration' => nil }.merge(changes)
+  end
+end
+
+# Issue #1797: an update that rebuilt the skill list as UNKNOWN erased the revisions the PR already showed.
+class KeptSkillRevisionsTest < Minitest::Test
+  include SkillPublishing
 
   def test_an_unknown_keeps_the_published_revision_across_updates
     publish_skills(skill('revision' => FIRST))
@@ -33,23 +58,14 @@ class KeptSkillRevisionsTest < Minitest::Test
     end
   end
 
-  # The published revision is still listed, so the second record may be a new use at another revision.
-  def test_a_new_use_beside_the_published_one_stays_unknown
+  def test_a_companion_result_names_the_kept_revision
     publish_skills(skill('revision' => FIRST))
-    publish_skills(skill('revision' => FIRST), skill('contribution' => 'A later use.'))
-
-    assert_equal [FIRST, 'UNKNOWN'], revisions
-  end
-
-  def test_two_unknown_uses_do_not_share_one_published_revision
-    publish_skills(skill('revision' => FIRST))
-    publish_skills(skill('contribution' => 'Reworded.'), skill('contribution' => 'A later use.'))
-    assert_equal %w[UNKNOWN UNKNOWN], revisions
-
-    @body = ''
-    publish_skills(skill('revision' => FIRST))
-    publish_skills(skill('contribution' => 'A later use.'), skill)
-    assert_equal ['UNKNOWN', FIRST], revisions
+    run = { 'skill' => 'rails', 'command' => 'bin/check', 'checked' => 'Routes.', 'result' => 'Passed.',
+            'not_covered' => 'Mailers.', 'commit' => HEADS[0], 'artifacts' => [] }
+    [run, run.merge('revision' => 'UNKNOWN')].each do |entry|
+      @companions = [entry]
+      assert_includes publish_skills(skill), "**Revision:** #{FIRST}"
+    end
   end
 
   # A PR about this table may quote one in its summary; only the generated table is evidence.
@@ -61,16 +77,6 @@ class KeptSkillRevisionsTest < Minitest::Test
     publish_skills(skill)
 
     assert_equal [SECOND, FIRST], revisions
-  end
-
-  def test_two_published_revisions_are_told_apart_by_contribution
-    one, two, neither = %w[One. Two. Neither.].map { |text| skill('contribution' => text) }
-    publish_skills(one.merge('revision' => FIRST), two.merge('revision' => SECOND))
-    kept = note([neither, two, one])['skill_revisions_kept']
-    publish_skills(neither, two, one)
-
-    assert_equal ['UNKNOWN', SECOND, FIRST], revisions
-    assert_equal([['Two.', SECOND], ['One.', FIRST]], kept.map { |use| use.values_at('contribution', 'revision') })
   end
 
   def test_cells_the_table_escapes_still_match
@@ -110,22 +116,47 @@ class KeptSkillRevisionsTest < Minitest::Test
     assert_equal({ 'skill_revisions_kept' => [kept] }, note([skill, skill('name' => 'specs')]))
     [[skill('revision' => FIRST)], [], nil].each { |records| assert_empty note(records) }
   end
+end
 
-  private
+# A revision credited to the wrong use would be a false record, so an unclear match stays UNKNOWN.
+class AmbiguousSkillUsesTest < Minitest::Test
+  include SkillPublishing
 
-  def note(records) = Shaka::KeptSkillRevisions.note(pull_for(HEADS[1]), records)
+  # The published revision is still listed, so the second record may be a new use at another revision.
+  def test_a_new_use_beside_the_published_one_stays_unknown
+    publish_skills(skill('revision' => FIRST))
+    publish_skills(skill('revision' => FIRST), skill('contribution' => 'A later use.'))
 
-  def content(**) = super.merge({ 'skills_used' => @skills, 'summary' => @summary }.compact)
-
-  def publish_skills(*skills, **)
-    @skills = skills
-    publish(HEADS[0], **)
+    assert_equal [FIRST, 'UNKNOWN'], revisions
   end
 
-  def revisions = @body.lines.grep(/\A\| (?:rails|specs) \|/).map { |row| row[/\b(?:\h{40}|UNKNOWN)\b/] }
+  def test_two_published_revisions_are_told_apart_by_contribution
+    one, two, neither = %w[One. Two. Neither.].map { |text| skill('contribution' => text) }
+    publish_skills(one.merge('revision' => FIRST), two.merge('revision' => SECOND))
+    kept = note([neither, two, one])['skill_revisions_kept']
+    publish_skills(neither, two, one)
 
-  def skill(changes = {})
-    { 'name' => 'rails', 'source' => 'example/app', 'revision' => 'UNKNOWN', 'phase' => 'implementation',
-      'contribution' => 'Checked the route.', 'evidence' => 'agent-reported', 'corroboration' => nil }.merge(changes)
+    assert_equal ['UNKNOWN', SECOND, FIRST], revisions
+    assert_equal([['Two.', SECOND], ['One.', FIRST]], kept.map { |use| use.values_at('contribution', 'revision') })
+  end
+
+  def test_two_unknown_uses_do_not_share_one_published_revision
+    publish_skills(skill('revision' => FIRST))
+    publish_skills(skill('contribution' => 'Reworded.'), skill('contribution' => 'A later use.'))
+    assert_equal %w[UNKNOWN UNKNOWN], revisions
+
+    @body = ''
+    publish_skills(skill('revision' => FIRST))
+    publish_skills(skill('contribution' => 'A later use.'), skill)
+    assert_equal ['UNKNOWN', FIRST], revisions
+  end
+
+  def test_uses_the_update_cannot_tell_apart_stay_unknown
+    publish_skills(skill('revision' => FIRST))
+    twins = [skill, skill('evidence' => 'corroborated', 'corroboration' => 'Native event')]
+
+    assert_empty note(twins)
+    publish_skills(*twins)
+    assert_equal %w[UNKNOWN UNKNOWN], revisions
   end
 end

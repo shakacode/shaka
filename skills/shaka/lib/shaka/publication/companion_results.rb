@@ -61,9 +61,10 @@ module Shaka
     end
 
     def skill_identity(entry)
-      criteria = entry.slice(*DISCRIMINATORS)
-      criteria.each_key { |field| line(entry, field) }
-      identities = matching_identities(entry['skill'], criteria)
+      criteria = entry.slice(*DISCRIMINATORS).each_key { |field| line(entry, field) }
+      # The record a run names as UNKNOWN may since have taken the revision the PR already showed.
+      looser = criteria.except(*('revision' if criteria['revision'] == 'UNKNOWN'))
+      identities = [criteria, looser].map { matching_identities(entry['skill'], it) }.find(&:any?).to_a
       raise Error, 'Publication companion_results skill matches no skills_used record.' if identities.empty?
       raise Error, 'Publication companion_results skill is ambiguous; supply source or revision.' unless identities.one?
 
