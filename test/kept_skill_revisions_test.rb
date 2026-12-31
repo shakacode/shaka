@@ -48,6 +48,17 @@ class KeptSkillRevisionsTest < Minitest::Test
     assert_equal [SECOND], revisions
   end
 
+  # Privacy corrections need a value that never brings the old revision back.
+  def test_a_withheld_revision_leaves_the_table_for_good
+    publish_skills(skill('revision' => FIRST))
+    publish_skills(skill('revision' => 'WITHHELD'))
+    assert_empty note([skill('revision' => 'WITHHELD')])
+    refute_includes @body, FIRST
+
+    publish_skills(skill)
+    assert_includes @body, '| WITHHELD |'
+  end
+
   def test_a_different_skill_source_or_phase_stays_unknown
     { 'name' => 'specs', 'source' => 'other/app', 'phase' => 'review' }.each do |field, value|
       @body = ''
