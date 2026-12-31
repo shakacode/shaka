@@ -53,7 +53,7 @@ module Shaka
                    environment: nil, host_name: nil)
       raise Error, 'Publication content must be an object.' unless content.is_a?(Hash)
 
-      @content = description ? KeptSkillRevisions.apply(TimingsDetails.linked(content, timeline), pull) : content
+      @content = description ? TimingsDetails.linked(content, timeline) : content
       @description = description
       @workflow_version = workflow_version
       @pull = pull
@@ -123,7 +123,7 @@ module Shaka
       body = [IntentVerification.evidence(@content.fetch('verification'), @content['wip'].nil? ? (1..3) : (0..3)),
               *table, *details].reject(&:empty?)
       evidence = ({ 'summary' => 'Evidence and limitations', 'body' => body.join("\n\n") } unless body.empty?)
-      [evidence, *CompanionResults.for(@content, @pull)].compact.map { details_block(it) }
+      [evidence, *CompanionResults.for(@content, @pull, shown: skill_records)].compact.map { details_block(it) }
     end
 
     # Verification carries the proof, so a table only adds facts that fit no check.

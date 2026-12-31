@@ -58,16 +58,6 @@ class KeptSkillRevisionsTest < Minitest::Test
     end
   end
 
-  def test_a_companion_result_names_the_kept_revision
-    publish_skills(skill('revision' => FIRST))
-    run = { 'skill' => 'rails', 'command' => 'bin/check', 'checked' => 'Routes.', 'result' => 'Passed.',
-            'not_covered' => 'Mailers.', 'commit' => HEADS[0], 'artifacts' => [] }
-    [run, run.merge('revision' => 'UNKNOWN')].each do |entry|
-      @companions = [entry]
-      assert_includes publish_skills(skill), "**Revision:** #{FIRST}"
-    end
-  end
-
   # A PR about this table may quote one in its summary; only the generated table is evidence.
   def test_an_example_table_in_the_summary_is_not_read
     publish_skills(skill('revision' => SECOND))
@@ -158,5 +148,48 @@ class AmbiguousSkillUsesTest < Minitest::Test
     assert_empty note(twins)
     publish_skills(*twins)
     assert_equal %w[UNKNOWN UNKNOWN], revisions
+  end
+end
+
+# A companion run shows the revision its skill's row shows, and matches skills exactly as it did before.
+class CompanionRunRevisionTest < Minitest::Test
+  include SkillPublishing
+
+  def test_a_run_names_the_kept_revision
+    publish_skills(skill('revision' => FIRST))
+    [companion, companion('revision' => 'UNKNOWN')].each do |entry|
+      @companions = [entry]
+      assert_includes publish_skills(skill), "**Revision:** #{FIRST}"
+    end
+  end
+
+  def test_a_run_that_matched_one_supplied_record_still_does
+    review = skill('phase' => 'review', 'revision' => SECOND)
+    publish_skills(skill('revision' => FIRST))
+    @companions = [companion('revision' => 'UNKNOWN')]
+
+    assert_includes publish_skills(skill, review), "**Revision:** #{FIRST}"
+  end
+
+  # Both records name one identity as supplied, but only one of them took a published revision.
+  def test_a_run_stays_unknown_when_its_records_show_different_revisions
+    publish_skills(skill('revision' => FIRST))
+    @companions = [companion]
+
+    assert_includes publish_skills(skill, skill('phase' => 'review')), '**Revision:** UNKNOWN'
+  end
+
+  def test_a_run_that_names_no_supplied_record_is_still_refused
+    @companions = [companion('revision' => 'UNKNOWN')]
+    error = assert_raises(Shaka::Error) { publish_skills(skill('revision' => FIRST)) }
+
+    assert_includes error.message, 'matches no skills_used record'
+  end
+
+  private
+
+  def companion(changes = {})
+    { 'skill' => 'rails', 'command' => 'bin/check', 'checked' => 'Routes.', 'result' => 'Passed.',
+      'not_covered' => 'Mailers.', 'commit' => HEADS[0], 'artifacts' => [] }.merge(changes)
   end
 end

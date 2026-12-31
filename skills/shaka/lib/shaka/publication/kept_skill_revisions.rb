@@ -21,13 +21,6 @@ module Shaka
 
     module_function
 
-    # The content with its kept revisions, so every part of a description names the same ones.
-    def apply(content, pull)
-      return content unless content['skills_used']
-
-      content.merge('skills_used' => resolve(pull, SkillsUsed.new(content['skills_used']).checked).records)
-    end
-
     # The records' shape must already be valid; SkillsUsed checks it.
     def resolve(pull, records)
       rows = published(pull)
