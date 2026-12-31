@@ -139,6 +139,18 @@ class AmbiguousSkillUsesTest < Minitest::Test
     assert_equal [FIRST, 'UNKNOWN'], revisions
   end
 
+  def test_a_new_use_that_takes_over_the_old_wording_stays_unknown
+    publish_skills(skill('revision' => FIRST))
+    publish_skills(skill('revision' => FIRST, 'contribution' => 'Reworded.'), skill)
+    assert_equal [FIRST, 'UNKNOWN'], revisions
+
+    @body = ''
+    uses = [skill('revision' => FIRST), skill('revision' => FIRST, 'contribution' => 'Another.')]
+    publish_skills(*uses)
+    publish_skills(uses.first, uses.last.merge('revision' => 'UNKNOWN'))
+    assert_equal [FIRST, FIRST], revisions
+  end
+
   def test_two_published_revisions_are_told_apart_by_contribution
     one, two, neither = %w[One. Two. Neither.].map { |text| skill('contribution' => text) }
     publish_skills(one.merge('revision' => FIRST), two.merge('revision' => SECOND))

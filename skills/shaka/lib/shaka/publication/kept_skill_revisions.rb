@@ -42,11 +42,16 @@ module Shaka
     # One listed use takes the single published revision. When an update lists several, only a
     # contribution no other record shares says which one was published; the rest may be new uses.
     def revision_for(record, rows, records)
-      only = only_revision(uses(rows, record, USE)) if uses(records, record, USE).one?
-      return only if only
-
+      revision = only_revision(uses(rows, record, USE)) if uses(records, record, USE).one?
       same = [*USE, 'contribution']
-      only_revision(uses(rows, record, same)) if uses(records, record, same).one?
+      revision ||= only_revision(uses(rows, record, same)) if uses(records, record, same).one?
+      revision if revision && unclaimed?(record.merge('revision' => revision), rows, records)
+    end
+
+    # A record that still names the revision accounts for one published row, even when its wording changed.
+    def unclaimed?(kept, rows, records)
+      named = [*USE, 'revision']
+      uses(rows, kept, named).size > uses(records, kept, named).size
     end
 
     def uses(entries, record, fields) = entries.select { |entry| entry.slice(*fields) == record.slice(*fields) }
@@ -80,6 +85,6 @@ module Shaka
           .map { |cell| CGI.unescapeHTML(PublicationText.table_cell_text(cell)) }
     end
 
-    private_class_method :revision_for, :uses, :only_revision, :published, :records, :cells
+    private_class_method :revision_for, :unclaimed?, :uses, :only_revision, :published, :records, :cells
   end
 end
