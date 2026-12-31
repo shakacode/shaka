@@ -89,6 +89,13 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     refute_includes published, @first
   end
 
+  def test_a_withheld_revision_is_not_reported_as_a_mismatch
+    published, result = describe(record('revision' => 'WITHHELD'))
+
+    assert_includes published, '| council | example/skills | WITHHELD |'
+    refute result.key?('skill_revisions')
+  end
+
   def test_unknown_does_not_hide_the_next_match
     published, result = describe(record('revision' => 'UNKNOWN', 'source' => 'other/skills'), record)
 
