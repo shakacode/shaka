@@ -49,7 +49,8 @@ for parser and policy boundaries.
 If an older [PR preview](../internal/rendering-preview.md) rejects the host
 `T3 Code` or requires a provider link, update the branch with T3 support from
 the default branch before retrying. Keep the host `T3 Code` and **Chat link**
-set to `UNKNOWN`. The provider link can open a different conversation.
+set to `UNKNOWN`, since an older helper also refuses the T3 Code thread link.
+The provider link can open a different conversation.
 
 ## Editing skill instructions
 

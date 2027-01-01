@@ -10,8 +10,8 @@ module Shaka
   # Renders the WIP Details note as one table, so every host publishes the same fields in the same shape.
   class WipDetails
     SUMMARY = 'WIP Details'
-    # The chat locators hosts publish that open the app directly get the Chat link copy block: a Claude Code
-    # session link or a Codex thread whose id passes the session reader's check.
+    # The chat locators hosts publish that open the app directly lead the Shaka details fold: a T3 Code thread
+    # link, a Claude Code session link, or a Codex thread whose id passes the session reader's check.
     CLAUDE_LINK = %r{\A(?i:claude://claude\.ai)/epitaxy/local_\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z}
     CODEX_LINK = %r{\A(?i:codex://)threads/(?<id>.+)\z}
     # Host labels may include spaces (such as "Claude Code desktop") but never Markdown delimiters or backticks.
@@ -56,11 +56,11 @@ module Shaka
       @detail ||= { 'summary' => SUMMARY, 'body' => "#{table}\n\n#{@collection}" }
     end
 
-    # The published chat link, or nil when it is not a Claude or Codex chat address.
+    # The published chat link, or nil when it is not a Claude, Codex, or T3 Code chat address.
     def chat_link
       detail
       value = @spec['thread'].strip
-      return value if value.match?(CLAUDE_LINK)
+      return value if value.match?(CLAUDE_LINK) || WipSession.t3_link?(value)
 
       id = value[CODEX_LINK, :id]
       value if id&.match?(CodexWake::THREAD)

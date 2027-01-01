@@ -1946,7 +1946,9 @@ the schema default.
   setting says, and reads `UNKNOWN` when the host has no supported OS locator. A Claude Code
   session link (`claude://claude.ai/epitaxy/local_` and a UUID) or Codex thread
   link (`codex://threads/` and a lowercase UUID) also leads the Shaka details fold
-  as a copyable **Chat link** block. When a PR has no supported chat link and
+  as a copyable **Chat link** block. A [T3 Code](coding-agents.md#t3-code) thread link
+  (`https://app.t3.codes/threads/` and two IDs) leads it as a clickable
+  **Open this chat in T3 Code** link. When a PR has no supported chat link and
   Shaka knows the chat name, a copyable **Chat name** block leads the fold. This
   includes Antigravity and Cursor. The label names the coding host and machine
   when known, as in **Chat name in `Antigravity` on `m5`**. Open that app and
@@ -1966,6 +1968,8 @@ how to reload the settings, and still shows the chat locator.
 A supported chat locator, such as `codex://threads/...` or `claude://...`, is an
 identifier, not a copy of the conversation. It opens the chat only in the owner's
 own app, so a reader who sees one on a public PR cannot read the conversation with it.
+A T3 Code thread link works the same way: it shows T3 Code's environment and thread
+IDs, and opens the chat only in a T3 Code connected to the machine it runs on.
 
 `codex://threads/<thread-id>` names that local Codex chat. A share or export link
 is a different kind of URL: it publishes the conversation. Shaka does not create
@@ -1975,8 +1979,11 @@ off the PR.
 
 `description` reads the calling session's public machine alias, coding host, and
 standalone Codex thread id. It refuses `UNKNOWN` when that value was available
-and was not withheld (in [T3 Code](coding-agents.md#t3-code), **Chat link** stays
-`UNKNOWN` even when an inner Codex thread id is present). An invalid alias, a
+and was not withheld. In [T3 Code](coding-agents.md#t3-code), it refuses a link
+whose thread ID is not the calling thread's, including an inner Codex link. Other
+hosts can't publish a T3 Code link. The command can't
+check the environment ID, which T3 Code gives only to the agent. `UNKNOWN` is accepted
+unless the same owner already published the calling thread's link. An invalid alias, a
 machine's own name, and a thread id that is not a lowercase UUID stay `UNKNOWN`,
 and the message omits those values. The note records each
 field as available, unavailable, withheld, or invalid, so a later handoff does not

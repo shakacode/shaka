@@ -170,7 +170,7 @@ denies approval to share, leave that denial in place and do not retry it. Publis
 the local locator, or `UNKNOWN` with `wip_disclosure.thread` set to `withheld` when
 the user wants the locator off the PR.
 
-For T3 Code sessions (any provider), follow [T3 Code thread naming](t3-code.md#name-the-thread) and publish `UNKNOWN` for Chat link.
+For T3 Code sessions (any provider), follow [T3 Code thread naming](t3-code.md#name-the-thread), which also gives the Chat link.
 For standalone Codex, require a lowercase UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
 `description` reads `CODEX_THREAD_ID` in the calling session. A missing id is unavailable. A
 value that is not a lowercase UUID is invalid, so Chat link stays `UNKNOWN` and the diagnostic

@@ -179,10 +179,14 @@ request, you get a status update and a prompt to check again manually.
 The agent leaves existing watches alone. You still decide whether to
 authorize fixes or replies.
 
-Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
-open **WIP Details** and read **Next action** to see who should act next.
-Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
-Shaka has no verified way to open a T3 thread from outside the app.
+Find a PR in T3 Code by its linked thread when linking is available. To go from
+an unfinished PR to its chat, open **🤙 Shaka details** in the description and click
+**Open this chat in T3 Code**. In a browser, T3 Code's page then offers
+**Open in desktop app**. Select **Remember my choice** there to skip that
+question next time. The chat opens only if your T3 Code is connected to the
+machine it runs on. Some providers don't tell Shaka which chat is calling, so
+their PRs have no link. Search for the chat name instead.
+Read **Next action** in **WIP Details** to see who should act next.
 
 Check GitHub for new feedback. To repeat a report-only check, use the
 prompt in chat. To resume delivery on a PR labeled `awaiting-resume`,
