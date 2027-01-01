@@ -107,11 +107,11 @@ class UsageCustomProviderTest < Minitest::Test
     assert_equal '$0.16+ (implementation cost not counted)', shown
   end
 
-  # Shared planning may hold implementation, but its roles are not read, so the total stays flagged.
+  # Break: the total was said to leave out implementation that a shared-planning row had counted.
   def test_shared_planning_alone_leaves_implementation_flagged
     shared = IMPLEMENTATION.merge('label' => 'gpt-6.2-sol shared-planning', 'usd' => '$0.200000')
     shown = estimate(record('shared-planning', shared), record('review', REVIEW))
-    assert_equal '$0.36+ (implementation cost not counted)', shown
+    assert_equal '$0.36+ (implementation cost not reported separately)', shown
   end
 
   def test_a_wholly_unpriced_pr_stays_unknown

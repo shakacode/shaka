@@ -341,6 +341,37 @@ class CursorUsageRefreshCarryTest < Minitest::Test
   end
 end
 
+class CursorUsageRefreshGapTest < Minitest::Test
+  include CursorUsageRefreshFixture
+
+  # Break: a fork's earlier reports are not carried, so the refresh dropped the gap and its `+`.
+  def test_stop_hook_keeps_a_declared_gap_on_a_fork_and_defers_to_the_live_body_elsewhere
+    assert_includes refreshed('someone/fork'), 'Uncounted implementation work'
+    refute_includes refreshed('owner/repo'), 'Uncounted implementation work'
+  end
+
+  private
+
+  def refreshed(head)
+    Dir.mktmpdir do |directory|
+      usage = JSON.parse(empty_usage(directory))
+      bind_gap(directory, usage['record'])
+      pull = published_pull(usage)
+      pull['head'] = pull['head'].merge('repo' => { 'full_name' => head })
+      log = File.join(directory, 'gh.log')
+      run_hook(hook_env(directory, pull, log))
+      patched_body(log)
+    end
+  end
+
+  def bind_gap(directory, record)
+    with_cursor(directory) do
+      Shaka::CursorUsageRefresh.bind('owner/repo', 42, 'note' => '', 'records' => [record],
+                                                       'implementation_gap' => 'a shared session')
+    end
+  end
+end
+
 # Description has to record the pull request or the stop hook has nothing to update.
 class CursorUsageRefreshDescriptionTest < Minitest::Test
   include CliOpeningCheckFakes

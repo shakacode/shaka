@@ -126,20 +126,23 @@ An interval associated with several commits is **SHARED**. Never divide its toke
 into invented per-commit amounts. Preserve the original mapping after squash and
 associate the merged SHA without recounting it.
 
-## Declare implementation work you cannot count
-
-When part of this PR's implementation has no report, set `usage.implementation_gap` to
-what is missing and why, such as `a Codex session that also worked on other PRs`. This covers
-a session you cannot read, and one whose turns and start time cannot separate this PR's
-work; leave that session's amount out. The reason shows publicly on the description's first
-line, so keep it to one line of at most 100 characters without private names.
-
-Later publications keep the gap when you omit the field. Set it to `false` once reports
-cover all the implementation. A sentence in `usage.note` does not mark the total.
-
 Where a reader accepts several files, the helper deduplicates response IDs across
 them, including resumed or forked copies, and ignores cumulative snapshots. Conflicting counters,
 configuration, or interval metadata produce `UNKNOWN`.
+
+## Declare implementation work you cannot count
+
+When no report covers part or all of this PR's implementation, set `usage.implementation_gap`
+to what is missing and why, such as `a Codex session that also worked on other PRs`. Use it for:
+
+- a session or child session you cannot read, including one an implementation report names under `Gaps:`
+- a session whose turns and start time cannot separate this PR's work; leave its amount out
+
+The reason is public, on the description's first lines: plain words, at most 100 characters,
+no private names. A sentence in `usage.note` does not mark the total.
+
+Later publications keep the gap when you omit the field, except on a fork PR, where you
+supply it each time. Set it to `false` once reports cover all the implementation.
 
 ## Keep earlier reports when work changes hands
 
@@ -315,8 +318,7 @@ since the line could be a turn boundary. A local Gemini review artifact from
 A turn is the `step_index` of a `USER_INPUT` step, and its responses are the
 `PLANNER_RESPONSE` steps that follow. A step of another type counts when it carries a
 token counter: compacting a conversation writes a `CHECKPOINT` step with counters and no
-model. The reader prices it as the model of the response before it in the same transcript, and
-the report's note calls that an assumption; without an earlier model it stays unpriced.
+model, so the reader assumes the model of the response before it in the same transcript.
 The reader takes one parent transcript per run and refuses a second `--file`,
 because step numbers repeat across conversations. For selected turns, it follows `invoke_subagent` tool results (including nested subagents)
 to read child transcripts at `brain/CONVERSATION_ID/.system_generated/logs/transcript.jsonl`

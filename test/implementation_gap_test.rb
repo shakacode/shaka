@@ -65,11 +65,12 @@ class ImplementationGapTest < Minitest::Test
     assert_equal "$2.00+ (implementation cost not counted: #{REASON})", shown['estimate']
   end
 
-  # The reason ends the description's first line.
-  def test_an_unsafe_or_long_reason_is_refused
-    ['', "two\nlines", 'closes --> a comment', '<b>tag</b>', 'x' * 101, true, 3].each do |value|
+  # Break: ` · ` stopped later ready times from reaching the cost line, and `~~~` opened a code fence.
+  def test_a_reason_that_could_change_the_page_is_refused
+    ['', "two\nlines", 'closes --> a comment', '<b>tag</b>', 'Codex · shared', '~~~ shared', 'x' * 101, true,
+     3].each do |value|
       error = assert_raises(Shaka::Error, value.inspect) { detail(usage(implementation_gap: value)) }
-      assert_match(/implementation_gap|note/, error.message)
+      assert_includes error.message, 'implementation_gap'
     end
   end
 end

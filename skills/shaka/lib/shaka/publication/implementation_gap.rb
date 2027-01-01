@@ -12,8 +12,9 @@ module Shaka
     IDENTITY = { 'host' => 'uncounted', 'contribution' => 'implementation', 'complete' => false, 'responses' => [],
                  'commits' => [], 'sources' => [], 'from' => 'UNKNOWN', 'to' => 'UNKNOWN' }.freeze
     LABEL = 'Uncounted implementation work'
-    # The reason ends the description's first line, so it stays one short phrase.
-    LIMIT = 100
+    # The reason sits inside the cost line, which Shaka edits later, and alone in the pricing notes. Plain
+    # words keep it from adding a ` · ` field to that line or opening Markdown.
+    REASON = %r{\A[[:alnum:]][[:alnum:] .,;:'()/+&%#_-]{0,99}\z}
 
     private
 
@@ -33,21 +34,26 @@ module Shaka
     end
 
     def gap_reason(value)
-      text = UsagePricing.checked(value) if value.is_a?(String)
-      return text if text && !text.match?(/[\r\n]/) && text.length <= LIMIT
+      text = value.strip if value.is_a?(String)
+      return text if text&.match?(REASON)
 
-      raise Error, "Publication usage implementation_gap must be one line of at most #{LIMIT} characters saying " \
-                   'what is not counted, or false once every part is counted.'
+      raise Error, 'Publication usage implementation_gap must be false, or a plain reason of at most 100 letters, ' \
+                   "digits, spaces and .,;:'()/+&%#_- characters."
     end
 
-    # Says whether the total holds some of the implementation cost or none of it.
     def missing_implementation(columns)
       return if implementation_counted?(columns)
 
-      some = columns.any? do |column|
-        column['contribution'] == 'implementation' && UsageRows::AMOUNT.match?(column['usd'])
-      end
-      ["#{'some ' if some}implementation cost not counted", @gap_reason].compact.join(': ')
+      [uncounted(columns), @gap_reason].compact.join(': ')
+    end
+
+    # Shared planning can include implementation, so its cost is never called uncounted.
+    def uncounted(columns)
+      priced = columns.select { |column| UsageRows::AMOUNT.match?(column['usd']) }.map { it['contribution'] }
+      return 'some implementation cost not counted' if priced.include?('implementation')
+      return 'implementation cost not reported separately' if priced.include?('shared-planning')
+
+      'implementation cost not counted'
     end
   end
 end

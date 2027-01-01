@@ -90,7 +90,7 @@ module Shaka
       end
 
       def stored_usage(usage)
-        kept = usage.slice('note', 'records', 'carried')
+        kept = usage.slice('note', 'records', 'carried', 'implementation_gap')
         raise Error, 'Cursor usage refresh expected usage records.' unless kept['records'].is_a?(Array)
 
         kept
@@ -302,8 +302,9 @@ module Shaka
 
       def usage_for(pull, usage)
         fresh = usage.merge('records' => cursor_records(usage))
-        updated, = UsageRecords.carry_from({ 'usage' => fresh.except('carried') }, pull)
-        updated.fetch('usage')
+        updated, stats = UsageRecords.carry_from({ 'usage' => fresh.except('carried') }, pull)
+        # The live body holds the current gap, except on a fork, where nothing is carried.
+        stats['skipped'] == 'fork' ? updated.fetch('usage') : updated.fetch('usage').except('implementation_gap')
       end
 
       def cursor_records(usage)

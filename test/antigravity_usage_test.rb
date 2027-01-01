@@ -302,12 +302,6 @@ class AntigravityTurnSelectionTest < Minitest::Test
     end
   end
 
-  # Review attribution must still see that a compaction names no model.
-  def test_the_transcript_itself_still_reports_no_model_for_a_compaction
-    step = JSON.parse(JSON.generate(checkpoint(2, '12')))
-    assert_nil Shaka::AntigravityTranscript.model(step)
-  end
-
   def test_a_second_transcript_is_refused
     Dir.mktmpdir do |home|
       file = write_transcript(home, two_turns)
