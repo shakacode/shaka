@@ -58,8 +58,9 @@ decision; they do not settle every product choice or prove every claim.
 Read the PR before you open the agent’s chat. It usually tells you whether the work
 is waiting on you. Stop at the first step that gives you a reason to.
 
-1. **A banner or Decisions to make.** The agent needs an answer. Give it in the
-   chat. A draft PR is not ready either.
+1. **A banner at the top.** It says who acts next. When it asks you a question,
+   answer under **Decisions to make**. When it says changes are needed or the review
+   did not finish, the agent acts and you can move on. A draft is not ready to merge.
 2. **The top line.** Look for **Recommendation: Merge** and the **Risk**. **No
    recommendation yet** means the agent has not recorded one for this commit. Open
    **Checkpoint** to see what the reviewer said.
@@ -70,9 +71,9 @@ is waiting on you. Stop at the first step that gives you a reason to.
    claim you have to accept or test.
 5. **Summary and Intent.** Check that **Why** matches what you asked for. Read
    **Safe because**, **Leaves out**, and any limit the Summary lists.
-6. **Verification.** **Not verified** and **Merge limitations** name what is
-   unproven. `UNKNOWN` beside **Validation and review** means no results were
-   recorded for this commit.
+6. **Verification.** **Not verified** names what is unproven. A **Merge limitation**
+   should hold the merge until it is resolved. `UNKNOWN` beside **Validation and
+   review** means the agent supplied no results for this commit when it published.
 7. **Checkpoint.** Read **Weakest claim** and **Next check**. Decide whether you can
    accept that gap. If it lists a decision as yours, confirm you made it.
 8. **Before and after merge.** Note any step that is yours.
@@ -87,7 +88,8 @@ Open the chat when you need something the PR cannot hold:
 
 Read the code, starting with the files under **Risk and review**, when:
 
-- The risk is High.
+- The risk is High. Where most of your PRs are rated High, rely on the other reasons
+  here to choose which to read first.
 - The change rewrites a check or rule that protects merging.
 - A check failed, or validation is `UNKNOWN` for this commit.
 - The weakest claim is the thing the PR exists to prove.
@@ -103,8 +105,9 @@ Answer from the PR and your checks only: did the Windows suite run on the latest
 ```
 
 Deciding this way means trusting the evidence, not reviewing the code. Tests and
-reviews miss problems. [When is the PR enough?](articles/when-the-pr-is-enough.md)
-reports a small test of this reading order, including what it missed.
+reviews miss problems. This order is guidance and has not been tested against
+another. [When is the PR enough?](articles/when-the-pr-is-enough.md) reports what AI
+readers chose from PR pages alone, and what they missed.
 
 ## Walk through the code together
 

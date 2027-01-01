@@ -40,12 +40,16 @@ that wrote the PR.
 | **Not verified** | It must be present. | Its content. "Nothing." hides the line. |
 | **Weakest claim** and **Next check** | Every checkpoint must state both. | The reviewer's judgment. Both sit in the checkpoint comment, one click away. |
 | A separate reviewer | The checkpoint runs in its own session. | Nothing checks that it differs from the model that wrote the code. |
-| The commit the evidence covers | When the agent merges, the merge command refuses a missing or older checkpoint. | When you click merge, GitHub stops you only if you [require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge). |
+| The commit the evidence covers | When the agent merges, the merge command refuses a missing or older checkpoint, unless checkpoints are turned off or skipped for the task. | When you click merge, GitHub stops you only if you [require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge). That check also passes for a skipped checkpoint, a visible `Shaka: skip` line, or an exempt author. |
 | **Before and after merge** | The agent must list steps or say none. | Completeness. Nothing blocks a merge on an open step. |
 
-One more limit matters. The recommendation on the top line belongs to the agent that
-wrote the PR. The checkpoint reviewer gives a verdict, and the agent can record that
-you overrode it. Shaka checks that a decision was recorded, not who made it.
+Two more limits matter. A green `shaka/evidence` check means one of those conditions
+held. It does not mean a reviewer read this commit.
+
+The checkpoint also holds two opinions. The reviewer gives a verdict. The agent that
+wrote the PR adds the recommendation, and the top line shows that one. The agent can
+record that you overrode the reviewer. Shaka checks that a decision was recorded, not
+who made it.
 
 ## The test
 
@@ -83,19 +87,22 @@ These carry more weight than the counts.
 
 - **[#1700](https://github.com/shakacode/shaka/pull/1700) and
   [#1697](https://github.com/shakacode/shaka/pull/1697)** each added a test file
-  that failed in every nightly Windows run. Neither page mentioned it. PR checks ran
-  a smaller Windows set, so every check was green.
+  that failed in the full Windows suite. That suite runs nightly, not on each PR.
+  Neither page mentioned Windows, and every check on the PR was green. The repairs,
+  [#1716](https://github.com/shakacode/shaka/pull/1716) and
+  [#1744](https://github.com/shakacode/shaka/pull/1744), describe the failures.
 - **[#1713](https://github.com/shakacode/shaka/pull/1713)** split a nightly job
-  across more runners. That helped fill the organization's shared job slots, and PR
-  checks began to wait. The cause sat partly outside the PR.
+  across more runners. [#1740](https://github.com/shakacode/shaka/pull/1740) later found PR checks waiting
+  for a runner while all of the organization's shared job slots were busy, and cut
+  the suite's share. Other jobs used those slots too.
 - **[#1628](https://github.com/shakacode/shaka/pull/1628) and
   [#1701](https://github.com/shakacode/shaka/pull/1701)** named their limits and
   deferred them. The later fixes were the deferred work. The page worked here: a
   reader could see the trade and accept it.
 
 Two readers also got the diff, one for #1697 and one for #1700. Neither ranked the
-later problem first. These failures came from another platform, later use, and shared
-infrastructure. Neither the page nor the diff shows those.
+later problem first. One listed the right test file third. These failures came from
+another platform and shared infrastructure, which a page or a diff shows poorly.
 
 The four-point rule that prompted this article did no better. Rely on the PR, it
 said, when there is no open decision, the checkpoint covers the head commit, no check
@@ -126,24 +133,25 @@ A description is written at one moment. It cannot report what happened next.
 - **The pipeline.** A stuck deploy queue makes a good PR a bad one to merge now.
 - **Timing.** A change to how the team works may be right and still badly timed.
 
-These came from the maintainer's own triage of open PRs across several projects. A
-sample of merged PRs cannot contain them, so the test says nothing about how often
-they happen.
+The maintainer has met each of these while triaging open PRs. They are not results
+of this test. A sample of merged PRs cannot contain them, so the test says nothing
+about how often they happen.
 
-## Risk ratings did not sort the sample
+## Most of the sample was rated High
 
 Eleven of the 12 sampled PRs were rated High, and 77 of the 121 merged in the window.
 Shaka's guidance for High is to check the verification and then review the code.
-Readers merged High PRs without a diff in both rounds. A rating that covers two
-thirds of PRs cannot tell you which ones to read closely.
+Readers chose merge for High PRs without a diff in both rounds. With one Low PR in
+the sample, the test cannot say whether the rating tracks later problems. A reader
+who opens the code for every High PR here opens it for two of every three.
 
 ## What to do with this
 
 - **Read the PR first**, in the [order the guide gives](../pr-verification.md#decide-from-the-pr).
-  It is the cheapest way to find the PRs that are waiting on you.
+  It shows which PRs are waiting on you. The test did not time it or compare orders.
 - **Open the chat or the diff for a reason you can name.** The guide lists them.
 - **Require the evidence check** if you merge on GitHub yourself. Otherwise nothing
-  stops a merge of a commit the checkpoint never saw.
+  stops a merge of a commit the checkpoint never saw. Know its exceptions.
 - **Watch what runs after merge.** Nightly jobs and real use found what the page and
   the reviewers had missed.
 

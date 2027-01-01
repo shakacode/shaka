@@ -78,6 +78,16 @@ are reported. Round 1 readers saw the flawed packets.
 | [#1685](https://github.com/shakacode/shaka/pull/1685) | mid-flight | | | ask | ask |
 | [#1663](https://github.com/shakacode/shaka/pull/1663) | mid-flight | | | ask | read-diff |
 
+What each later PR says:
+
+- #1716: two test files added on December 24, one of them from #1700, failed every
+  nightly Windows run.
+- #1744: the test file that came with #1697 failed in every full Windows run.
+- #1740: PR checks waited for runners while all 20 shared job slots were busy. It
+  capped the Windows suite that #1713 and a later PR had spread across runners.
+- #1645: a follow-up review of #1628 left three gaps, which #1628 had deferred.
+- #1788: a clean review after a rebase hid earlier rounds, the limit #1701 named.
+
 The later PRs were
 [#1740](https://github.com/shakacode/shaka/pull/1740) for #1713,
 [#1645](https://github.com/shakacode/shaka/pull/1645) for #1628,
@@ -100,8 +110,8 @@ holding back tracks later problems.
 
 Across both rounds and all 12 merged PRs:
 
-- Readers chose `merge` in 14 of 24 reads, `read-diff` in 5, `ask` in 4, and
-  `open-chat` in 1.
+- Readers chose `merge` in 14 of 24 reads. They chose an action; nothing was merged.
+  The other reads were `read-diff` in 5, `ask` in 4, and `open-chat` in 1.
 - The two rounds agreed on merge or not for 10 of 12 PRs.
 - No reason and no "most likely to go wrong" answer matched a later problem. Round 2
   asked for that prediction directly.
@@ -112,8 +122,9 @@ Across both rounds and all 12 merged PRs:
 **All 121 merged PRs, by script:**
 
 - None merged with a **Decisions to make** section, and none with a checkpoint for
-  another commit. This repository requires the `shaka/evidence` status, which forces
-  both, so these zeros do not test the rule.
+  another commit. This repository requires the `shaka/evidence` status, which
+  normally forces both, so these zeros do not test the rule. That status also has
+  [exceptions](../../docs/settings.md#require-a-shaka-checkpoint-before-merge).
 - The top line read **Recommendation: Merge** on 113. It read **No recommendation
   yet** on 7 and **Checkpoint: Not published yet** on 1, though each had a
   checkpoint for its head.
