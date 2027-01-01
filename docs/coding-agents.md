@@ -152,7 +152,12 @@ in Codex, Claude Code, and Cursor threads.
   In Codex threads, change it to `$shaka`, because Codex doesn't recognize `/shaka`.
 - **Using Antigravity?** Type `/shaka` yourself. T3 Code doesn't convert `$shaka` for it.
 
-The same rule applies to other skills, such as `$council` and `$rct-t3`. Outside
+Use `$shaka` only when you want to start Shaka. T3 Code
+[can run it from anywhere in a message](https://github.com/pingdotgg/t3code/issues/24667),
+including quoted replies and messages from other agents. When you're only
+talking about it, write "the Shaka skill".
+
+The same rules apply to other skills, such as `$council` and `$rct-t3`. Outside
 T3 Code, use the form listed for your agent in the [table above](#coding-agents).
 
 See [how to use Tstack with Shaka](maintainer-pr-handoff.md#using-t3-code-and-tstack)
