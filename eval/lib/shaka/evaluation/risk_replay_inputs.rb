@@ -89,14 +89,15 @@ module Shaka
 
         baseline = File.binread(installed)
         { 'The candidate rubric' => rubric, "The helper's rubric at #{RUBRIC}" => baseline }.each do |name, bytes|
-          raise ArgumentError, "#{name} is empty or is not UTF-8 text" unless text?(bytes)
+          raise ArgumentError, "#{name} holds no words or is not UTF-8 text" unless text?(bytes)
         end
         raise ArgumentError, 'The candidate rubric matches the installed one; nothing to compare' if rubric == baseline
       end
 
+      # A rubric has words: at least one letter or digit, which no kind of blank text has.
       def text?(bytes)
         text = bytes.dup.force_encoding(Encoding::UTF_8)
-        text.valid_encoding? && !text.strip.empty?
+        text.valid_encoding? && text.match?(/[[:alnum:]]/)
       end
 
       # A copy keeps any link the installation holds, and writing the candidate's wording through one would
