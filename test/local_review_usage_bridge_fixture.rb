@@ -42,7 +42,7 @@ module LocalReviewUsageBridgeFixture
   def claude_native(head)
     { type: 'result', session_id: THREAD, is_error: false,
       result: "No findings\nREVIEWED #{head} BY anthropic/claude EFFORT medium FINDINGS 0",
-      model: 'claude-opus-5-5', total_cost_usd: 0.42, usage: claude_counters,
+      model: 'claude-opus-5-5', total_cost_usd: 0.42, usage: claude_counters, duration_ms: 35_253,
       private_text: 'PRIVATE TRANSCRIPT' }
   end
 

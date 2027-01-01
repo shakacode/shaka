@@ -532,6 +532,18 @@ class ClaudePrintResultTest < Minitest::Test
     end
   end
 
+  # Break: a top-level model that the only usage entry contradicts set the rate for both.
+  def test_print_mode_does_not_price_a_model_its_usage_entry_contradicts
+    Dir.mktmpdir do |directory|
+      { 'claude-opus-5' => 'claude-opus-5+claude-sonnet-4-5', nil => 'UNKNOWN' }.each do |name, route|
+        extra = { model: 'claude-sonnet-4-5', modelUsage: { 'entry' => { 'canonicalModel' => name } } }
+        output = report('--host', 'claude-code', '--file', print_result_file(directory, extra))
+        assert_metric output, 'Routed model', route
+        assert_metric output, 'USD estimate', 'UNKNOWN'
+      end
+    end
+  end
+
   # Break: a saved Claude review showed UNKNOWN for both ends of its interval.
   def test_print_mode_reports_the_interval_its_duration_covers
     Dir.mktmpdir do |directory|

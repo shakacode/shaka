@@ -10,9 +10,9 @@ module Shaka
 
       usage = record['modelUsage']
       direct = present_name(record['model'])
-      return aggregate_models(usage, direct)&.join('+') if usage.is_a?(Hash) && usage.size > 1
+      return direct unless usage.is_a?(Hash) && usage.any?
 
-      direct || model_usage(usage)
+      aggregate_models(usage, direct)&.join('+')
     end
 
     # Aggregate usage describes the whole review; preserve partial model evidence explicitly.
@@ -28,17 +28,10 @@ module Shaka
 
     private
 
-    # Every model of a multi-entry result, or nil when an entry names none.
+    # Every model the result names, or nil when a usage entry names none.
     def aggregate_models(usage, direct)
       models = canonical_models(usage)
       (models + [canonical_direct_model(direct, usage)]).compact.uniq.sort if models.all?
-    end
-
-    def model_usage(usage)
-      return unless usage.is_a?(Hash) && usage.size == 1
-
-      entry = usage.values.first
-      present_name(entry['canonicalModel']) if entry.is_a?(Hash)
     end
 
     def shared_model_usage(usage)

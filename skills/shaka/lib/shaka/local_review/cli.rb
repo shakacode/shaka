@@ -3,6 +3,7 @@
 require 'json'
 require 'open3'
 require 'tempfile'
+require 'time'
 require_relative '../repository_config/review_schema'
 require_relative '../usage/codex_usage'
 require_relative 'codex_commands'
