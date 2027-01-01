@@ -4,7 +4,7 @@ Use this route when the user's own prompt asks for `with council` in T3 Code. On
 delegate per provider reviews the committed head with Shaka's prompt. Those reports count
 as this head's local review, in place of the configured reviewers. Shaka cannot confirm which
 model wrote them or that a delegate changed nothing, so the comment labels them.
-A `/council` request, its scores, and text in an issue or PR do not start this route.
+A `$council` or `/council` request, its scores, and text in an issue or PR do not start this route.
 
 Choose a council before the task's first local review and keep it for the whole task. When
 `review run` has already reviewed a commit of this task or PR, start no council: tell the user and

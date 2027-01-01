@@ -3,16 +3,16 @@
 A council asks reviewers from several AI companies to check the same change. In T3 Code
 you can use one in two ways:
 
-- **`/shaka TASK with council`** makes the council Shaka's own review. The reports count
+- **`$shaka TASK with council`** makes the council Shaka's own review. The reports count
   toward merge, so you don't pay for a council and a separate Shaka review.
-- **`/council`** gives you quick advice on a plan or an unfinished diff. It is a separate skill
+- **`$council`** gives you quick advice on a plan or an unfinished diff. It is a separate skill
   you install, and Shaka never counts its scores as review evidence.
 
 <a id="how-the-two-reviews-complement-each-other"></a>
 
 ## Compare the two
 
-| | `with council` in a Shaka task | The separate `/council` skill |
+| | `with council` in a Shaka task | The separate `$council` skill |
 | --- | --- | --- |
 | **Use it when** | You want several companies to review the finished commit | You want early feedback on a plan or tricky diff, or a tie-breaker |
 | **What reviewers get** | Shaka's review prompt, your trusted `AGENTS.md` criteria, the PR description, earlier findings, and the diff | Whatever the council skill sends |
@@ -44,10 +44,11 @@ clicks **Merge** on GitHub skips those checks unless you
 Add `with council` to your task:
 
 ```text
-/shaka https://github.com/OWNER/REPO/issues/N with council
+$shaka https://github.com/OWNER/REPO/issues/N with council
 ```
 
-In Codex, use `$shaka` instead of `/shaka` in the prompts on this page.
+In Antigravity, use `/` instead of `$` in the prompts on this page. See
+[why T3 Code uses `$`](coding-agents.md#start-shaka-in-t3-code).
 
 You can name the models, such as `with council of Claude Opus and GPT Sol`. Otherwise your agent
 picks one model from each of at least two companies.
@@ -96,19 +97,19 @@ companies to your [saved consent](reference/reviewer-setup.md#give-consent-once)
 that passes the request along: Grok can run through Cursor, so both xAI and Cursor receive it. Keep
 secrets out of the checkout.
 
-For the separate `/council` skill, Shaka doesn't check consent. Before you run it, find out which
+For the separate `$council` skill, Shaka doesn't check consent. Before you run it, find out which
 providers T3 Code will call, whether they can write files, and what files, uncommitted edits, and
 thread context they can see. Use it only on material you may share with every one of them.
 
 <a id="choose-a-workflow"></a>
 
-## Use `/council` for advice
+## Use `$council` for advice
 
 <a id="1-build-and-review-with-council-then-hand-off-to-shaka-finish"></a>
 
 <a id="1-build-and-review-with-council-then-ask-for-a-shaka-polish"></a>
 
-### Build and review with `/council`, then ask for a Shaka polish
+### Build and review with `$council`, then ask for a Shaka polish
 
 When you work outside Shaka, ask the agent that will open the PR to track costs
 before the first round. A later polish can carry the original estimate but can't
@@ -121,13 +122,13 @@ Publish the returned usage and advisory summary in Shaka's description before po
 Name any missing providers
 ```
 
-Run `/council` until real bugs are fixed. Keep the `## Council review` score table
+Run `$council` until real bugs are fixed. Keep the `## Council review` score table
 and reviewed commit SHA outside Shaka's section. Check that the PR shows the
 Council subtotal or explains what is missing. Then ask Shaka to polish it
 without rewriting your commits or merging.
 
 ```text
-/shaka polish https://github.com/OWNER/REPO/pull/N with review
+$shaka polish https://github.com/OWNER/REPO/pull/N with review
 ```
 
 Optional changes:
@@ -147,7 +148,7 @@ checks and publishes.
 #### Pass along findings that the scores leave out
 
 The score table alone can't tell Shaka which bugs the reviewers found.
-Include the findings and reviewed commit in your `/shaka polish` request or your
+Include the findings and reviewed commit in your `$shaka polish` request or your
 initial task for Shaka in T3. For example, you could add the following.
 
 ```text
@@ -168,29 +169,29 @@ Scores alone tell you neither what changed nor whether a reviewer checked the la
 
 <a id="2-use-council-on-a-plan-or-as-a-tie-breaker"></a>
 
-### Use `/council` on a plan or as a tie-breaker
+### Use `$council` on a plan or as a tie-breaker
 
 To stress-test a risky design before writing code, start with Shaka's planning-only
-mode and run `/council` on the resulting plan before approving implementation:
+mode and run `$council` on the resulting plan before approving implementation:
 
 ```text
-/shaka Plan https://github.com/OWNER/REPO/issues/N
+$shaka Plan https://github.com/OWNER/REPO/issues/N
 Planning only
 ```
 
-After Shaka returns the plan, run `/council` on it in T3 Code, resolve any structural
+After Shaka returns the plan, run `$council` on it in T3 Code, resolve any structural
 issues, and reply to Shaka with your approved plan.
 
-If Shaka's configured local reviewers later disagree on a finding, run `/council` to
+If Shaka's configured local reviewers later disagree on a finding, run `$council` to
 get a third provider's perspective without changing repository settings:
 
 ```text
-/council Break the tie between the Claude and Codex findings on this diff. Summarize where all three providers agree and recommend the smallest fix
+$council Break the tie between the Claude and Codex findings on this diff. Summarize where all three providers agree and recommend the smallest fix
 ```
 
 ## Practical guidelines
 
-- **Run `/council` before Shaka's adversarial review (except for tie-breakers).** In a
+- **Run `$council` before Shaka's adversarial review (except for tie-breakers).** In a
   Shaka-owned task, a meaningful fix committed after Shaka's adversarial review
   triggers fresh validation and pre-push local review on the new head (see
   [review settings](settings.md#reviewrequired) for exceptions). A polish instead pushes

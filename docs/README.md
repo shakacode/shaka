@@ -26,8 +26,9 @@ Then open your project in the agent and give Shaka a small task. For example:
 /shaka Fix search when the query contains an apostrophe
 ```
 
-Replace the example with your own task or an issue link. In Codex, use `$shaka`
-instead of `/shaka`. For Pi, load the installed skill.
+Replace the example with your own task or an issue link. In Codex or
+[T3 Code](coding-agents.md#start-shaka-in-t3-code), use `$shaka` instead of
+`/shaka`. For Pi, load the installed skill.
 
 <a id="why-use-shaka"></a>
 <a id="start-here"></a>

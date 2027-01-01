@@ -154,8 +154,7 @@ Code tower sets.
 
 Install with `--with-t3-towers` into a skills directory the provider reads. Run
 `rct-t3` in each repository thread and optionally `mct-t3` in a separate thread, using
-the provider's invocation (`$mct-t3`/`$rct-t3` in Codex; `/mct-t3`/`/rct-t3` in
-Claude Code and Antigravity). Setup requires committed team settings on the default
+`$mct-t3`/`$rct-t3` (`/mct-t3`/`/rct-t3` in Antigravity). Setup requires committed team settings on the default
 branch, a nonempty `$T3CODE_THREAD_ID`, and native T3 thread tools.
 
 ### Discover T3 Code towers
@@ -238,7 +237,7 @@ it whenever the user asks to prioritize work across repositories.
 - **T3 Code** — Keep coordination read-only. When the user explicitly requests
   a master, [verify](#discover-t3-code-towers) the active `MCT — Shaka` threads.
   Stop on a missing, ambiguous or unverified match. Give the user the verified
-  link and ask them to refresh there with `/mct-t3` (`$mct-t3` in Codex)
+  link and ask them to refresh there with `$mct-t3` (`/mct-t3` in Antigravity)
   before asking the ordering question.
   Otherwise, recommend an order from live issues and PRs without a peer lookup.
   Only if the order stays unclear, [verify the peer RCT](#discover-t3-code-towers)
@@ -383,9 +382,9 @@ conversation, ask the user to steer or resume an active delivery chat via its
 
 ## Start a delivery in T3 Code
 
-In T3 Code, `/rct-t3` (or `$rct-t3` in Codex) stays read-only after setup: it
-reconciles ownership and prepares a stand-alone Shaka prompt (using the destination
-provider's invocation) for the user to start in a new thread rather than launching
+In T3 Code, `$rct-t3` (or `/rct-t3` in Antigravity) stays read-only after setup: it
+reconciles ownership and prepares a stand-alone Shaka prompt (with the
+[T3 prefix](t3-code.md#write-prompts-for-t3-threads)) for the user to start in a new thread rather than launching
 threads automatically.
 
 Before recommending or preparing work, reconcile GitHub's open PRs and branches
@@ -421,8 +420,8 @@ Next, name the verified T3 project for this repository and confirm `shaka seam c
 admission to Shaka Intake. If default-branch team settings cannot be verified as
 `"trusted/ref"`, stop and report the gap instead of presenting a prompt.
 
-Then give the user a ready-to-paste stand-alone Shaka prompt using the destination
-provider's invocation (`$shaka` in Codex, `/shaka` in Claude Code and Antigravity)
+Then give the user a ready-to-paste stand-alone Shaka prompt using the
+[T3 prefix](t3-code.md#write-prompts-for-t3-threads) (`$shaka`, or `/shaka` for Antigravity)
 to run in a fresh T3 Code worktree thread in that project: always include the verified
 `OWNER/REPOSITORY` (even for a description-only task), the issue URL (or approved task
 description), the push-URL verification requirement above, scope limits, any
@@ -430,8 +429,7 @@ overlapping work and owners, and the explicit merge preference (`ask` when unset
 transfer prompt for an existing open PR; instead, link the existing owner thread
 or, once the user confirms the prior owner has stopped and its worktree no
 longer holds the branch, direct them to Shaka's standard open-PR recovery
-(`$shaka take over PR_URL` in Codex; `/shaka take over PR_URL` in Claude Code and
-Antigravity). Do not call `t3_thread_launch` from the tower; automated thread
+(`$shaka take over PR_URL`, or `/shaka take over PR_URL` for Antigravity). Do not call `t3_thread_launch` from the tower; automated thread
 launching is deferred until live cross-provider coordination is established.
 
 ## Keep one owner per branch

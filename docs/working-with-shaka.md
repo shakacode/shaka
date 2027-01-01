@@ -415,7 +415,7 @@ In the T3 chat that owns your Shaka PR, you can ask for Tstack’s optional
 [`modernize`](https://github.com/t3dotgg/tstack/tree/main/skills/modernize) assessment.
 
 ```text
-/shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
+$shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
 ```
 
 A clean rebase can bring back code your team deliberately removed. If the base
@@ -636,7 +636,7 @@ the PR with verification results and preserves notes outside its section.
 
 In T3 Code, add `with council` to a Shaka task to have reviewers from several AI companies
 check the finished commit. Their reports count as Shaka's local review. Use the separate
-`/council` skill for early advice on a plan or diff, and run it before Shaka's review so its
+`$council` skill for early advice on a plan or diff, and run it before Shaka's review so its
 fixes don't outdate a reviewed commit. See
 [Review with a council in T3 Code](t3-review-council.md) for prompts, privacy, and tradeoffs.
 
@@ -646,7 +646,7 @@ A later [`sol-loop` review](https://github.com/t3dotgg/tstack/tree/main/skills/s
 may cover only the latest edits. Give Shaka the earlier findings too.
 
 ```text
-/shaka polish https://github.com/OWNER/REPO/pull/N with review
+$shaka polish https://github.com/OWNER/REPO/pull/N with review
 Sol-loop flagged S1 (missing CSV header) and S2 (empty exports fail) on abc1234.
 Round two approved the header fix on def5678. We still disagree about S2.
 Check both on the current commit

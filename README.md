@@ -76,7 +76,7 @@ Then give it a small task:
 Set up Shaka just for me if needed. Ask me before merging. Go
 ```
 
-In Codex, use `$shaka` instead.
+In Codex or [T3 Code](docs/coding-agents.md#start-shaka-in-t3-code), use `$shaka` instead.
 For Pi, load the installed skill. See [other coding agents](docs/coding-agents.md).
 If your agent doesn't recognize `/shaka` or `$shaka` right after installing, start a new chat
 and send the task again.

@@ -12,6 +12,7 @@ Stay in help mode until the user gives a task or asks for another route.
 - For `help` alone, run the saved helper's `help --json` command. You receive the topic groups and catalog prompts.
   Reply with the topic groups and a few copyable prompts for the user's host.
   Codex uses `$shaka`. Antigravity, Claude Code, Cursor, OpenCode, and GitHub Copilot use `/shaka`. Pi uses the loaded skill.
+  In T3 Code, use the [T3 prefix](t3-code.md#write-prompts-for-t3-threads) instead.
   Ask the user to name a topic or ask a question, then stop.
 - For `help <topic>` or a specific question, run `help TOPIC`. If `help TOPIC` reports an unknown topic, or when matching a question to a topic, run `help --json` and choose the closest topic.
   When the output reports a `Local guide` path, or JSON fields `local_doc` and `anchor`, read that section from the installed Shaka checkout.
