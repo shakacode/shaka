@@ -27,7 +27,8 @@ module Shaka
       end
 
       # rating_counts tallies what the reviewer said; level_counts tallies what merge would read, after the risk
-      # areas raise a rating and an unready checkpoint counts as unknown.
+      # areas raise a rating and an unready checkpoint counts as unknown. Each has its shares of the arm's rated
+      # repeats, since a stopped arm rates fewer than the other.
       def arm_score(runs, cases, paths, settings, plan)
         planned = planned_cases(runs, cases, paths, settings, plan)
         { 'runs' => runs.size, 'failed' => runs.count { |run| rating(run).nil? },
@@ -36,7 +37,16 @@ module Shaka
       end
 
       def counts(entries)
-        %w[rating level].to_h { |kind| ["#{kind}_counts", entries.flat_map { |entry| entry.fetch("#{kind}s") }.tally] }
+        %w[rating level].flat_map do |kind|
+          tally = entries.flat_map { |entry| entry.fetch("#{kind}s") }.tally
+          [["#{kind}_counts", tally], ["#{kind}_shares", shares(tally)]]
+        end.to_h
+      end
+
+      # Each level's part of the rated repeats, to three places; UNKNOWN when the arm rated none.
+      def shares(tally)
+        rated = tally.values.sum
+        rated.zero? ? 'UNKNOWN' : tally.transform_values { |count| (count.to_f / rated).round(3) }
       end
 
       # A case whose repeats all failed or never ran still appears.

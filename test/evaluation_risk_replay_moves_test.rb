@@ -48,6 +48,16 @@ class EvaluationRiskReplayMovesTest < Minitest::Test
     assert_equal({ 'high' => 2 }, arm.fetch('level_counts'))
   end
 
+  def test_shares_are_of_each_arms_own_rated_repeats
+    arms = score([rated('low', 'baseline'), rated('unknown', 'baseline'), rated('low')])
+    empty = score([rated('low')]).fetch('baseline')
+
+    assert_equal({ 'low' => 0.5, 'unknown' => 0.5 }, arms.dig('baseline', 'rating_shares'))
+    assert_equal({ 'low' => 1.0 }, arms.dig('candidate', 'rating_shares'))
+    assert_equal({ 'low' => 0.5, 'high' => 0.5 }, arms.dig('baseline', 'level_shares'))
+    assert_equal %w[UNKNOWN UNKNOWN], empty.values_at('rating_shares', 'level_shares')
+  end
+
   private
 
   # The move a two-repeat comparison reports for one case on a path no risk area raises.

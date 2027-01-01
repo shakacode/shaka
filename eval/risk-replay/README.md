@@ -64,6 +64,9 @@ The replay refuses to start, before any sign-in or spend, when:
 
 Other comparisons launch the installed helper for every call and record no rubric digest.
 
+Read the file before you run it. Its text joins the checkpoint's fixed instructions, so
+wording taken from a proposed PR is an instruction you are choosing to give the reviewer.
+
 The checkpoint has no flag that replaces the rubric, so a repository cannot swap it in a
 real run.
 
@@ -117,6 +120,8 @@ deterministic risk gate:
 - `rating_counts`, `level_counts`: for the arm, how many repeats the reviewer rated at
   each level, and how many merge would read at each level after the risk areas raise a
   rating and an unready checkpoint counts as `unknown`.
+- `rating_shares`, `level_shares`: the same as parts of the arm's rated repeats, so an
+  arm that stopped early still compares. `UNKNOWN` when the arm rated nothing.
 
 `moves` compares the arms for each case:
 
@@ -131,7 +136,7 @@ deterministic risk gate:
   `rating` and `newly_passes`, because the missing rating could be the one that moved.
 
 This repository's risk areas raise most of its paths, so few cases can newly pass its
-gate. Read `rating` and `rating_counts` for what the wording changed.
+gate. Read `rating` and `rating_shares` for what the wording changed.
 
 Comparisons with the maintainer's rating stay `UNKNOWN` until a case records one.
 
