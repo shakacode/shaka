@@ -46,7 +46,30 @@ class T3CodeWipTest < Minitest::Test
     end
   end
 
-  def test_t3_code_links_are_unavailable_even_when_the_same_owner_published_a_codex_link_before
+  def test_the_calling_threads_web_link_is_available_and_delegate_ids_are_encoded
+    [[UUID, UUID], [DELEGATE, DELEGATE.gsub(':', '%3A')], ['', 'any-thread']].each do |id, segment|
+      environment = OUTER.merge('T3CODE_THREAD_ID' => id)
+      assert_equal 'available', session('T3 Code', environment, thread: web_link(segment)).dispositions.fetch('thread')
+    end
+  end
+
+  def test_other_threads_and_malformed_web_links_are_refused
+    valid = web_link(UUID)
+    ['another-thread', "#{UUID}?prompt=run", "#{UUID}/", "#{UUID}\nx"].each { |part| assert_refused(web_link(part)) }
+    [valid.sub('https', 'http'), valid.sub('t3.codes', 't3.codes.example.com'),
+     "https://app.t3.codes/threads/#{UUID}", "t3code://threads/env/#{UUID}"].each { |link| assert_refused(link) }
+  end
+
+  def test_the_same_owner_cannot_drop_a_published_web_link_without_withholding_it
+    previous = { 'owner' => 'UNKNOWN · T3 Code · k7q2', 'thread' => web_link(UUID) }
+    error = assert_raises(Shaka::Error) { session('T3 Code', codex_env, previous:).dispositions }
+    assert_includes error.message, 'collected earlier'
+    withheld = Shaka::WipSession.new('UNKNOWN · T3 Code · k7q2', 'UNKNOWN',
+                                     { environment: codex_env, previous:, disclosure: { 'thread' => 'withheld' } })
+    assert_equal 'withheld', withheld.dispositions.fetch('thread')
+  end
+
+  def test_provider_links_are_refused_even_when_the_same_owner_published_a_codex_link_before
     previous = { 'owner' => 'UNKNOWN · Codex · k7q2', 'thread' => "codex://threads/#{UUID}" }
     assert_equal 'unavailable', session('T3 Code', codex_env, previous:).dispositions.fetch('thread')
 
@@ -79,7 +102,28 @@ class T3CodeWipTest < Minitest::Test
     Shaka.const_set(:T3Code, t3_code) if t3_code
   end
 
+  # A preview loads this PR's renderer beside an installed T3Code that accepts no link.
+  def test_an_older_t3_code_module_still_renders_an_unknown_link
+    t3_code = Shaka.send(:remove_const, :T3Code)
+    Shaka.const_set(:T3Code, Module.new { def self.active?(_env) = true })
+    assert_equal 'unavailable', session('T3 Code', codex_env).dispositions.fetch('thread')
+    refute Shaka::WipSession.t3_link?(web_link(UUID))
+  ensure
+    Shaka.send(:remove_const, :T3Code)
+    Shaka.const_set(:T3Code, t3_code)
+  end
+
   private
+
+  def assert_refused(link)
+    environment = OUTER.merge('T3CODE_THREAD_ID' => UUID)
+    error = assert_raises(Shaka::Error, link) { session('T3 Code', environment, thread: link).dispositions }
+    assert_includes error.message, 'Publish UNKNOWN'
+    refute_includes error.message, UUID
+    assert_raises(Shaka::Error, link) { Shaka::T3Code.check_wip!({ 'thread' => link }, environment) }
+  end
+
+  def web_link(segment) = "https://app.t3.codes/threads/#{UUID}/#{segment}"
 
   def session(host, environment, thread: 'UNKNOWN', previous: {})
     Shaka::WipSession.new("UNKNOWN · #{host} · k7q2", thread, { environment:, previous: })
@@ -118,7 +162,7 @@ class T3CodeStartCliTest < Minitest::Test
     end
   RUBY
 
-  def test_issue_start_enforces_unknown_chat_link_in_t3_code_before_github
+  def test_issue_start_refuses_an_in_app_link_in_t3_code_before_github
     content = start_content("t3-thread://v2/local/#{UUID}")
     error = assert_raises(Shaka::Error) { Shaka::TaskStart.compose(content, environment: codex_env) }
     assert_includes error.message, 'Publish UNKNOWN'
@@ -128,6 +172,14 @@ class T3CodeStartCliTest < Minitest::Test
       refute_predicate status, :success?
       assert_includes err, 'Publish UNKNOWN'
       refute_path_exists File.join(dir, 'writes.json')
+    end
+  end
+
+  def test_issue_start_publishes_the_calling_threads_web_link
+    link = "https://app.t3.codes/threads/#{UUID}/#{UUID}"
+    Dir.mktmpdir do |dir|
+      writes = run_start_once(dir, start_content(link), OUTER.merge('T3CODE_THREAD_ID' => UUID))
+      assert_includes writes.first.fetch('body'), "| Chat link | #{link} |"
     end
   end
 

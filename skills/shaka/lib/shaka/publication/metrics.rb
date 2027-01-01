@@ -24,18 +24,24 @@ module Shaka
     end
 
     # GitHub drops links to app addresses such as claude:// and codex://, so the address goes in a
-    # code block, whose copy button takes it in one click. Hosts without an OS-openable chat link,
-    # such as Antigravity and Cursor, fall back to a copyable chat name for quick search in the app.
+    # code block, whose copy button takes it in one click. T3 Code has a web address, so it stays a link.
+    # Hosts without an OS-openable chat link, such as Antigravity and Cursor, fall back to a copyable
+    # chat name for quick search in the app.
     def chat_locator
       return [] unless wip_note
 
       if (address = wip_note.chat_link)
-        copy_block('Chat link', address)
+        address.start_with?('https:') ? web_link(address) : copy_block('Chat link', address)
       elsif (name = wip_note.chat_name)
         copy_block('Chat name', name, host: wip_note.host)
       else
         []
       end
+    end
+
+    def web_link(address)
+      machine = wip_note.machine
+      ["**[Open this chat in T3 Code](#{address})#{" on `#{machine}`" if machine}**"]
     end
 
     def copy_block(label, text, host: nil)

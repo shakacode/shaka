@@ -37,13 +37,19 @@ module Shaka
       refuse(WipSession.legacy_antigravity_message) if WipSession.legacy_antigravity_link?(published)
       return withheld('chat link', published) if withheld?('thread')
 
-      refuse(unsupported_thread_message) if published != 'UNKNOWN' && host_without_locator?
+      refuse(unsupported_thread_message) unless published == 'UNKNOWN' || supported_thread?(published)
 
       compare_thread(published, thread_observation)
     end
 
+    def supported_thread?(value)
+      return WipSession.t3_link?(value, @environment) if @t3_code
+
+      host_label != 'Antigravity'
+    end
+
     def unsupported_thread_message
-      return 'WIP chat link is unavailable in T3 Code. Publish UNKNOWN.' if @t3_code
+      return T3Code::LINK_PROBLEM if @t3_code
 
       WipSession.unsupported_antigravity_message
     end
@@ -169,6 +175,11 @@ module Shaka
       'WIP chat link is not supported in an Antigravity session. Publish UNKNOWN instead.'
     end
 
+    # A rendering preview can load this file beside an older installed T3Code, which accepts no link.
+    def self.t3_link?(value, environment = {})
+      defined?(T3Code) && T3Code.respond_to?(:thread_link?) && T3Code.thread_link?(value, environment)
+    end
+
     T3_MARKERS = %w[T3CODE_THREAD_ID T3CODE_DESKTOP_HOST_SCOPE T3CODE_CLI_PATH T3_ACP_MCP_ENDPOINT].freeze
 
     def initialize(owner, thread, session)
@@ -202,10 +213,10 @@ module Shaka
     end
 
     def retired_thread?(value)
-      host_without_locator? || self.class.legacy_antigravity_link?(value)
-    end
+      return !self.class.t3_link?(value) if @t3_code
 
-    def host_without_locator? = @t3_code || host_label == 'Antigravity'
+      host_label == 'Antigravity' || self.class.legacy_antigravity_link?(value)
+    end
 
     def same_owner?
       tag = current('tag')

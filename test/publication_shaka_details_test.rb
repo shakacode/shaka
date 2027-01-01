@@ -130,6 +130,27 @@ class PublicationShakaDetailsTest < Minitest::Test
   end
 end
 
+class T3CodeShakaDetailsTest < Minitest::Test
+  WIP = PublicationWipDetailsTest::WIP
+
+  def render(wip)
+    content = PublicationRegressionTest.new('render').description_content('wip' => wip, 'details' => [])
+    Shaka::Publication.description(content)
+  end
+
+  # T3 Code's thread address is a web page, so GitHub keeps it clickable and nothing needs copying.
+  def test_a_t3_code_thread_opens_the_fold_as_a_clickable_link
+    link = 'https://app.t3.codes/threads/1b4e28ba-2fa1-11d2-883f-0016d3cca427/thread%3Adelegated-task%3Aab12'
+    wip = WIP.merge('owner' => 'm5 · T3 Code · k7q2', 'thread' => link)
+    rendered = render(wip)
+    fold = "<details>\n<summary>🤙 Shaka details</summary>\n\n"
+    assert_includes rendered, "#{fold}**[Open this chat in T3 Code](#{link}) on `m5`**\n\n"
+    assert_includes rendered, "| Chat link | #{link} |"
+    refute_includes rendered, '**Chat name'
+    assert_includes render(wip.merge('owner' => 'UNKNOWN')), "**[Open this chat in T3 Code](#{link})**\n\n"
+  end
+end
+
 class ChatNameFallbackShakaDetailsTest < Minitest::Test
   WIP = PublicationWipDetailsTest::WIP
 
