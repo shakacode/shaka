@@ -1,8 +1,5 @@
 # Hand off a PR that requires QA
 
-When the trusted `merge.qa_timing` is `after_merge`, skip the steps below: continue the normal Ask or
-Auto handoff without waiting, and say in it that QA tests the change after the merge.
-
 Follow this when intake recorded that the task requires QA. Wait for the PR to leave draft and
 for required checks, reviews, and other blockers to clear.
 
@@ -11,6 +8,8 @@ for required checks, reviews, and other blockers to clear.
    --root DIR --ref TRUSTED_SHA`. If merge or merge attention finds missing approvals,
    refresh the handoff and use the same wait. When a review waiver was authorized for
    this head, pass the same `--review-waiver REASON` to both commands.
+   If it reports none pending and the team merges before QA (`merge.qa_timing: after_merge`), skip the
+   steps below: continue the normal Ask or Auto handoff, and say in it that QA tests the merged change.
 2. Name the pending approval labels in WIP Details and leave them for the QA approver to
    apply. Keep `awaiting-qa`. `pr watch` cannot wake on approval labels, so name who will
    resume the task after QA and give them the Shaka invocation with the PR URL.

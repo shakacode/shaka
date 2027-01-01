@@ -63,7 +63,7 @@ Use the initial prompt or the linked issue's structured `qa-required` label to d
 this PR needs QA. Read labels through the tracker. Ask for the issue URL when you know the PR
 has an external issue that neither its prompt nor GitHub identifies. If labels are unavailable and
 the prompt and plan leave QA unresolved, ask the maintainer and withhold a Merge recommendation.
-When QA applies and either `qaRequired` is false or the trusted `merge.qa_timing` is `after_merge`, run
+When QA applies, including when `qaRequired` is already true, run
 `record-qa OWNER/REPO NUMBER --head SHA --root DIR --ref TRUSTED_SHA` with the saved helper from a trusted directory outside the candidate checkout. Reread the plan to verify the record.
 A recorded requirement carries forward. Keep the polish steps and merge authority when QA applies.
 Publish what you recovered as `intent.task_understanding` with `confirmed: false` and name each

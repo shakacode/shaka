@@ -38,20 +38,6 @@ class CliPostMergeQaTest < Minitest::Test
     end
   end
 
-  def test_a_label_removed_while_the_gates_run_is_back_before_the_merge
-    removed = "labels.reject! { |label| label['name'] == 'qa-required' } if File.exist?(ENV.fetch('REMOVED'))\n"
-    on_checks = "File.write(ENV.fetch('REMOVED'), '') if ARGV[0, 2] == %w[pr checks]\n"
-    with_timing('after_merge', prefix: on_checks) do |root, ref, mutation|
-      gh = File.join(root, 'fake-bin', 'gh')
-      File.write(gh, File.read(gh).sub("pull['labels'] =") { "#{removed}pull['labels'] =" })
-      env = { 'REMOVED' => File.join(root, 'removed'), 'ATTENTION_LABEL' => File.join(root, 'label-write') }
-      _, error, = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: 'qa-required').merge(env))
-
-      assert_path_exists mutation, error
-      assert_includes File.read(env.fetch('ATTENTION_LABEL')), 'qa-required'
-    end
-  end
-
   def test_a_hold_selected_outside_the_team_settings_cannot_use_the_qa_label
     with_timing('after_merge') do |root, ref, _mutation|
       error = assert_raises(Shaka::Error) do
@@ -88,10 +74,12 @@ class CliPostMergeQaTest < Minitest::Test
     end
   end
 
-  def test_a_hold_added_during_the_last_check_read_stops_submission
-    hold_on_checks = "File.write(ENV.fetch('QA_LATE_HOLD'), 'held') if ARGV[0, 2] == %w[pr checks]\n"
-    with_timing('after_merge', prefix: hold_on_checks) do |root, ref, mutation|
-      env = qa_env(labels: 'qa-required').merge('QA_LATE_HOLD' => File.join(root, 'new-hold'))
+  def test_a_hold_added_while_shaka_writes_the_label_stops_submission
+    hold_on_label = "File.write(ENV.fetch('QA_LATE_HOLD'), 'held') if ARGV.include?('POST') && " \
+                    "ARGV[1] == 'repos/owner/repo/issues/1/labels'\n"
+    with_timing('after_merge', prefix: hold_on_label) do |root, ref, mutation|
+      env = qa_env(labels: '').merge('QA_LATE_HOLD' => File.join(root, 'new-hold'),
+                                     'ATTENTION_LABEL' => File.join(root, 'label-write'))
       error = refused(root, ref, mutation, *CONFIRMED, env:)
 
       assert_match(/hold label "hold"/, error)

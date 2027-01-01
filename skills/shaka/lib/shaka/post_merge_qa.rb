@@ -31,15 +31,15 @@ module Shaka
       {}
     end
 
-    # Merge runs its last gates in the block, then submits the snapshot this returns.
+    # Merge runs its last gates in the block, then submits the snapshot this returns. The label is written first,
+    # so the hold and consent reads stay the last thing before the merge.
     def verify_and_refresh!(pull, consent: nil)
+      label_missing!(pull)
       yield
       @github.snapshot.tap do |fresh|
         MergeTarget.verify_same_branch!(pull, fresh)
         consent&.present!(fresh)
         consent&.confirm_event!(MergeApprovalLabel.latest_changes(@github)[MergeApprovalLabel::NAME])
-        # Last, so a label removed while the gates ran is back before the merge.
-        label_missing!(fresh)
       end
     end
 
