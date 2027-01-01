@@ -43,13 +43,13 @@ module Shaka
     end
 
     def supported_thread?(value)
-      return WipSession.t3_link?(value, @environment) if @t3_code
+      return WipSession.t3_link?(value) && T3Code.calling_thread_link?(value, @environment) if @t3_code
 
       host_label != 'Antigravity'
     end
 
     def unsupported_thread_message
-      return T3Code::LINK_PROBLEM if @t3_code
+      return 'WIP chat link is not the calling T3 Code thread. Publish UNKNOWN.' if @t3_code
 
       WipSession.unsupported_antigravity_message
     end
@@ -176,8 +176,8 @@ module Shaka
     end
 
     # A rendering preview can load this file beside an older installed T3Code, which accepts no link.
-    def self.t3_link?(value, environment = {})
-      defined?(T3Code) && T3Code.respond_to?(:thread_link?) && T3Code.thread_link?(value, environment)
+    def self.t3_link?(value)
+      defined?(T3Code) && T3Code.respond_to?(:thread_link?) && T3Code.thread_link?(value)
     end
 
     T3_MARKERS = %w[T3CODE_THREAD_ID T3CODE_DESKTOP_HOST_SCOPE T3CODE_CLI_PATH T3_ACP_MCP_ENDPOINT].freeze

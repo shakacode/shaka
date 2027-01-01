@@ -47,10 +47,20 @@ class T3CodeWipTest < Minitest::Test
   end
 
   def test_the_calling_threads_web_link_is_available_and_delegate_ids_are_encoded
-    [[UUID, UUID], [DELEGATE, DELEGATE.gsub(':', '%3A')], ['', 'any-thread']].each do |id, segment|
+    [[UUID, UUID], [DELEGATE, DELEGATE.gsub(':', '%3A')]].each do |id, segment|
       environment = OUTER.merge('T3CODE_THREAD_ID' => id)
       assert_equal 'available', session('T3 Code', environment, thread: web_link(segment)).dispositions.fetch('thread')
     end
+  end
+
+  # Some provider sessions carry only the outer markers, so nothing says which thread is calling.
+  def test_without_a_calling_thread_id_only_unknown_is_accepted
+    assert_equal 'unavailable', session('T3 Code', OUTER).dispositions.fetch('thread')
+    assert_refused(web_link(UUID), environment: OUTER)
+  end
+
+  def test_encoded_dot_segments_cannot_leave_the_thread_route
+    ["https://app.t3.codes/threads/%2E%2E/#{UUID}", web_link('%2e%2e')].each { |link| assert_refused(link) }
   end
 
   def test_other_threads_and_malformed_web_links_are_refused
@@ -103,11 +113,11 @@ class T3CodeWipTest < Minitest::Test
   end
 
   # A preview loads this PR's renderer beside an installed T3Code that accepts no link.
-  def test_an_older_t3_code_module_still_renders_an_unknown_link
+  def test_an_older_t3_code_module_accepts_unknown_and_refuses_a_link
     t3_code = Shaka.send(:remove_const, :T3Code)
     Shaka.const_set(:T3Code, Module.new { def self.active?(_env) = true })
     assert_equal 'unavailable', session('T3 Code', codex_env).dispositions.fetch('thread')
-    refute Shaka::WipSession.t3_link?(web_link(UUID))
+    assert_raises(Shaka::Error) { session('T3 Code', codex_env, thread: web_link(UUID)).dispositions }
   ensure
     Shaka.send(:remove_const, :T3Code)
     Shaka.const_set(:T3Code, t3_code)
@@ -115,8 +125,7 @@ class T3CodeWipTest < Minitest::Test
 
   private
 
-  def assert_refused(link)
-    environment = OUTER.merge('T3CODE_THREAD_ID' => UUID)
+  def assert_refused(link, environment: OUTER.merge('T3CODE_THREAD_ID' => UUID))
     error = assert_raises(Shaka::Error, link) { session('T3 Code', environment, thread: link).dispositions }
     assert_includes error.message, 'Publish UNKNOWN'
     refute_includes error.message, UUID

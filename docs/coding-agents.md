@@ -184,7 +184,8 @@ an unfinished PR to its chat, open **🤙 Shaka details** in the description and
 **Open this chat in T3 Code**. In a browser, T3 Code's page then offers
 **Open in desktop app**. Select **Remember my choice** there to skip that
 question next time. The chat opens only if your T3 Code is connected to the
-machine it runs on. Without the link, search for the chat name instead.
+machine it runs on. Some providers don't tell Shaka which chat is calling, so
+their PRs have no link. Search for the chat name instead.
 Read **Next action** in **WIP Details** to see who should act next.
 
 Check GitHub for new feedback. To repeat a report-only check, use the
