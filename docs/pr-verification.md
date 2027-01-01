@@ -58,9 +58,9 @@ decision; they do not settle every product choice or prove every claim.
 Read the PR before you open the agent’s chat. It usually tells you whether the work
 is waiting on you. Stop at the first step that gives you a reason to.
 
-1. **A banner at the top.** It says who acts next. When it asks you a question,
-   answer under **Decisions to make**. When it says changes are needed or the review
-   did not finish, the agent acts and you can move on. A draft is not ready to merge.
+1. **A banner at the top.** It says who acts next. Follow its **Next** line when it
+   has one. When it asks you a question, answer under **Decisions to make**.
+   Otherwise the agent usually acts next. A draft is not ready to merge.
 2. **The top line.** Look for **Recommendation: Merge** and the **Risk**. **No
    recommendation yet** means the agent has not recorded one for this commit. Open
    **Checkpoint** to see what the reviewer said.
@@ -71,11 +71,12 @@ is waiting on you. Stop at the first step that gives you a reason to.
    claim you have to accept or test.
 5. **Summary and Intent.** Check that **Why** matches what you asked for. Read
    **Safe because**, **Leaves out**, and any limit the Summary lists.
-6. **Verification.** **Not verified** names what is unproven. A **Merge limitation**
-   should hold the merge until it is resolved. `UNKNOWN` beside **Validation and
+6. **Verification.** **Not verified** names what is unproven. Each item under
+   **Merge limitations** should hold the merge until it is resolved. `UNKNOWN` beside **Validation and
    review** means the agent supplied no results for this commit when it published.
-7. **Checkpoint.** Read **Weakest claim** and **Next check**. Decide whether you can
-   accept that gap. If it lists a decision as yours, confirm you made it.
+7. **Checkpoint.** Check that it finished and was not skipped. A finished one names
+   a **Weakest claim** and a **Next check**. Decide whether you can accept that gap.
+   If it lists a decision as yours, confirm you made it.
 8. **Before and after merge.** Note any step that is yours.
 
 Open the chat when you need something the PR cannot hold:
@@ -101,7 +102,7 @@ pipeline is healthy. GitHub’s merge box shows conflicts.
 To settle one open point without reading the whole chat, ask in it:
 
 ```text
-Answer from the PR and your checks only: did the Windows suite run on the latest commit, and what failed
+Answer from the PR and your checks only: what ran on the latest commit, and what failed
 ```
 
 Deciding this way means trusting the evidence, not reviewing the code. Tests and

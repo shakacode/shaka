@@ -18,7 +18,7 @@ article tests how far that gets you.
 
 1. **Start with the PR.** AI readers given only the PR page chose a next action for
    every PR. They asked for the chat once in 24 reads.
-2. **The page sorts blocked work from ready work.** Every read of a PR with an open
+2. **Open decisions were hard to miss.** All six reads of the three PRs with an open
    decision ended in "not yet".
 3. **The page did not predict later problems.** Five of the 12 sampled PRs later
    needed a fix, four of them picked for that reason. No reader saw one coming.
@@ -38,13 +38,16 @@ that wrote the PR.
 | **Decisions to make**, the **Not ready to merge** banner, draft state | Code adds all three. It refuses an open decision beside a Merge recommendation. | Raising the question in the first place. |
 | **Why**, **Scope**, **Safe because** | Each must be present. | Whether they are true. **Leaves out** and **User impact** are optional. |
 | **Not verified** | It must be present. | Its content. "Nothing." hides the line. |
-| **Weakest claim** and **Next check** | Every checkpoint must state both. | The reviewer's judgment. Both sit in the checkpoint comment, one click away. |
+| **Weakest claim** and **Next check** | A completed checkpoint must state both. A skipped or unfinished one has neither. | The reviewer's judgment. Both sit in the checkpoint comment, one click away. |
 | A separate reviewer | The checkpoint runs in its own session. | Nothing checks that it differs from the model that wrote the code. |
-| The commit the evidence covers | When the agent merges, the merge command refuses a missing or older checkpoint, unless checkpoints are turned off or skipped for the task. | When you click merge, GitHub stops you only if you [require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge). That check also passes for a skipped checkpoint, a visible `Shaka: skip` line, or an exempt author. |
+| The commit the evidence covers | When the agent merges, the merge command refuses a missing or older checkpoint, unless checkpoints are turned off or skipped for the task. | When you click merge, GitHub stops you only if you [require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge). That check has exceptions, listed there. |
 | **Before and after merge** | The agent must list steps or say none. | Completeness. Nothing blocks a merge on an open step. |
 
-Two more limits matter. A green `shaka/evidence` check means one of those conditions
-held. It does not mean a reviewer read this commit.
+This table is a summary. [What is enforced](../workflow.md#what-is-enforced) and the
+settings guide hold the exact rules.
+
+Two more limits matter. A green `shaka/evidence` check means one of its passing
+conditions held. It does not always mean a reviewer read this commit.
 
 The checkpoint also holds two opinions. The reviewer gives a verdict. The agent that
 wrote the PR adds the recommendation, and the top line shows that one. The agent can
