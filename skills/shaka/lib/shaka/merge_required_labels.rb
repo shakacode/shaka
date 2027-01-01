@@ -3,29 +3,19 @@
 require 'time'
 require 'uri'
 require_relative 'merge_approval_label'
-require_relative 'merge_target'
+require_relative 'qa_final_reads'
 
 module Shaka
   # A required label is an approval of the most recent update to the PR's head branch.
   class MergeRequiredLabels
+    include QaFinalReads
+
     Proof = Data.define(:events, :activity)
     REPOSITORY = %r{\A[\w-]+/(?!\.{1,2}\z)[\w.-]+\z}
 
     def initialize(github, labels)
       @github = github
       @labels = labels
-    end
-
-    def verify_and_refresh!(pull, consent: nil)
-      missing, proof = evidence(pull)
-      refuse_pending!(missing)
-      yield
-      fresh = @github.snapshot
-      MergeTarget.verify_same_branch!(pull, fresh)
-      current = verify_current!(fresh, proof)
-      consent&.present!(fresh)
-      consent&.confirm_event!(current[MergeApprovalLabel::NAME])
-      fresh
     end
 
     def handoff(pull)
@@ -51,6 +41,14 @@ module Shaka
     end
 
     private
+
+    def before_gates!(pull)
+      missing, proof = evidence(pull)
+      refuse_pending!(missing)
+      proof
+    end
+
+    def after_gates!(fresh, proof, _consent) = verify_current!(fresh, proof)
 
     def verified_push_time(pull, proof)
       activity, pushed_at = head_activity(pull)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'cli_required_labels_fixture'
+require_relative 'settings_preview_fixture'
 require 'shaka/task_qa'
 
 # A repository that chose when QA tests a flagged PR.
@@ -85,6 +86,48 @@ class CliPostMergeQaTest < Minitest::Test
       assert_match(/hold label "hold"/, error)
       refute_path_exists mutation
     end
+  end
+end
+
+# The team's committed timing decides, whatever a selected settings preview says.
+class CliQaTimingPreviewTest < Minitest::Test
+  include QaTimingFixture
+  include SettingsPreviewFixture
+
+  def test_a_preview_cannot_waive_the_teams_approval_wait
+    with_preview(team: 'before_merge', preview: 'after_merge') do |root, ref, mutation|
+      error = refused(root, ref, mutation, *CONFIRMED, env: qa_env(labels: 'qa-required'))
+
+      assert_includes error, 'qa-approved'
+      refute_path_exists mutation
+      assert_equal ['qa-approved'], handoff(root, ref).fetch('requiredLabelsPending')
+    end
+  end
+
+  def test_a_preview_cannot_add_a_wait_the_team_dropped
+    with_preview(team: 'after_merge', preview: 'before_merge') do |root, ref, mutation|
+      refute handoff(root, ref).key?('requiredLabelsPending')
+      _, error, = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: 'qa-required'))
+
+      assert_path_exists mutation, error
+    end
+  end
+
+  private
+
+  def with_preview(team:, preview:)
+    with_timing(team) do |root, ref, mutation|
+      data = settings(root)
+      data['merge']['qa_timing'] = preview
+      select_preview(root, write_settings(root, data), default_ref: ref)
+      yield root, ref, mutation
+    end
+  end
+
+  def handoff(root, ref)
+    output, = run_command('handoff', 'owner/repo', '1', '--head', HEAD, '--qa-required', '--root', root, '--ref', ref,
+                          root:, env: qa_env(labels: 'qa-required'))
+    JSON.parse(output)
   end
 end
 

@@ -2,15 +2,16 @@
 
 require_relative 'error'
 require_relative 'labels'
-require_relative 'merge_approval_label'
 require_relative 'merge_hold'
-require_relative 'merge_target'
+require_relative 'qa_final_reads'
 
 module Shaka
   # The policy for a flagged PR when merge.qa_timing is after_merge: no approval holds the merge, and a label
-  # on the PR lets QA find it afterwards. Answers the same calls as MergeRequiredLabels. A PR recorded before
-  # the team chose after_merge has no label yet, so the merge and its handoff each add a missing one.
+  # on the PR lets QA find it afterwards. A PR recorded before the team chose after_merge has no label yet, so
+  # the merge and its handoff each add a missing one.
   class PostMergeQa
+    include QaFinalReads
+
     LABEL = Labels::QA_REQUIRED
     COLOR = 'E29BFF'
     DESCRIPTION = 'QA checks this change after it merges; the merge does not wait'
@@ -31,18 +32,6 @@ module Shaka
       {}
     end
 
-    # Merge runs its last gates in the block, then submits the snapshot this returns. The label is written first,
-    # so the hold and consent reads stay the last thing before the merge.
-    def verify_and_refresh!(pull, consent: nil)
-      label_missing!(pull)
-      yield
-      @github.snapshot.tap do |fresh|
-        MergeTarget.verify_same_branch!(pull, fresh)
-        consent&.present!(fresh)
-        consent&.confirm_event!(MergeApprovalLabel.latest_changes(@github)[MergeApprovalLabel::NAME])
-      end
-    end
-
     def label!
       ensure_repository_label
       path = "repos/#{@github.repository}/issues/#{@github.number}/labels"
@@ -51,6 +40,10 @@ module Shaka
     end
 
     private
+
+    # Writing the label first keeps the hold and consent reads as the last thing before the merge.
+    def before_gates!(pull) = label_missing!(pull)
+    def after_gates!(_fresh, _proof, consent) = consent ? MergeApprovalLabel.latest_changes(@github) : {}
 
     def label_missing!(pull)
       label! unless MergeHold.new([LABEL]).label(MergeHold.new.names(pull))
