@@ -4,7 +4,9 @@ Use Shaka to turn a task into a pull request (PR), give feedback, and decide whe
 it merges. For help reading the result, see
 [Review the PR and improve the process](pr-verification.md).
 
-Examples use `/shaka`. In Codex, use `$shaka` instead. For other tools, see
+Examples use `/shaka`. In Codex, use `$shaka` instead. In
+[T3 Code](coding-agents.md#start-shaka-in-t3-code), use `$shaka` with every agent except
+Antigravity. For other tools, see
 [coding agents](coding-agents.md).
 
 <a id="what-you-get"></a>
@@ -415,7 +417,7 @@ In the T3 chat that owns your Shaka PR, you can ask for Tstack’s optional
 [`modernize`](https://github.com/t3dotgg/tstack/tree/main/skills/modernize) assessment.
 
 ```text
-$shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
+/shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
 ```
 
 A clean rebase can bring back code your team deliberately removed. If the base
@@ -646,7 +648,7 @@ A later [`sol-loop` review](https://github.com/t3dotgg/tstack/tree/main/skills/s
 may cover only the latest edits. Give Shaka the earlier findings too.
 
 ```text
-$shaka polish https://github.com/OWNER/REPO/pull/N with review
+/shaka polish https://github.com/OWNER/REPO/pull/N with review
 Sol-loop flagged S1 (missing CSV header) and S2 (empty exports fail) on abc1234.
 Round two approved the header fix on def5678. We still disagree about S2.
 Check both on the current commit

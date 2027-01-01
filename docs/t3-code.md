@@ -18,6 +18,7 @@ missing, the example below asks for a [local setup](getting-started.md#2-set-up-
 ## Try one change
 
 Pick a bug you can reproduce. Replace the example bug with yours.
+In Antigravity, start with `/shaka`.
 
 ```text
 $shaka Fix search for O'Brien

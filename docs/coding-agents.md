@@ -147,7 +147,7 @@ It converts `$shaka` to the form your agent expects, so you can use the same pro
 in Codex, Claude Code, and Cursor threads.
 
 - **Prefer the `/` menu?** Type `/shaka` and choose Shaka from the list. T3 Code
-  puts `$shaka` in your message.
+  fills in the right form for your agent.
 - **Pasting a prompt that starts with `/shaka`?** It works in Claude Code threads.
   In Codex threads, change it to `$shaka`, because Codex doesn't recognize `/shaka`.
 - **Using Antigravity?** Start with `/shaka`. T3 Code doesn't convert `$shaka` for it.

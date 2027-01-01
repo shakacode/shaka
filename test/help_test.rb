@@ -266,8 +266,8 @@ class HelpCatalogTest < Minitest::Test
     assert_predicate status, :success?, error
     assert_empty error
     ['Codex: $rct (optional master $mct)', 'Claude Code: /rct-claude (optional master /mct-claude)',
-     'Antigravity: /rct-antigravity (optional master /mct-antigravity)', 'T3 Code: /rct-t3 (optional master /mct-t3)',
-     'in Codex $rct-t3 (optional master $mct-t3)'].each { |command| assert_includes output, command }
+     'Antigravity: /rct-antigravity (optional master /mct-antigravity)', 'T3 Code: $rct-t3 (optional master $mct-t3)',
+     'in Antigravity /rct-t3 (optional master /mct-t3)'].each { |command| assert_includes output, command }
     refute_includes output.lines, "  /rct\n"
   end
 
