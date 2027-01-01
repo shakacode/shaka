@@ -13,7 +13,7 @@ separate authority.
 **T3 Code.** Before any other step, check the shell environment. If `T3CODE_THREAD_ID`,
 `T3CODE_DESKTOP_HOST_SCOPE`, `T3CODE_CLI_PATH`, or `T3_ACP_MCP_ENDPOINT` is
 nonempty, change nothing and stop with both sentences:
-`MCT setup error: this is T3 Code. Run /mct-t3 here ($mct-t3 in Codex).`
+`MCT setup error: this is T3 Code. Run $mct-t3 here (/mct-t3 in Antigravity).`
 `If that command is missing, install it with --with-t3-towers.`
 
 **Host and source.** Require Codex native chat and project tools. If unavailable,

@@ -130,7 +130,7 @@ module Shaka
       records = {}
       turn = nil
       ingest = lambda do |item|
-        turn = item['promptId'] if item['type'] == 'user'
+        note_boundary(turn = item['promptId']) if item['type'] == 'user'
         records.merge!(response(item, turn)) if item['type'] == 'assistant' && !synthetic?(item)
       end
       ingest.call(record)
@@ -266,6 +266,7 @@ module Shaka
 
     def parse(line)
       record = JSON.parse(line)
+      note_session(record['sessionId']) if record.is_a?(Hash) && record.key?('sessionId')
       record.is_a?(Hash) ? record : unreadable
     rescue JSON::ParserError, EncodingError
       unreadable

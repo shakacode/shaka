@@ -19,6 +19,7 @@ module ConfigurationBoundaryFileIO
     local_review/report_check.rb local_review/runner.rb local_review/openrouter.rb usage/openrouter_usage.rb doctor.rb
     merge_tree_proof.rb opening_parse.rb opening_check.rb local_review/bundle.rb call_log.rb install/directory_safety.rb
     opening_verdict_cache.rb recommendation.rb repos/home.rb review_prompt.rb usage/claude_usage.rb usage/codex_usage.rb
+    usage/council_usage.rb
     usage/cursor_usage_store.rb usage/opencode_usage.rb usage/pi_usage.rb usage/rate_card.rb pr_watch/command.rb
     checkpoint.rb workflow_config.rb seam/private_recovery.rb seam/private_recovery/copies.rb update_check.rb
     seam/private_recovery/preparation.rb seam/private_recovery/rotation.rb seam/private_recovery/identity.rb defaults.rb

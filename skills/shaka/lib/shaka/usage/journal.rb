@@ -37,7 +37,9 @@ module Shaka
     def native_settings
       require_relative 'usage'
       reader = Usage::READERS.fetch(Usage.detected_host)
-      reader.new(reader.discover, [], all_turns: false).responses.values.last.to_h.fetch('configuration', [])
+      options = reader == AntigravityUsage ? { subagents: false } : {}
+      files = reader == ClaudeUsage ? reader.discover.take(1) : reader.discover
+      reader.new(files, [], all_turns: false, **options).responses.values.last.to_h.fetch('configuration', [])
     end
   end
 
@@ -95,6 +97,48 @@ module Shaka
     end
   end
 
+  # Check conflicts across all responses, but save ordinary handoff evidence independently
+  # of the Council label. Collection still folds both snapshots into one charge.
+  module UsageJournalSnapshots
+    module_function
+
+    # Older readers must skip Council-only records when checking ordinary handoff coverage.
+    COUNCIL_MARK = '<!-- shaka:usage-journal:council:v2 -->'
+
+    def council?(row) = UsageColumnCheck.council?(row['columns'].first)
+
+    def summary(records, council_checked: false)
+      # The table groups Council rows after checking each response against earlier PR estimates.
+      council, ordinary = records.partition { |row| council?(row) }
+      usage = { 'note' => 'Durable PR snapshots; each native response is counted once. Native usage remains PARTIAL.',
+                'records' => UsageJournalSummary.compact(ordinary) + council }
+      # A first publication can stop after saving charges but before describing missing delegates.
+      usage['council_partial'] = true if council.any? && !council_checked
+      usage
+    end
+
+    def marker(records) = council?(records.first) ? COUNCIL_MARK : UsageJournal::MARK
+
+    def snapshot?(body)
+      body.start_with?("#{UsageJournal::MARK}\n", "#{UsageJournal::V1_MARK}\n", "#{COUNCIL_MARK}\n")
+    end
+
+    def unpublished(stored, incoming)
+      previous = stored.group_by { |row| council?(row) }
+      groups = incoming.group_by { |row| council?(row) }
+      UsageJournalRecords.combine(stored + incoming) if (previous.keys | groups.keys).size > 1
+      groups.flat_map { |kind, rows| changes(previous.fetch(kind, []), rows) }
+    end
+
+    # An empty complete read found no responses and cannot satisfy handoff; keep incomplete unreadable gaps.
+    def empty_placeholder?(record) = record['responses'].empty? && record['complete'] == true
+
+    def changes(stored, incoming)
+      previous = UsageJournalRecords.combine(stored)
+      UsageJournalRecords.combine(previous + incoming).reject { |record| previous.include?(record) }
+    end
+  end
+
   # Appends immutable snapshots. Concurrent publishers never replace a shared PR body.
   class UsageJournal
     V1_MARK = '<!-- shaka:usage-journal:v1 -->'
@@ -129,16 +173,20 @@ module Shaka
       created.slice('id', 'html_url').merge(UsageJournalMinimize.call(@github, created))
     end
 
-    def collect
-      { 'note' => 'Durable PR snapshots; each native response is counted once. Native usage remains PARTIAL.',
-        'records' => UsageJournalSummary.compact(UsageJournalRecords.combine(stored_records)) }
-    end
+    def response_records = UsageJournalRecords.combine(stored_records)
+
+    def collect = UsageJournalSnapshots.summary(response_records)
 
     # Whether a trusted snapshot measured a response for this commit, so handoff can tell if the head's usage is
     # on the PR. Earlier v1 placeholders and incomplete unreadable records prove no usage was saved. Combining first
     # raises on the conflicts `collect` refuses, so a journal no successor can read never passes.
     def covers?(commit)
-      UsageJournalRecords.combine(stored_records).any? do |record|
+      snapshots = stored_records
+      UsageJournalRecords.combine(snapshots)
+      # A later Council label cannot revoke the original contributor's handoff.
+      snapshots.any? do |record|
+        next if UsageJournalSnapshots.council?(record)
+
         record['responses'].any? && record['commits'].any? { |named| named.casecmp?(commit) }
       end
     end
@@ -149,22 +197,18 @@ module Shaka
       combined = UsageJournalRecords.combine(records)
       raise Error, 'Usage journal requires nonempty records.' if combined.empty?
 
-      publishable = combined.reject { |record| empty_placeholder?(record) }
+      publishable = combined.reject { |record| UsageJournalSnapshots.empty_placeholder?(record) }
       return [] if publishable.empty?
 
       normalized = publishable.map { |record| UsageJournalCodec.canonical(record) }
-      previous = UsageJournalRecords.combine(stored_records)
-      UsageJournalRecords.combine(previous + normalized).reject { |record| previous.include?(record) }
+      UsageJournalSnapshots.unpublished(stored_records, normalized)
     end
-
-    # An empty complete read found no responses and cannot satisfy handoff; keep incomplete unreadable gaps.
-    def empty_placeholder?(record) = record['responses'].empty? && record['complete'] == true
 
     def stored_records
       comments.flat_map do |comment|
         # GitHub's web editor stores CRLF line endings.
         body = comment['body'].to_s.gsub("\r\n", "\n")
-        next [] unless body.start_with?("#{MARK}\n", "#{V1_MARK}\n") && writer?(comment)
+        next [] unless UsageJournalSnapshots.snapshot?(body) && writer?(comment)
 
         parsed(comment, body)
       end
@@ -172,16 +216,14 @@ module Shaka
 
     # One unreadable comment stops every read, so name it: its owner has to repair or delete it.
     def parsed(comment, body)
-      body.start_with?("#{MARK}\n") ? UsageJournalCodec.decode(body) : UsageJournalRecords.parse(body)
+      body.start_with?("#{V1_MARK}\n") ? UsageJournalRecords.parse(body) : UsageJournalCodec.decode(body)
     rescue Error => e
       raise Error, "#{e.message} Comment: #{comment['html_url'] || comment['id']}."
     end
 
     def comment_path = "repos/#{@github.repository}/issues/#{@github.number}/comments"
 
-    def comments
-      PublicComments::BoundedList.new(@github, max_pages: 100, label: 'Usage journal').call(comment_path)
-    end
+    def comments = PublicComments::BoundedList.new(@github, max_pages: 100, label: 'Usage journal').call(comment_path)
 
     # Comment authors need current write access. A marker from an outside commenter is not evidence.
     def writer?(comment)
@@ -224,7 +266,9 @@ module Shaka
     # Read only when writing: a receiving host collects without the earlier machine's transcripts.
     def identity = @identity ||= @supplied_identity || UsageJournalWriter.identity
 
-    def text(records, event) = "#{MARK}\n#{identity}\n\nUsage snapshot: #{event}.\n\n#{snapshot(records)}"
+    def text(records, event)
+      "#{UsageJournalSnapshots.marker(records)}\n#{identity}\n\nUsage snapshot: #{event}.\n\n#{snapshot(records)}"
+    end
 
     def body(records, event)
       text = text(records, event)

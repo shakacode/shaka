@@ -17,6 +17,7 @@ require_relative 'steps_besides_merging'
 require_relative 'human_comments'
 require_relative 'skills_used'
 require_relative 'skill_revisions'
+require_relative 'kept_skill_revisions'
 require_relative 'companion_results'
 require_relative 'metrics'
 require_relative 'missing_values'
@@ -122,7 +123,7 @@ module Shaka
       body = [IntentVerification.evidence(@content.fetch('verification'), @content['wip'].nil? ? (1..3) : (0..3)),
               *table, *details].reject(&:empty?)
       evidence = ({ 'summary' => 'Evidence and limitations', 'body' => body.join("\n\n") } unless body.empty?)
-      [evidence, *CompanionResults.for(@content, @pull)].compact.map { details_block(it) }
+      [evidence, *CompanionResults.for(@content, @pull, shown: skill_records)].compact.map { details_block(it) }
     end
 
     # Verification carries the proof, so a table only adds facts that fit no check.

@@ -24,3 +24,44 @@ Keep the details and required evidence on one line in `verification.summary` und
 Fold supporting detail, earlier rounds and scores into Review history in `details`. Link to an
 external score table instead of copying it.
 Leave sections outside Shaka's markers intact. Keep private discussion out.
+
+## Report Council costs
+
+During PR polish, preserve the reported subtotal and follow the [polish usage rules](finish-pr.md).
+For delivery with either type, keep a private JSON array outside the checkout. Include every requested
+delegate across rounds, using the full reviewed commit and the exact `childThreadId`
+and `childRunId` from T3. Omit the IDs for missing or remote runs. Never infer a
+session from a directory, timestamp or conversation.
+
+```json
+[{"round":1,"commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","host":"codex","thread":"child","run":"run"}]
+```
+
+Use `codex`, `claude-code` or `antigravity` with that provider's local `CODEX_HOME`,
+`CLAUDE_CONFIG_DIR` or `ANTIGRAVITY_APP_DATA_DIR`. List `grok` as unavailable.
+
+With permission to publish usage, save the [ordinary snapshots](usage-reporting.md#save-usage-on-the-pr)
+for handoff first. Have one task owner publish Council costs, one call at a time.
+For every refresh or polish, even after rollback, use a version supporting
+`--council`.
+
+```text
+shaka usage publish OWNER/REPO NUMBER --council FILE
+```
+
+Use the returned `summary` in `verification.summary` and `usage` in the description.
+Keep each unresolved provider and round named in the summary, even if a retry
+omits it. Keep `council_partial: true` through polish and refresh so totals show
+a minimum. To clear a previous gap, set `usage.council_partial` to `false` only
+after verifying the retry covers every requested delegate across all rounds
+and reports complete coverage.
+Add the [usual task report](usage-reporting.md) once for work absent from
+the journal, including an aggregate-only implementation even when Council
+records exist. Don't add an aggregate that overlaps recorded work.
+Plain `usage collect` treats Council charges as a minimum
+because it lacks the delegate list. Retry with the full list. A conflicting round
+or commit leaves the original charge in place and the new attribution missing.
+
+Keep IDs and paths private. Without the list or a known revision, preserve earlier
+estimates as previously reported and name the gaps. If coverage is unknown,
+keep `council_partial: true`. Usage never establishes formal review.

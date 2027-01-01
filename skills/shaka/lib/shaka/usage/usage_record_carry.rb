@@ -28,12 +28,41 @@ module Shaka
       return [content, stats] unless region
 
       usage = with_inherited_commits(usage, fresh, records.text_records(region))
-      kept = records.carried(region, '', stats, identities(usage))
+      kept = records.carried(region, '', stats, replacement_groups(usage))
       usage = usage.merge('carried' => UsagePricing.inline(kept, blocks(region)).join("\n\n")) unless kept.empty?
       [content.merge('usage' => usage), stats]
     end
 
     def identities(usage) = Array(usage['records']).map { |fields| identity!(without_columns(fields)) }
+
+    # Ordinary refreshes can replace their own reports. When either side includes
+    # Council work, token-only rows cannot establish coverage of a saved price.
+    def replacement_groups(usage)
+      rows = identities(usage).zip(Array(usage['records']))
+      ordinary = rows.filter_map { |identity, row| identity unless council_row?(row) }
+      priced = rows.filter_map { |identity, row| identity if priced_row?(row) }
+      ordinary == priced ? { ordinary: } : { ordinary:, priced: }
+    end
+
+    def replacements(groups, text)
+      return groups.values unless groups[:priced]
+
+      hidden = text[UsageDetails::HIDDEN, 1]
+      return [groups[:priced]] if hidden && council_row?('columns' => JSON.parse(hidden))
+
+      groups.values
+    rescue JSON::ParserError
+      groups.values
+    end
+
+    def priced_row?(row)
+      row['columns'].is_a?(Array) && row['columns'].all? { |c| c.is_a?(Hash) && UsageRows.priced?(c['usd']) }
+    end
+
+    def council_row?(row)
+      column = row['columns'].first if row['columns'].is_a?(Array)
+      column.is_a?(Hash) && column['label'].is_a?(String) && UsageColumnCheck.council?(column)
+    end
 
     # Only a block that passed the identity and shape checks may lend its note, so a dropped one is never read.
     def blocks(region)

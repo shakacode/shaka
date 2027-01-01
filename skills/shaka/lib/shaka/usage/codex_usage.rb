@@ -24,10 +24,7 @@ module Shaka
       files.each { |file| read(file, turns) }
     end
 
-    def self.discover
-      file = session_file(ENV.fetch('CODEX_THREAD_ID', nil))
-      file ? [file] : []
-    end
+    def self.discover = Array(session_file(ENV.fetch('CODEX_THREAD_ID', nil)))
 
     # `codex exec --json` announces its thread first; that thread's saved session holds its token counts.
     def self.announced_session(events, environment: ENV)
@@ -67,7 +64,7 @@ module Shaka
 
     def read(file, turns)
       start_source
-      File.foreach(file, encoding: 'UTF-8') { |line| consume(parse(line)) }
+      File.foreach(file, encoding: 'UTF-8') { |line| parse(line) }
       note_readable(@records)
       selected = selected_turns(turns)
       @gaps << 'Unreadable or unidentifiable records' if @all_turns && selected.size != @records.size
@@ -90,13 +87,13 @@ module Shaka
     end
 
     def consume(record)
-      return unless record
-
       payload = record['payload']
       case record['type']
       when 'session_meta'
+        note_session(payload['id'])
         @provider = payload['model_provider']
         @versions << payload['cli_version']
+      when 'event_msg' then note_boundary(payload['turn_id']) if payload['type'] == 'task_started'
       when 'turn_context' then settle(@context = payload.slice('turn_id', 'model', 'effort'))
       when 'token_usage_record' then @records << response(record)
       end
@@ -113,13 +110,14 @@ module Shaka
 
     # Codex can log a turn's first response before that turn's turn_context, which then applies.
     def settle(settings)
+      note_boundary(settings['turn_id'])
       early, @pending = @pending.partition { |response| response['turn_id'] == settings['turn_id'] }
       early.each { |response| response['configuration'][1, 3] = [settings['model'], 'UNKNOWN', settings['effort']] }
     end
 
     def parse(line)
       record = JSON.parse(line) if line.valid_encoding?
-      return record if record.is_a?(Hash) && record['payload'].is_a?(Hash)
+      return consume(record) if record.is_a?(Hash) && record['payload'].is_a?(Hash)
 
       unreadable
     rescue JSON::ParserError, EncodingError

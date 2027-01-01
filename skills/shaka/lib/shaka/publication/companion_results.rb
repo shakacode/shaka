@@ -19,14 +19,15 @@ module Shaka
       )
     }x
 
-    def self.for(content, pull)
-      detail = new(content['companion_results'], content['skills_used'], head: pull&.dig('head', 'sha')).detail
+    # `shown` holds each skills_used record as the table shows it, with any revision kept from the pull request.
+    def self.for(content, pull, shown: content['skills_used'])
+      detail = new(content['companion_results'], content['skills_used'], shown, head: pull&.dig('head', 'sha')).detail
       detail ? [detail] : []
     end
 
-    def initialize(entries, skills, head:)
+    def initialize(entries, skills, shown, head:)
       @entries = PublicationText.list(entries, 'companion_results')
-      @skills = skills
+      @skills = PublicationText.list(skills, 'skills_used').zip(PublicationText.list(shown, 'skills_used'))
       @head = head
     end
 
@@ -60,20 +61,19 @@ module Shaka
       raise Error, 'Publication companion_results run fields do not match the allowlist.'
     end
 
+    # A run names its skill as supplied. It shows the kept revision only when every record it names shows the same.
     def skill_identity(entry)
-      criteria = entry.slice(*DISCRIMINATORS)
-      criteria.each_key { |field| line(entry, field) }
-      identities = matching_identities(entry['skill'], criteria)
-      raise Error, 'Publication companion_results skill matches no skills_used record.' if identities.empty?
+      criteria = entry.slice(*DISCRIMINATORS).each_key { |field| line(entry, field) }
+      identities, shown = matching_identities(entry['skill'], criteria).transpose.map(&:uniq)
+      raise Error, 'Publication companion_results skill matches no skills_used record.' unless identities
       raise Error, 'Publication companion_results skill is ambiguous; supply source or revision.' unless identities.one?
 
-      identities.first
+      (shown.one? ? shown : identities).first
     end
 
     def matching_identities(name, criteria)
-      PublicationText.list(@skills, 'skills_used').grep(Hash).filter_map do |skill|
-        skill.slice(*DISCRIMINATORS) if skill['name'] == name && skill.slice(*criteria.keys) == criteria
-      end.uniq
+      @skills.select { |skill, _| skill.is_a?(Hash) && skill['name'] == name && skill >= criteria }
+             .map { |pair| pair.map { |skill| skill.slice(*DISCRIMINATORS) } }
     end
 
     def line(entry, field)

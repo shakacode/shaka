@@ -78,9 +78,16 @@ module Shaka
       @inferred = options[:files].empty?
       @options[:files] = reader.discover if @inferred
       all_turns = @options[:all_turns] || @options.key?(:since_time)
-      @source = reader.new(@options[:files], @options[:turns], all_turns:)
+      extra = options[:council] && reader == AntigravityUsage ? { subagents: false } : {}
+      @source = reader.new(@options[:files], @options[:turns], all_turns:, **extra)
       load_responses
     end
+
+    def single_turn?
+      !aggregate_selected? && @source.single_turn? && (@source.gaps - [AntigravitySubagents::SUBAGENT_GAP]).empty?
+    end
+
+    def nested_gap? = @options[:nested] || @source.gaps.include?(AntigravitySubagents::SUBAGENT_GAP)
 
     def report = "#{UsageRecords.begin_mark(record_identity)}\n#{report_body}#{UsageRecords::END_MARK}\n"
 
@@ -146,8 +153,6 @@ module Shaka
       from == 'UNKNOWN' ? 'UNKNOWN' : "#{from} through #{to}"
     end
 
-    def safe(value)
-      UsageValue.token(value) || 'UNKNOWN'
-    end
+    def safe(value) = UsageValue.token(value) || 'UNKNOWN'
   end
 end

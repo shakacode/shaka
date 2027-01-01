@@ -24,7 +24,8 @@ After installation, check the setup:
 /shaka doctor
 ```
 
-In Codex, use `$shaka` instead of `/shaka`. For Pi, load the installed skill and
+In Codex, use `$shaka` instead of `/shaka`. In [T3 Code](coding-agents.md#start-shaka-in-t3-code),
+use `$shaka` with every agent except Antigravity. For Pi, load the installed skill and
 ask it to run doctor. See [coding agents](coding-agents.md).
 
 The agent explains what is ready and what needs fixing. Missing project settings

@@ -84,13 +84,28 @@ module Shaka
   module AntigravitySubagents
     SUBAGENT_GAP = 'Unreadable or missing subagent transcript'
 
+    def self.delegate_gaps(steps)
+      return ['Ambiguous delegate turns'] unless steps.one? { |step| AntigravityTranscript.user_input?(step) }
+
+      steps.any? { |step| step['nested'] } ? [SUBAGENT_GAP] : []
+    end
+
     def self.annotate(step, record) = AntigravitySubagentParser.annotate(step, record)
     def self.track(step, turn, slots, found) = AntigravitySubagentParser.track(step, turn, slots, found)
+
+    def self.transcript_file(brain, child_id)
+      path = File.join(brain, child_id, '.system_generated', 'logs', 'transcript.jsonl')
+      return unless File.file?(path) && !File.symlink?(path)
+
+      path if File.realpath(path) == path
+    rescue SystemCallError
+      nil
+    end
 
     private
 
     def load_with_subagents(file, turns, all_turns)
-      parent = AntigravityTranscript.new(file)
+      parent = AntigravityTranscript.new(file, subagents: @include_subagents)
       @gaps.concat(parent.gaps)
       @source_kind = parent.gaps.empty? ? :transcript : :unavailable
       sources = [parent.source]
@@ -154,17 +169,8 @@ module Shaka
       nil
     end
 
-    def safe_child_file(brain, child_id)
-      path = File.join(brain, child_id, '.system_generated', 'logs', 'transcript.jsonl')
-      return unless File.file?(path) && !File.symlink?(path)
-
-      path if File.realpath(path) == path
-    rescue SystemCallError
-      nil
-    end
-
     def load_child(brain, child_id, turn)
-      path = safe_child_file(brain, child_id)
+      path = AntigravitySubagents.transcript_file(brain, child_id)
       return unless path
 
       child = AntigravityTranscript.new(path, fixed_turn: turn)

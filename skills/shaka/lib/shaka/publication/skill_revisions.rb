@@ -10,6 +10,8 @@ module Shaka
     MATCHED = :skill_revisions_matched
     TIMEOUT = 2
     UNKNOWN = 'UNKNOWN'
+    # UNKNOWN has no revision to check, and WITHHELD hides one on purpose.
+    UNCHECKED = [UNKNOWN, 'WITHHELD'].freeze
     SOURCE = 'the installed skill comes from a different repository than source names'
     DIFFERS = 'the installed files do not match that revision, for example because line endings were ' \
               'converted, or Shaka could not read it'
@@ -64,7 +66,7 @@ module Shaka
 
     # One check covers a skill reported for several phases.
     def identities(records)
-      Array(records).reject { |record| record['revision'] == UNKNOWN || SkillsUsed.shaka?(record) }
+      Array(records).reject { |record| UNCHECKED.include?(record['revision']) || SkillsUsed.shaka?(record) }
                     .map { |record| record.slice('name', 'source', 'revision') }.uniq
     end
 

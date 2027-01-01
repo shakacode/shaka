@@ -3,6 +3,7 @@
 require 'json'
 require 'optparse'
 require_relative 'error'
+require_relative 'publication/model_name'
 require_relative 'publication/publication'
 
 module Shaka
@@ -55,6 +56,7 @@ module Shaka
     end
 
     def render
+      ModelName.refuse_family!(@content['model'], 'Recommendation model')
       FIELDS.map do |field|
         "#{field.capitalize}: #{PublicationText.single_line(@content[field], "recommendation #{field}")}\n"
       end.join

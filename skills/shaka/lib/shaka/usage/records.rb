@@ -50,13 +50,13 @@ module Shaka
       UsageRecordCarry.apply(self, content.merge('usage' => usage), usage, existing, stats)
     end
 
-    def carried(region, body, stats, fresh = nil)
-      fresh ||= text_records(body)
+    def carried(region, body, stats, groups = nil)
+      groups ||= { ordinary: text_records(body) }
       stats['dropped'] += unterminated(region)
       blocks = parsed_blocks(region)
       shaped = blocks.filter_map { |text, fields| fields if UsageRecordShape.report_shape?(text) }
       blocks.filter_map do |text, fields|
-        outcome = outcome(text, fields, fresh, body, shaped)
+        outcome = outcome(text, fields, groups, body, shaped)
         stats[outcome] += 1 if outcome
         text if outcome == 'retained'
       end
@@ -67,14 +67,18 @@ module Shaka
     end
 
     # A report already pasted into the new body is neither carried nor counted.
-    def outcome(text, fields, fresh, body, others = [])
+    def outcome(text, fields, groups, body, others = [])
       return 'dropped' unless fields && UsageRecordShape.report_shape?(text)
       return if body.include?(text)
 
-      # An identical identity is the same report published again, whatever its completeness.
-      replaced = fresh.include?(fields) || superseded?(fields, fresh) ||
-                 UsageRecordCarry.read_nothing_covered?(fields, fresh + others)
-      replaced ? 'replaced' : 'retained'
+      candidates = UsageRecordCarry.replacements(groups, text)
+      candidates.any? { |fresh| replaced?(fields, fresh, others) } ? 'replaced' : 'retained'
+    end
+
+    # An identical identity is the same report published again, whatever its completeness.
+    def replaced?(fields, fresh, others)
+      fresh.include?(fields) || superseded?(fields, fresh) ||
+        UsageRecordCarry.read_nothing_covered?(fields, fresh + others)
     end
 
     def unterminated(region) = region.scan(BEGIN_PREFIX).size - region.scan(BLOCK).size

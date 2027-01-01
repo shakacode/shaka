@@ -21,7 +21,7 @@ module Shaka
     end
 
     def read(file)
-      steps, skipped = AntigravityTranscript.steps(file)
+      steps, skipped = AntigravityTranscript.steps(file, subagents: false)
       # A line that cannot be read could be the step that started the current turn.
       return { 'reason' => 'Antigravity transcript contains unreadable metadata' } if skipped.positive?
 

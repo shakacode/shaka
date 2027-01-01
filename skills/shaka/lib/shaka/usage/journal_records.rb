@@ -36,7 +36,13 @@ module Shaka
 
     def merge(old, record)
       fresh = record['columns'].first
-      old['columns'].first.to_h { |key, value| [key, merged_value(key, value, fresh.fetch(key), old)] }
+      columns = old['columns'].first.to_h { |key, value| [key, merged_value(key, value, fresh.fetch(key), old)] }
+      # A response can gain Council attribution or a known gap, even after it was priced.
+      if UsageColumnCheck.nested_gap?(fresh) ||
+         (UsageColumnCheck.council?(fresh) && !UsageColumnCheck.council?(columns))
+        columns['label'] = fresh['label']
+      end
+      columns
     end
 
     def merged_value(key, value, incoming, old)

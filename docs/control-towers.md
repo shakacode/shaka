@@ -36,8 +36,8 @@ skills doesn't create a master chat.
 | Codex desktop | `$rct` | `$mct` |
 | Claude Code desktop | `/rct-claude` | `/mct-claude` |
 | Antigravity desktop | `/rct-antigravity` | `/mct-antigravity` |
-| T3 Code with Codex | `$rct-t3` | `$mct-t3` |
-| T3 Code with Claude Code or Antigravity | `/rct-t3` | `/mct-t3` |
+| T3 Code | `$rct-t3` | `$mct-t3` |
+| T3 Code with Antigravity | `/rct-t3` | `/mct-t3` |
 
 Codex desktop needs exactly one matching saved project on this computer.
 For Claude Code desktop, ask for `--agent claude --with-claude-towers`.
@@ -80,7 +80,7 @@ same app, or reuse your existing master.
   towers from their setup records. For later additions, rerun the master
   command after the repository chat finishes setup.
 - **T3 Code** — Repository towers skip master registration. To check new
-  towers, rerun `/mct-t3` (or `$mct-t3` in Codex) in the master after their
+  towers, rerun `$mct-t3` (or `/mct-t3` in Antigravity) in the master after their
   setup finishes. Ask for the master when you want it to coordinate a decision.
 
 If you retire the master, the repository chats keep working. In Codex, run `$rct`
@@ -146,9 +146,9 @@ explicitly transferred one) and stops for your merge decision, even under `auto`
 Because Antigravity towers do not post into existing sibling chats, open a delivery
 chat via its `conversation://` link when it stops or needs your answer.
 
-In T3 Code, `/rct-t3` (or `$rct-t3` in Codex) reconciles open PRs and active threads
-across every provider, then gives you a ready-to-paste Shaka prompt (`$shaka` in
-Codex, `/shaka` in Claude Code and Antigravity) to open in a fresh T3 Code worktree
+In T3 Code, `$rct-t3` (or `/rct-t3` in Antigravity) reconciles open PRs and active threads
+across every provider, then gives you a ready-to-paste Shaka prompt (`$shaka`, or
+`/shaka` for Antigravity) to open in a fresh T3 Code worktree
 thread rather than launching threads automatically.
 
 ```text

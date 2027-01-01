@@ -66,8 +66,8 @@ the recommendation. Otherwise pause with one next action. Check host settings
 on resume when available. Planning-only work returns its plan and usage without
 an implementation checkpoint.
 
-If the checkpoint reports `recommendation_missing`, supply the omitted or `UNKNOWN`
-model or effort recommendation and rerun it. This is an agent input to complete before
+If the checkpoint reports `recommendation_missing`, complete the model and effort as its
+`action` asks and rerun it. This is an agent input to complete before
 bringing a decision to the user.
 
 Work solo unless delegation is authorized and useful. Obtain a fresh-context

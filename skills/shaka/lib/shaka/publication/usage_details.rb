@@ -10,10 +10,65 @@ require_relative 'usage_pricing'
 module Shaka
   # Checks each usage column is the flat, single-line record `shaka usage --format json` prints.
   module UsageColumnCheck
+    COUNCIL = /\ACouncil R\d+ [0-9a-f]{40} /
+    NESTED_GAP = '(nested work omitted) '
+
+    def self.council?(column) = column['label'].match?(COUNCIL)
+    def self.nested_gap?(column) = council?(column) && column['label'].include?(NESTED_GAP)
+
     KEYS = %w[label provider model routed effort credits usd input cached_input output reasoning_output
               cache_writes].freeze
 
     private
+
+    # A legacy aggregate cannot be split into individual prices. Keep its estimate and
+    # the hidden records so later refreshes can reconcile them when coverage improves.
+    def counted_columns
+      council, ordinary = @reports.partition { |report| report['columns'].any? { |c| UsageColumnCheck.council?(c) } }
+      seen = Hash.new([].freeze)
+      (ordinary + council).flat_map { |report| counted_report(report['columns'], report['identity'], seen) }
+    end
+
+    # Hosts count input differently, so rows only combine reports from one host.
+    # The contribution orders the rows; neither key reaches the hidden record.
+    def counted_report(columns, identity, seen)
+      keys = response_keys(identity)
+      overlap = keys.flat_map { |key| seen[key] }.uniq
+      counted = columns.map { |column| without_overlap(column, overlap) }
+      measured = measured_metrics(counted)
+      keys.each { |key| seen[key] |= measured }
+      counted.map { |column| column.merge(identity.slice('host', 'contribution')) }
+    end
+
+    def response_keys(identity)
+      identity['responses'].map { |response| [identity['host'], response] }
+    end
+
+    def measured_metrics(columns)
+      UsageRows::METRICS.filter_map do |metric, _|
+        metric if columns.any? { |column| UsageRows::AMOUNT.match?(column[metric]) }
+      end
+    end
+
+    # Mark repeated amounts in the checked copy too. Older writers sum those saved
+    # cells directly. Keep the value recoverable if the overlapping report goes away.
+    def without_overlap(column, overlap)
+      return column unless UsageColumnCheck.council?(column)
+
+      UsageRows::METRICS.each do |key,|
+        value = column[key].delete_suffix(' (excluded)')
+        column[key] = overlap.include?(key) && UsageRows::AMOUNT.match?(value) ? "#{value} (excluded)" : value
+      end
+      return column if overlap.empty?
+
+      column.merge('label' => "#{column['label']} (overlap, repeated values excluded)")
+    end
+
+    def parse_hidden(text)
+      JSON.parse(text)
+    rescue JSON::ParserError
+      raise Error, 'A carried usage record has unreadable columns; restore or remove it in the PR body.'
+    end
 
     def columns(value)
       raise Error, 'Publication usage record columns must be a list.' unless value.is_a?(Array)
@@ -65,9 +120,28 @@ module Shaka
     def self.metrics(region) = region.split(BOUNDARY, 2)[1]
   end
 
-  # Flags a total that does not count a fully priced implementation report.
-  module UsageImplementationGap
+  # Keeps incomplete coverage visible in the total.
+  module UsageCoverage
+    COUNCIL_GAP = { 'host' => 'council', 'contribution' => 'review', 'complete' => false,
+                    'responses' => [], 'commits' => [], 'sources' => [], 'from' => 'UNKNOWN', 'to' => 'UNKNOWN' }.freeze
+
     private
+
+    # Older writers carry incomplete reports too. This description-only row has no
+    # response, price or commit, so it can never establish handoff coverage.
+    def council_coverage
+      saved = @reports.reject! { |report| report['identity'] == COUNCIL_GAP }
+      flag = @spec['council_partial']
+      return unless nested_gap? || flag == true || (saved && flag != false)
+
+      column = UsageColumnCheck::KEYS.to_h { |key| [key, 'UNKNOWN'] }
+      column['label'] = 'Unmeasured Council work'
+      @reports << record_entry(COUNCIL_GAP.merge('columns' => [column]))
+    end
+
+    def nested_gap?
+      @reports.any? { |report| report['columns'].any? { |column| UsageColumnCheck.nested_gap?(column) } }
+    end
 
     # Review spend alone must not read as the PR's total, so a total without a priced
     # implementation report says so; a sum of nothing stays UNKNOWN, never $0. Shared
@@ -99,12 +173,12 @@ module Shaka
     end
 
     include UsageColumnCheck
-    include UsageImplementationGap
+    include UsageCoverage
 
     SUMMARY = 'Usage and cost'
     GUIDE = '[Understand the columns and accounting rules](https://shaka.shakacode.com/docs/reference/usage-and-cost).'
     REQUIRED = %w[note records].freeze
-    OPTIONAL = %w[carried].freeze
+    OPTIONAL = %w[carried council_partial].freeze
     # Each record's columns ride in a comment, so a later publish can put them back in the table.
     HIDDEN = /^<!-- usage-columns (.*) -->$/
 
@@ -116,7 +190,7 @@ module Shaka
 
     def detail(include_records: true)
       checked
-      columns = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) } + carried_columns
+      columns = counted_columns
       rows = UsageRows.new(columns, earlier: earlier_reports.any?)
       { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
     end
@@ -138,7 +212,8 @@ module Shaka
       refuse_keys(REQUIRED - @spec.keys, 'is missing fields')
       @note = note(@spec['note'])
       @carried = carried_blocks
-      @records = records
+      @reports = carried_reports + records
+      council_coverage
     end
 
     def refuse_keys(keys, problem)
@@ -164,40 +239,24 @@ module Shaka
       text.to_enum(:scan, UsageRecords::BLOCK).map { Regexp.last_match[0] }
     end
 
-    def carried_columns
-      @carried.flat_map do |block|
+    def carried_reports
+      @carried.filter_map do |block|
         hidden = block[HIDDEN, 1]
-        hidden ? hosted(columns(parse_hidden(hidden)), UsageRecords.text_records(block).first) : []
+        next unless hidden
+
+        identity = UsageRecords.text_records(block).first
+        raise Error, 'Unreadable usage identity. Restore or remove the record in the PR body.' unless identity
+
+        { 'columns' => columns(parse_hidden(hidden)), 'identity' => identity,
+          'note' => UsagePricing.from_block(block), 'block' => block }
       end
-    end
-
-    # Hosts count input differently, so rows only combine reports from one host.
-    # The contribution orders the rows; neither key reaches the hidden record.
-    def hosted(columns, identity)
-      unless identity
-        raise Error,
-              'A carried usage record has an unreadable identity; restore or remove it in the PR body.'
-      end
-
-      columns.map { |column| column.merge(identity.slice('host', 'contribution')) }
-    end
-
-    def parse_hidden(text)
-      JSON.parse(text)
-    rescue JSON::ParserError
-      raise Error, 'A carried usage record has unreadable columns; restore or remove it in the PR body.'
     end
 
     def earlier_reports = @carried.grep_v(HIDDEN)
 
     # One [label, note] pair per shown report, fresh and carried alike.
     def pricing_pairs
-      fresh = @records.flat_map { |entry| entry['columns'].map { |column| [column['label'], entry['note']] } }
-      carried = @carried.grep(HIDDEN).flat_map do |block|
-        note = UsagePricing.from_block(block)
-        columns(parse_hidden(block[HIDDEN, 1])).map { |column| [column['label'], note] }
-      end
-      fresh + carried
+      @reports.flat_map { |entry| entry['columns'].map { |column| [column['label'], entry['note']] } }
     end
 
     # Every row comes from a record, so a later publish can carry what this one showed.
@@ -221,14 +280,16 @@ module Shaka
       { 'identity' => UsageRecordCarry.identity!(copied), 'columns' => columns(nested), 'note' => note }
     end
 
-    # Carried record blocks stay hidden and keep their identity and columns, so the next publish can read
-    # them again. Only where each note is written in full may move.
+    # Preserve carried blocks, updating their columns when overlap changes.
     def record_blocks
-      fresh = @records.map do |entry|
-        hidden = ["<!-- usage-columns #{JSON.generate(entry['columns'])} -->", UsagePricing.hidden(entry['note'])]
+      blocks = @reports.map do |entry|
+        cells = "<!-- usage-columns #{JSON.generate(entry['columns'])} -->"
+        next entry['block'].sub(HIDDEN) { cells } if entry['block']
+
+        hidden = [cells, UsagePricing.hidden(entry['note'])]
         "#{UsageRecords.begin_mark(entry['identity'])}\n#{hidden.compact.join("\n")}\n#{UsageRecords::END_MARK}"
       end
-      UsagePricing.shared(@carried.grep(HIDDEN) + fresh)
+      UsagePricing.shared(blocks)
     end
   end
 end

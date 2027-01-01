@@ -4,7 +4,9 @@ Use Shaka to turn a task into a pull request (PR), give feedback, and decide whe
 it merges. For help reading the result, see
 [Review the PR and improve the process](pr-verification.md).
 
-Examples use `/shaka`. In Codex, use `$shaka` instead. For other tools, see
+Examples use `/shaka`. In Codex, use `$shaka` instead. In
+[T3 Code](coding-agents.md#start-shaka-in-t3-code), use `$shaka` with every agent except
+Antigravity, as the T3 Code examples on this page do. For other tools, see
 [coding agents](coding-agents.md).
 
 <a id="what-you-get"></a>
@@ -62,7 +64,7 @@ To keep Shaka in charge, avoid that phrase even in follow-ups.
 Tell Shaka what to handle and where to stop.
 
 ```text
-/shaka Fix missing dates in CSV exports and handle routine decisions. Leave the ready PR for me to merge
+$shaka Fix missing dates in CSV exports and handle routine decisions. Leave the ready PR for me to merge
 ```
 
 To choose Auto for this task, replace the second sentence with
@@ -75,7 +77,7 @@ reviews, and approvals still apply.
 your team uses Auto. On resume, you can say the same thing in the PR’s chat.
 
 ```text
-/shaka Continue the CSV fix and address the review comments. Leave the ready PR for me to merge
+$shaka Continue the CSV fix and address the review comments. Leave the ready PR for me to merge
 ```
 
 If you have Tstack’s optional [`full-stop` skill](https://github.com/t3dotgg/tstack/tree/main/skills/full-stop),
@@ -247,14 +249,14 @@ delivery on the existing PR. Give it the previous thread if you want it to
 recover corrections.
 
 ```text
-/shaka The previous author has handed off. Take over in place and leave merging to me
+$shaka The previous author has handed off. Take over in place and leave merging to me
 https://github.com/OWNER/REPO/pull/N
 ```
 
 In T3 Code, if you know only the branch, ask Shaka to find the PR.
 
 ```text
-/shaka The previous owner has stopped. Find the PR for branch fix/export and take it over in place
+$shaka The previous owner has stopped. Find the PR for branch fix/export and take it over in place
 ```
 
 If this chat opened the PR through another workflow and you want Shaka to
@@ -273,7 +275,7 @@ comment may identify the machine holding the work. See
 Return to a T3 Code chat you left a while ago and ask where things stand:
 
 ```text
-/shaka Report only. Where do things stand on https://github.com/OWNER/REPO/pull/N
+$shaka Report only. Where do things stand on https://github.com/OWNER/REPO/pull/N
 ```
 
 Suppose the chat's last message asks you to merge, but a teammate merged the PR
@@ -415,7 +417,7 @@ In the T3 chat that owns your Shaka PR, you can ask for Tstack’s optional
 [`modernize`](https://github.com/t3dotgg/tstack/tree/main/skills/modernize) assessment.
 
 ```text
-/shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
+$shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
 ```
 
 A clean rebase can bring back code your team deliberately removed. If the base
@@ -636,7 +638,7 @@ the PR with verification results and preserves notes outside its section.
 
 In T3 Code, add `with council` to a Shaka task to have reviewers from several AI companies
 check the finished commit. Their reports count as Shaka's local review. Use the separate
-`/council` skill for early advice on a plan or diff, and run it before Shaka's review so its
+`$council` skill for early advice on a plan or diff, and run it before Shaka's review so its
 fixes don't outdate a reviewed commit. See
 [Review with a council in T3 Code](t3-review-council.md) for prompts, privacy, and tradeoffs.
 
@@ -646,7 +648,7 @@ A later [`sol-loop` review](https://github.com/t3dotgg/tstack/tree/main/skills/s
 may cover only the latest edits. Give Shaka the earlier findings too.
 
 ```text
-/shaka polish https://github.com/OWNER/REPO/pull/N with review
+$shaka polish https://github.com/OWNER/REPO/pull/N with review
 Sol-loop flagged S1 (missing CSV header) and S2 (empty exports fail) on abc1234.
 Round two approved the header fix on def5678. We still disagree about S2.
 Check both on the current commit

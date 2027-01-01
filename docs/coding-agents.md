@@ -13,7 +13,7 @@ for each agent you use. Each project keeps its own settings.
 | GitHub Copilot | `/shaka` | Copilot CLI or VS Code Agent chat; see [Copilot setup](#github-copilot) |
 | OpenCode | `/shaka` | Use the installed skill in a session; an optional launcher is available |
 | Pi | Load the installed Shaka skill | Uses Pi's existing permissions |
-| T3 Code | Use the provider's invocation above | See [T3 Code setup](#t3-code) |
+| T3 Code | `$shaka` (`/shaka` with Antigravity) | See [why T3 Code differs](#start-shaka-in-t3-code) |
 
 Use the [installation prompt](getting-started.md#1-install-shaka), or follow
 [manual installation](manual-installation.md). On macOS, you can also
@@ -133,6 +133,27 @@ desktop app. [Install Shaka](manual-installation.md#coding-agent-options) for
 each provider you enable and start a fresh thread with that provider.
 
 Try [your first Shaka task in T3 Code](t3-code.md).
+
+### Start Shaka in T3 Code
+
+Use `$shaka`, even when the thread runs Claude Code:
+
+```text
+$shaka Fix search when the query contains an apostrophe
+```
+
+T3 Code uses [`$` for skills and `/` for commands](https://github.com/pingdotgg/t3code/blob/v0.1.18/docs/user/composer.md#commands-and-skills).
+It converts `$shaka` to the form your agent expects, so you can use the same prompt
+in Codex, Claude Code, and Cursor threads.
+
+- **Prefer the `/` menu?** Type `/shaka` and choose `/skill:shaka` from the list.
+  T3 Code puts `$shaka` in your message.
+- **Pasting a prompt that starts with `/shaka`?** It works in Claude Code threads.
+  In Codex threads, change it to `$shaka`, because Codex doesn't recognize `/shaka`.
+- **Using Antigravity?** Type `/shaka` yourself. T3 Code doesn't convert `$shaka` for it.
+
+The same rule applies to other skills, such as `$council` and `$rct-t3`. Outside
+T3 Code, use the form listed for your agent in the [table above](#coding-agents).
 
 See [how to use Tstack with Shaka](maintainer-pr-handoff.md#using-t3-code-and-tstack)
 when you take over a contributor’s PR.

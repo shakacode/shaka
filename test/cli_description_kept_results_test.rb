@@ -3,6 +3,21 @@
 require_relative 'cli_description_decisions_run'
 require 'shaka/publication/verification_line'
 
+module KeptSkillRevision
+  # Issue #1797: an update that lost the skill list cannot quietly erase a published revision.
+  def test_an_unknown_skill_revision_keeps_the_published_one_and_says_so
+    @skill = { 'name' => 'rails', 'source' => 'example/app', 'revision' => 'c' * 40, 'phase' => 'implementation',
+               'contribution' => 'Checked the route.', 'evidence' => 'agent-reported', 'corroboration' => nil }
+    first, result = republish('')
+    refute result.key?('skill_revisions_kept')
+
+    @skill = @skill.merge('revision' => 'UNKNOWN', 'contribution' => 'Reworded.')
+    second, result = republish(first)
+    assert_includes second, "| rails | example/app | #{'c' * 40} | implementation | Reworded. |"
+    assert_equal(['c' * 40], result.fetch('skill_revisions_kept').map { |record| record['revision'] })
+  end
+end
+
 module EarlierVerificationLayouts
   def test_previous_verification_layouts_preserve_author_text
     folded = self.class::FOLD.sub('Evidence and limitations', 'Validation passed; local review completed at ccccccc')
@@ -67,6 +82,7 @@ end
 # PR #998: a wording-only rewrite after an install update had nowhere to go but UNKNOWN.
 class CliDescriptionKeptResultsTest < Minitest::Test
   include EarlierVerificationLayouts
+  include KeptSkillRevision
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
   include CliDescriptionDecisionsRun
@@ -185,6 +201,7 @@ class CliDescriptionKeptResultsTest < Minitest::Test
   def description_content
     content = super
     content['verification'] = content['verification'].merge('summary' => @summary) if @summary
+    content['skills_used'] = [@skill] if @skill
     content
   end
 

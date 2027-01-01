@@ -45,4 +45,5 @@ before starting a replacement list.
 
 Before publication, replace private names, sources, revisions, and contribution
 details with `Undisclosed private skill`, `UNKNOWN`, or a public-safe account of use.
+To remove a revision the PR already shows, supply `WITHHELD`; `UNKNOWN` keeps it.
 Keep transcripts, private links, and local paths out of every public field.

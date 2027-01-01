@@ -3,13 +3,14 @@
 require 'json'
 require 'optparse'
 require_relative 'error'
+require_relative 'publication/model_name'
 
 module Shaka
   # Decides whether an intake already supplies the implementation checkpoint.
   class Checkpoint
     ACTIONS = {
       'value_not_established' => 'Reply ready if the value stated above holds. Reject it and the task stops here.',
-      'recommendation_missing' => 'Make a model and effort recommendation, then rerun checkpoint.',
+      'recommendation_missing' => 'Make a recommendation with an effort and a full model ID, then rerun checkpoint.',
       'settings_unavailable' => 'Select an available model and effort, then reply ready.',
       'settings_conflict' => 'Resolve the requested and recommended settings, then reply ready.',
       'settings_unverified' => 'Confirm the active model and effort, then reply ready.',
@@ -134,9 +135,9 @@ module Shaka
       ACTIONS.fetch(reason) { raise Error, "Unknown checkpoint pause reason: #{reason}." }
     end
 
-    # UNKNOWN is a placeholder, not a recommendation; the agent makes one before starting.
+    # UNKNOWN is a placeholder and a family is not a model; the agent makes a recommendation before starting.
     def recommendation_present?
-      %w[recommended_model recommended_effort].all? do |field|
+      !ModelName.family?(@content['recommended_model']) && %w[recommended_model recommended_effort].all? do |field|
         value = @content[field]
         value.is_a?(String) && !value.strip.empty? && !value.strip.casecmp?('UNKNOWN')
       end

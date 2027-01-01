@@ -35,8 +35,9 @@ module CursorUsageRefreshFixture
 
   private
 
-  def published_pull(usage, extra: nil, records: nil)
-    block = Shaka::UsageDetailsBlock.markdown('note' => usage['note'], 'records' => records || [usage['record']])
+  def published_pull(usage, extra: nil, records: nil, partial: false)
+    block = Shaka::UsageDetailsBlock.markdown('note' => usage['note'], 'records' => records || [usage['record']],
+                                              'council_partial' => partial)
     block = block.sub("</details>\n", "#{extra}\n</details>\n") if extra
     body = "<!-- shaka:begin -->\nA summary.\n\n#{block}\n<!-- shaka:end -->"
     repo = { 'full_name' => 'owner/repo' }
@@ -233,6 +234,23 @@ class CursorUsageRefreshCarryTest < Minitest::Test
   include CursorUsageRefreshFixture
 
   LATER = '00000000-0000-4000-8000-000000000003'
+
+  def test_stop_hook_uses_live_council_coverage
+    assert_includes refresh_council_gap(true), 'Unmeasured Council work'
+    refute_includes refresh_council_gap(false), 'Unmeasured Council work'
+  end
+
+  def refresh_council_gap(partial)
+    Dir.mktmpdir do |directory|
+      usage = JSON.parse(empty_usage(directory))
+      records = [usage['record'], edited_record]
+      with_cursor(directory) do
+        Shaka::CursorUsageRefresh.bind('owner/repo', 42, 'note' => '', 'records' => records,
+                                                         'council_partial' => !partial)
+      end
+      patched_after(directory, published_pull(usage, records:, partial:))
+    end
+  end
 
   def test_stop_hook_keeps_an_edited_non_cursor_row
     Dir.mktmpdir do |directory|

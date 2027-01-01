@@ -2,6 +2,7 @@
 
 require_relative 'usage'
 require_relative 'journal'
+require_relative 'council_usage'
 
 module Shaka
   # Publishes selected native usage or collects the PR's durable response records.
@@ -28,12 +29,16 @@ module Shaka
 
     def execute(action, repository, number, options)
       journal = UsageJournal.new(GitHub.new(repository, number))
+      return CouncilUsage.new(options[:council]).publish(journal) if options[:council]
+
       action == 'collect' ? journal.collect : journal.publish(records(options), event: options[:event])
     end
 
     def valid_action?(action) = %w[publish collect].include?(action)
 
     def parse(arguments)
+      return { council: arguments.last } if arguments.size == 2 && arguments.first == '--council'
+
       options = { files: [], turns: [], host: Usage.detected_host, format: 'json', event: 'checkpoint' }
       parser(options).parse!(arguments)
       raise OptionParser::InvalidArgument unless arguments.empty?
@@ -49,6 +54,7 @@ module Shaka
     def parser(options)
       parser = Usage.parser(options)
       parser.banner = 'Usage: shaka usage publish|collect OWNER/REPO NUMBER [options]'
+      parser.separator '  or shaka usage publish OWNER/REPO NUMBER --council FILE'
       parser.on('--event NAME', UsageJournal::EVENTS) { |value| options[:event] = value }
       parser
     end

@@ -2,6 +2,7 @@
 
 require_relative '../error'
 require_relative '../workflow_version'
+require_relative 'model_name'
 require_relative 'task_source_line'
 
 module Shaka
@@ -68,6 +69,8 @@ module Shaka
 
     def validated
       validate_schema
+      # The requested model stays as the user said it, and PublisherAttribution checks the active one.
+      ModelName.refuse_family!(@spec['recommended_model'], 'Publication provenance recommended_model')
 
       FIELDS.to_h do |field|
         value = @spec.fetch(field)
