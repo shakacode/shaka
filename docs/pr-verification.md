@@ -33,15 +33,8 @@ for an illustrated example.
 
 ## Find what needs your attention
 
-Start near the top of the PR description:
-
-| Look for | What it tells you |
-| --- | --- |
-| **Summary** and **Intent** | What changed, why, what users will notice, and whether it matches your request. |
-| **Risk** and **Risk and review** | How carefully to review, and which code to read first. |
-| **Verification** | What was checked and what remains unproven. |
-| **Decisions to make**, when present | Questions needing your judgment, with options and a recommendation. |
-| **Checkpoint** link | The assessment of whether the result is worth merging, including unresolved concerns. |
+Start near the top of the PR description. [Decide from the PR](#decide-from-the-pr)
+gives the order to read it in.
 
 See [what each risk level asks of you](reference/pr-record.md#risk-and-review).
 Inspect screenshots or try the changed feature when your judgment depends on the
@@ -55,8 +48,8 @@ decision; they do not settle every product choice or prove every claim.
 
 ## Decide from the PR
 
-Read the PR before you open the agent’s chat. It usually tells you whether the work
-is waiting on you. Stop at the first step that gives you a reason to.
+Read the PR before you open the agent’s chat, and check first whether the work is
+waiting on you. Stop at the first step that gives you a reason to.
 
 1. **Decisions to make, or a banner.** A **Decisions to make** section means the
    agent is waiting for your answer, with or without a banner. A banner says who
