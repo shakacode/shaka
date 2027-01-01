@@ -13,7 +13,8 @@ supporting results:
 - **Setup gaps** names reviewers that could not complete as configured and how
   many completed. A Codex reviewer whose sandbox could not start is identified
   as reading only the diff.
-- **Merge limitations** names something that should hold the merge until resolved.
+- **Merge limitations** names something that should hold the merge. Confirm
+  the fix or verify that someone authorized to accept the gap explicitly did so.
 
 Tests support the behavior they exercised. A review with no findings still has
 coverage limits. The agent reports these limits; Shaka does not prove the reports
@@ -130,7 +131,10 @@ its limit of eight comments. When totals are missing, Shaka uses the comment’s
 For a [Council review](../t3-review-council.md), look for the agent's **Council** line
 for the outcome and any gaps. Open **Verification** for the findings and decisions.
 
-Until the checkpoint rates the current commit, the level reads **not rated yet**.
+**Risk: not rated yet** means Shaka found no rating for that commit when it
+published the description. A push can leave an earlier rating visible until
+the agent refreshes the description.
+
 When Shaka reads no repository settings, because the repository has none or the agent
 published without them, the level checks only Shaka's default high-risk areas, and the
 section says so. An area your repository adds could raise it. Merge never uses this line: it rates the

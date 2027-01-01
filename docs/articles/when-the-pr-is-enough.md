@@ -35,9 +35,9 @@ found errors. No human reader took the test or timed the reading order.*
 
 ## Who stands behind the page
 
-- **Shaka's code builds the structure.** It takes the recommendation and risk from
-  a published checkpoint, puts open questions ahead of them, and refuses a
-  description that lacks its required parts.
+- **Shaka's code builds the structure.** It puts open decisions first and
+  requires **Intent** and **Verification**. It reads the recommendation from
+  the published checkpoint and applies the repository’s risk rules to the rating.
   [PR record details](../reference/pr-record.md) and
   [What is enforced](../workflow.md#what-is-enforced) say exactly what it checks.
 - **The agent supplies the meaning.** Whether the reasons are true, the checks
@@ -92,8 +92,10 @@ too few to tell whether holding back helped.
 - **[#1700](https://github.com/shakacode/shaka/pull/1700) and
   [#1697](https://github.com/shakacode/shaka/pull/1697)** each added a test file
   that failed in the full Windows suite. Neither snapshot showed a failed
-  check. [#1716](https://github.com/shakacode/shaka/pull/1716) fixed the failure
-  from #1700. [#1744](https://github.com/shakacode/shaka/pull/1744) quarantined
+  check. [#1716](https://github.com/shakacode/shaka/pull/1716) split #1700’s
+  test file in three. Two went on the known-failures list, so 13 of 22 tests
+  could fail without turning the Windows run red.
+  [#1744](https://github.com/shakacode/shaka/pull/1744) quarantined
   the test file from #1697. It still ran, but a failure no longer failed the suite.
 - **[#1713](https://github.com/shakacode/shaka/pull/1713)** split the Windows
   suite across six runners. [#1725](https://github.com/shakacode/shaka/pull/1725)
@@ -115,10 +117,11 @@ the limitation explained the gap in local review. On #1628 it recorded an
 accepted gap and deferred work. On #1713 it warned about existing test failures.
 Check what the maintainer agreed to before treating a limitation as settled.
 
-In round 2, nine PRs met the proposed rule. They had no open decision, a
-current checkpoint, no failed check and a **Weakest claim** the reader accepted.
-Five had a later problem if we count both disputed cases. Excluding both leaves
-three, the two deferrals and #1700’s Windows failure. We
+In round 2, readers marked nine PRs as meeting the proposed rule. They had no
+open decision, a current checkpoint, no failed check and a **Weakest claim**
+the reader accepted. On #1713 the reader accepted the timing claim but still
+questioned test coverage. Five had a later problem if we count both disputed
+cases. Excluding both leaves the two deferrals and #1700’s Windows failure. We
 deliberately included known problems, so these counts can’t estimate your odds.
 
 ### Why readers held back
@@ -130,7 +133,8 @@ deliberately included known problems, so these counts can’t estimate your odds
   rewrote the required test workflow. Both readers wanted to read it.
 - **Incomplete evidence.** #1697’s local review covered an earlier commit.
 - **A stale status.** [#1769](https://github.com/shakacode/shaka/pull/1769) still
-  said the agent was running. One reader asked whether the commit was final.
+  said the agent was running. The first-round notes record a question about
+  whether the commit was final.
 - **A recorded override.** One reader wanted the chat to confirm the maintainer had
   really made a decision the page attributed to them.
 

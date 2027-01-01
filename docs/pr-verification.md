@@ -53,20 +53,21 @@ to hold the PR. Before approving or merging, finish the checks below.
 
 1. **Who acts next?** Answer **Decisions to make** or follow the banner’s
    **Next** line. Hold drafts and unresolved questions.
-2. **Is the recommendation current?** Open [Checkpoint](reference/pr-record.md#checkpoint).
-   Check for a newer report even on the same commit. Verify that the original
-   and any replacement belong to this PR and come from a
-   [trusted publisher](settings.md#require-a-shaka-checkpoint-before-merge).
-   Match the latest report to GitHub’s latest commit. If the link is missing
-   or you can’t verify the source, PR or commit, pause and ask the agent to
-   refresh the PR.
-   Use the latest verified report’s recommendation and risk over the headline.
+2. **Is the recommendation current?** In this PR’s GitHub conversation, find
+   the newest [checkpoint report](reference/pr-record.md#checkpoint) from
+   [an account whose checkpoints count](settings.md#require-a-shaka-checkpoint-before-merge).
+   A replacement can change the recommendation even on the same commit.
+   Verify the PR, author and latest commit before relying on any report.
+   If you can’t confirm all three, ask the agent to refresh the PR.
+   Use the newest verified recommendation. If risk ratings disagree, use the
+   higher one until you resolve the difference.
 3. **Does the work match your request?** Read **Summary** and **Intent**,
    including any limits or deferred work. Confirm decisions attributed to you.
-4. **What remains unproven?** Wait for required checks to pass and investigate failures.
-   Read [Verification](reference/pr-record.md#verification-results). Ask for
-   missing results and confirm each merge limitation was resolved or explicitly
-   accepted by someone with authority.
+4. **What remains unproven?** Match [verification and review results](reference/pr-record.md#verification-results)
+   to the latest commit. Ask for missing evidence. Wait for required checks
+   to pass and investigate failures. Before relying on `shaka/evidence`,
+   [check which PR and description edit it covers](settings.md#what-the-check-does-not-prove).
+   Confirm each merge limitation is resolved.
 5. **Can you accept the risk?** Read the verdict, **Weakest claim** and **Next
    check**. Wait for an unfinished assessment. For an [explicit opt-out](settings.md#checkpoint),
    confirm the reason and authorization, then check the remaining requirements.

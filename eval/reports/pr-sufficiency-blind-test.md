@@ -108,13 +108,17 @@ how excluding either or both changes it.
 
 What each later PR says:
 
-- [#1716](https://github.com/shakacode/shaka/pull/1716) fixed Windows failures
-  in two test files added on December 24, one of them from #1700.
+- [#1716](https://github.com/shakacode/shaka/pull/1716) split #1700’s test
+  file and listed two of the three resulting files as known Windows failures.
 - #1744: the test file that came with #1697 failed in every full Windows run.
 - [#1740](https://github.com/shakacode/shaka/pull/1740): PR checks waited for
   runners while all 20 shared job slots were busy. It capped manual Windows
   runs at four slots and rescheduled the nightly run, which kept eight.
-- #1645 closed the three gaps that #1628 had deferred.
+- #1645 closed the three gaps that #1628 had deferred. We found no later
+  failure attributed to #1645. #1716 moved shared fixture code from #1645.
+  [#1690](https://github.com/shakacode/shaka/pull/1690) listed 286 files with
+  Windows failures, including one #1645 edited, without identifying which test
+  in that file failed.
 - [#1788](https://github.com/shakacode/shaka/pull/1788): a clean review after a
   rebase hid earlier rounds, the limit #1701 named.
 
@@ -136,17 +140,18 @@ Across both rounds and all 12 merged PRs:
   second-round reasons and predictions. Only round 2 asked for a prediction.
 - All 6 reads of the 3 mid-flight snapshots stopped short of merge. Each PR
   carried a warning. The first-round packet format also gave them away.
-- In round 2, readers answered yes to all four rule points for 9 PRs. Five of
+- In round 2, we counted 9 PRs with four yes answers. That includes #1713,
+  whose reader accepted the timing claim but questioned coverage. Five of
   those 9 had a later problem counting both disputed cases, four excluding
   either and three excluding both (#1628, #1700 and #1701). One of the other
   three PRs had a later problem (#1697).
 
 **All 121 merged PRs, by script:**
 
-- None merged with a **Decisions to make** section, and none with a checkpoint for
-  another commit. This repository requires the `shaka/evidence` status, which
-  normally forces both, so these zeros do not test the rule. That status also has
-  [exceptions](../../docs/settings.md#require-a-shaka-checkpoint-before-merge).
+- We found no **Decisions to make** heading at merge. Each latest checkpoint
+  matched the merge head. This repository requires `shaka/evidence`. Its
+  [checks and exceptions](../../docs/settings.md#what-the-check-does-not-prove)
+  limit what we can infer from these observations.
 - The top line read **Recommendation: Merge** on 113. It read **No recommendation
   yet** on 7 and **Checkpoint: Not published yet** on 1, though each had a
   checkpoint for its head.
