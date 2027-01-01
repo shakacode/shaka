@@ -83,7 +83,9 @@ Open the chat when you need something the PR cannot hold:
   rebase or revise.
 - You are ready to answer, redirect, or approve.
 
-Read the code, starting with the files under **Risk and review**, when:
+Read the code when any of these holds. Start with any files flagged under **Risk
+and review**, or with **Files changed** when none are flagged.
+
 
 - The risk is High. Where most of your PRs are rated High, rely on the other reasons
   here to choose which to read first.

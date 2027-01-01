@@ -45,8 +45,8 @@ order. Two sources stand behind what you read.
 
 Two facts matter when you merge on GitHub yourself. The description is not
 rewritten when someone pushes, so it can describe an earlier commit. And GitHub
-compares the checkpoint with the commit only if you
-[require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge),
+blocks your merge of a commit the checkpoint does not cover only if the branch
+[requires the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge),
 which has exceptions listed there.
 
 ## The test
@@ -151,8 +151,8 @@ who opens the code for every High PR here opens it for two of every three.
 - **Read the PR first**, in the [order the guide gives](../pr-verification.md#decide-from-the-pr).
   It shows which PRs are waiting on you. The test did not time it or compare orders.
 - **Open the chat or the diff for a reason you can name.** The guide lists them.
-- **Require the evidence check** if you merge on GitHub yourself. Otherwise nothing
-  stops a merge of a commit the checkpoint never saw. Know its exceptions.
+- **Require the evidence check** if you merge on GitHub yourself. Otherwise GitHub
+  lets you merge a commit the checkpoint never saw. Know the check's exceptions.
 - **Watch what runs after merge.** Nightly jobs and real use found what the page and
   the reviewers had missed.
 
