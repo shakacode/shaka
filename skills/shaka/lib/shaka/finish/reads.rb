@@ -6,7 +6,6 @@ require_relative '../branch_head/destination'
 require_relative '../error'
 require_relative '../finish'
 require_relative '../github'
-require_relative '../merge_required_labels'
 require_relative '../opening_publication'
 require_relative '../publication/feature_guard'
 require_relative '../task_qa'
@@ -131,15 +130,14 @@ module Shaka
           raise Error, 'The pull request changed during the QA check. Reread the polish plan.'
         end
 
-        names = qa_approval_names(root, ref)
-        MergeRequiredLabels.new(github, names).handoff(snapshot)
+        qa_policy(github, root, ref).handoff(snapshot)
       end
 
-      def qa_approval_names(root, ref)
+      def qa_policy(github, root, ref)
         OpeningPublication.with_safe_path(root:, select_gh: false) do
           seam, _source, kind = Configuration.resolve_source(root:, ref:, allow_missing: true,
                                                              candidate_commands: false)
-          TaskQa.approval_names(root:, ref:, hold: MergeHold.for_source(seam, kind))
+          TaskQa.policy(github, root:, ref:, hold: MergeHold.for_source(seam, kind))
         end
       end
 

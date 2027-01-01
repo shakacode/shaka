@@ -18,10 +18,12 @@ module Shaka
       REQUIRED_CHECKS = 'required_checks'
       HOLD_LABELS = 'hold_labels'
       REQUIRED_LABELS = 'required_labels'
+      QA_TIMING = 'qa_timing'
+      QA_TIMING_VALUES = %w[before_merge after_merge].freeze
       AUTO_MERGE = 'auto_merge_max_risk'
       # High risk never merges without a person, so it is not a value.
       AUTO_MERGE_VALUES = %w[low medium].freeze
-      OPTIONAL = ['limits', AUTO_MERGE, REQUIRED_CHECKS, HOLD_LABELS, REQUIRED_LABELS].freeze
+      OPTIONAL = ['limits', AUTO_MERGE, REQUIRED_CHECKS, HOLD_LABELS, REQUIRED_LABELS, QA_TIMING].freeze
 
       def initialize(merge)
         @merge = merge
@@ -37,6 +39,7 @@ module Shaka
         enum!(@merge['preference'], %w[ask auto], 'merge.preference must be ask or auto')
         MergeLimits.validate!(@merge['limits']) if @merge.key?('limits')
         auto_merge!
+        qa_timing!
         name_lists!
       end
 
@@ -53,6 +56,12 @@ module Shaka
         return unless @merge.key?(AUTO_MERGE)
 
         enum!(@merge[AUTO_MERGE], AUTO_MERGE_VALUES, 'merge.auto_merge_max_risk must be low or medium')
+      end
+
+      def qa_timing!
+        return unless @merge.key?(QA_TIMING)
+
+        enum!(@merge[QA_TIMING], QA_TIMING_VALUES, 'merge.qa_timing must be before_merge or after_merge')
       end
 
       def name_lists!

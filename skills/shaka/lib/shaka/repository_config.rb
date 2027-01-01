@@ -23,7 +23,8 @@ module Shaka
     DEFAULT_PR_DESCRIPTION = Defaults.fetch('pr_description').except('opening_check').freeze
     DEFAULT_MERGE = { 'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
                       'hold_labels' => MergeHold::DEFAULT,
-                      'required_labels' => Defaults.fetch('merge', 'required_labels') }.freeze
+                      'required_labels' => Defaults.fetch('merge', 'required_labels'),
+                      'qa_timing' => Defaults.fetch('merge', 'qa_timing') }.freeze
 
     # base_branch is nil when the seam omits it, meaning the repository's default branch.
     attr_reader :base_branch, :commands, :review, :merge, :wip, :walkthrough, :pr_description,

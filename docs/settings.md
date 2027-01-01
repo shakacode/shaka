@@ -310,6 +310,7 @@ label would block a PR the checkpoint recommends merging. Check the PR's labels 
 An empty list uses `qa-approved`. Every required label needs to come from an account with write
 access after GitHub records the current PR head.
 Shaka reads the label names from the team's default branch, even during a settings preview.
+To test after the merge instead of holding it, set [`merge.qa_timing`](#mergeqa_timing).
 
 ```yaml
 merge:
@@ -322,7 +323,7 @@ this pull request” in the initial task prompt. For an existing PR, start with 
 Include the external issue URL if the PR does not name it, and any QA request. Shaka records the choice in the base repository
 under `refs/shaka/qa-required/<PR number>/decision`. The record carries forward through pushes,
 description edits, and label changes. Creating it requires repository Contents write access.
-The `qa-required` label on a PR has no effect. If GitHub confirms there is no record, the PR
+Adding the `qa-required` label to a PR yourself has no effect. If GitHub confirms there is no record, the PR
 follows the usual merge path. On private repositories, the account needs Contents read access
 to check for a record, including on PRs that do not need QA. Shaka pauses merge and handoff,
 and does not publish a checkpoint that recommends Merge, when it cannot read a valid record or
@@ -346,6 +347,35 @@ again. If GitHub cannot return activity for the current head, Shaka waits for th
 Shaka verifies QA before it submits a merge or queues the PR. GitHub binds that submission to
 the expected commit. Labels, permissions, and branch activity are separate GitHub reads.
 GitHub's own merge control and existing queue entries follow GitHub's rules.
+
+## `merge.qa_timing`
+
+**Optional team setting. Default: `before_merge`.** Choose when people test a task that requires QA.
+
+| Value | What happens to a flagged PR |
+| --- | --- |
+| `before_merge` | Shaka waits for the [approval labels](#mergerequired_labels) before it merges or asks you to merge. |
+| `after_merge` | The PR merges like any other. Shaka adds the `qa-required` label to it so QA can find it afterwards. |
+
+Use `after_merge` when you would rather test on staging or production than keep finished work waiting:
+
+```yaml
+merge:
+  preference: ask
+  qa_timing: after_merge
+```
+
+Flag a task the same way with either value: put `qa-required` on the linked issue or ask for QA in the
+initial prompt. QA finds its work with the search `is:merged label:qa-required -label:qa-approved`, and
+adds `qa-approved` to a PR that passes. With `after_merge`, that label only keeps the list current;
+Shaka does not read it.
+
+Only the QA wait changes. Reviews, required checks, hold labels, size limits, and `ask` or `auto` still
+decide whether a PR merges. Shaka reads the value from the team's default branch, so individual settings
+and settings previews cannot skip a team's QA wait.
+
+Switching to `after_merge` also releases open PRs that already wait for QA. They get the `qa-required`
+label when the agent next works on them.
 
 ## `review.startup_check`
 

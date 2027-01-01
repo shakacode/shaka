@@ -6,6 +6,8 @@ require_relative 'defaults'
 require_relative 'error'
 require_relative 'labels'
 require_relative 'merge_hold'
+require_relative 'merge_required_labels'
+require_relative 'post_merge_qa'
 
 module Shaka
   # Stores the task's decision in the base repository, where applying PR labels grants no write access.
@@ -13,6 +15,22 @@ module Shaka
     ISSUE_LABEL = Labels::QA_REQUIRED
     DEFAULT_APPROVALS = Defaults.fetch('runtime', 'qa_approval_labels')
     COMMIT = /\A[0-9a-f]{40}\z/
+
+    # What a flagged PR owes before merge: the approval labels, or nothing when the team checks QA afterwards.
+    def self.policy(github, root:, ref:, hold: nil)
+      return PostMergeQa.new(github) if after_merge?(root:, ref:)
+
+      MergeRequiredLabels.new(github, approval_names(root:, ref:, hold:))
+    end
+
+    # Without a trusted ref the team's timing is unknown, so only the record is written.
+    def self.record(github, root:, head: nil, ref: nil)
+      after_merge = ref && after_merge?(root:, ref:)
+      recorded = new(github).record!(head)
+      after_merge ? recorded.merge(PostMergeQa.new(github).label!) : recorded
+    end
+
+    def self.after_merge?(root:, ref:) = Configuration.team_qa_timing(root:, ref:) == 'after_merge'
 
     def self.approval_names(root:, ref:, hold: nil)
       labels = Configuration.team_required_labels(root:, ref:)

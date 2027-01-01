@@ -52,6 +52,11 @@ module Shaka
 
         Configuration.team_required_labels(root: context.root, ref: context.trusted_ref)
       end,
+      setting('merge.qa_timing') do |context|
+        next context.config.merge['qa_timing'] unless context.trusted_ref
+
+        Configuration.team_qa_timing(root: context.root, ref: context.trusted_ref)
+      end,
       review('startup_check'), review('required'), review('ci_review_jobs'), review('ci_review_wait'),
       review('local_max_rounds'), review('local_review_agents'),
       *%w[local_review_count provider_coverage].map do |key|

@@ -142,6 +142,7 @@ Open your repository's **Pull requests** tab on GitHub and search:
 | `is:open label:awaiting-answer` | Answer **Decisions to make** in the PR description. |
 | `is:open label:awaiting-merge-approval` | Review the PR, then merge on GitHub or tell the agent, "You can merge." |
 | `is:open label:awaiting-qa` | Review the current head, apply the [required approval labels](settings.md#mergerequired_labels) named in the handoff, and resume the task. |
+| `is:merged label:qa-required -label:qa-approved` | With [`merge.qa_timing: after_merge`](settings.md#mergeqa_timing), test the merged change, then add `qa-approved` if it passes. |
 | `is:open label:awaiting-resume` | Open the original chat as [Resume unfinished work](#resume-unfinished-work) describes, and paste **Next action** from **WIP Details** there. |
 | `is:open label:ready-for-shaka` | A teammate asked for a polish. [Polish the PR](#polish-a-teammates-pr). |
 
@@ -150,8 +151,7 @@ A label does not wake the agent. See [merge and queue details](reference/pr-reco
 When the agent merges a PR, it removes the `awaiting-` labels it manages; if GitHub refuses, the agent
 reports it and tries again before it stops. When you merge a PR on GitHub, the label stays until you
 remove it, unless the agent later reaches its stopping point while it still owns the PR, such as when
-you resume its chat. The searches above include `is:open`, so closed and merged PRs stay out of your
-queue.
+you resume its chat. The `is:open` searches above keep closed and merged PRs out of your queue.
 
 A required check waiting for a deployment approval shows as `blocked (approval hold)`, and the PR keeps its label until you approve the run.
 

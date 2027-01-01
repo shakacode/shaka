@@ -22,7 +22,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
     config = Shaka::RepositoryConfig.load(root: ROOT)
     @example = YAML.safe_load_file(File.join(ROOT, config.config_path))
     # The example stays commented so older Shaka installations can read this team's settings.
-    @example.fetch('merge')['required_labels'] ||= config.merge.fetch('required_labels')
+    %w[required_labels qa_timing].each { |key| @example.fetch('merge')[key] ||= config.merge.fetch(key) }
     minimal = { 'version' => 1, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
     @defaults = Shaka::RepositoryConfig.load(root: ROOT, source: YAML.dump(minimal),
                                              available_commands: config.commands.values).to_h
@@ -172,6 +172,12 @@ class RepositoryConfigurationExampleMediumAreasTest < Minitest::Test
 end
 
 class RepositoryConfigRequiredLabelsTest < Minitest::Test
+  def test_rejects_an_unknown_qa_timing
+    policy = { 'preference' => 'ask', 'qa_timing' => 'later' }
+    error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig::MergeSchema.new(policy).validate }
+    assert_includes error.message, 'merge.qa_timing must be before_merge or after_merge'
+  end
+
   def test_rejects_conflicting_and_padded_required_labels
     ['Hold', 'Awaiting-QA', 'Merge-Approved', 'Ready-for-Shaka', ' qa-approved'].each do |label|
       policy = { 'preference' => 'ask', 'required_labels' => [label] }

@@ -11,7 +11,8 @@ require 'shaka/version'
 
 GENERATED_MERGE = { 'preference' => 'ask', 'limits' => Shaka::MergeLimits::DEFAULTS,
                     'auto_merge_max_risk' => Shaka::Defaults.fetch('merge', 'auto_merge_max_risk'),
-                    'hold_labels' => Shaka::MergeHold::DEFAULT, 'required_labels' => [] }.freeze
+                    'hold_labels' => Shaka::MergeHold::DEFAULT, 'required_labels' => [],
+                    'qa_timing' => 'before_merge' }.freeze
 
 module SeamInitializerTestHelpers
   COMMAND = SHAKA_COMMAND

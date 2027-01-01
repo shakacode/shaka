@@ -183,7 +183,7 @@ def required_task_labels(github, root, ref, hold:)
   return unless Shaka::TaskQa.new(github).required?
   raise Shaka::Error, 'Pass --ref with the trusted default-branch commit for a task requiring QA.' if ref.to_s.empty?
 
-  Shaka::MergeRequiredLabels.new(github, Shaka::TaskQa.approval_names(root:, ref:, hold:))
+  Shaka::TaskQa.policy(github, root:, ref:, hold:)
 end
 
 def description_qa_attention(github, root, ref, git:)
@@ -253,11 +253,11 @@ def record_task_qa(repository, number, options)
     raise Shaka::Error, 'Run record-qa from the target checkout or from outside any checkout.'
   end
 
-  Shaka::OpeningPublication.with_safe_path(root:, allow_directory: true) do |_root, gh, neutral|
+  Shaka::OpeningPublication.with_safe_path(root:, allow_directory: true) do |safe_root, gh, neutral|
     raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
     github = publication_github(repository, number, gh, neutral)
-    Shaka::TaskQa.new(github).record!(options[:head])
+    Shaka::TaskQa.record(github, root: safe_root, **options.slice(:ref, :head))
   end
 end
 

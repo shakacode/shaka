@@ -118,6 +118,7 @@ merge:
   auto_merge_max_risk: low
   hold_labels: [hold] # Default. Shaka never merges a PR carrying one of these; remove it to merge.
   # required_labels: [qa-approved] # Default: [], which uses qa-approved for tasks marked as requiring QA.
+  # qa_timing: before_merge # Default: QA approves first; after_merge merges without waiting and lists the PR for QA.
 
 branches:
   name: '{login}-{host}/{issue}-{description}' # Default branch-name template.

@@ -50,6 +50,10 @@ merge or handoff. Recording a flagged task needs Contents write access in the PR
 Keep `hold_labels` for maintainer holds. Set `merge.required_labels` to customize which PR labels
 flagged tasks require.
 
+To merge first and test afterwards, set [`merge.qa_timing: after_merge`](settings.md#mergeqa_timing).
+Update every Shaka installation that works on the repository before you merge that setting, because an
+older release rejects a setting it does not know.
+
 ## Update a branch installation
 
 Shaka instructs your agent to check for updates and tell you when one is available.

@@ -1,5 +1,8 @@
 # Hand off a PR that requires QA
 
+When the trusted `merge.qa_timing` is `after_merge`, skip this procedure: QA tests the merged change,
+so continue the normal Ask or Auto handoff and say in it that QA follows the merge.
+
 Follow this when intake recorded that the task requires QA. Wait for the PR to leave draft and
 for required checks, reviews, and other blockers to clear.
 
