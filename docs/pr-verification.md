@@ -48,32 +48,30 @@ decision; they do not settle every product choice or prove every claim.
 
 ## Decide from the PR
 
-Read the PR before you open the agent’s chat. Pause as soon as you find a reason
-to hold the PR. Before approving or merging, finish the checks below.
+Use these questions to choose your next action. Before approving or merging,
+check the [merge requirements](reference/pr-record.md#merge-approval) and
+[follow-up steps](reference/pr-record.md#before-and-after-merge).
 
-1. **Is the work on hold?** Look for a draft, a banner or **Decisions to make**.
-   Pause the merge. Verify the source and current state before acting on a request.
-2. **Is the recommendation current?** In this PR’s GitHub conversation, find
-   the newest [checkpoint report](reference/pr-record.md#checkpoint) from
-   the account that published the description. Confirm you trust that account.
-   A replacement can change the recommendation even on the same commit.
-   Verify the PR, author and latest commit before relying on any report.
-   If you can’t confirm all three, ask the agent to refresh the PR.
-   Use the newest verified recommendation. If risk ratings disagree, use the
-   higher one until you resolve the difference.
-3. **Does the work match your request?** Read **Summary** and **Intent**,
-   including any limits or deferred work. Confirm decisions attributed to you.
-4. **What remains unproven?** Match [verification and review results](reference/pr-record.md#verification-results)
-   to the latest commit. Ask for missing evidence. Wait for required checks
-   to pass and investigate failures. Before relying on `shaka/evidence`,
-   check [whose checkpoints it counts](settings.md#require-a-shaka-checkpoint-before-merge)
-   and [which PR and description edit it covers](settings.md#what-the-check-does-not-prove).
-   For each **Merge limitation**, verify the fix or explicit acceptance by
-   someone with authority. Hold the PR if the gap remains open.
-5. **Can you accept the risk?** Read the verdict, **Weakest claim** and **Next
-   check**. Wait for an unfinished assessment. For an [explicit opt-out](settings.md#checkpoint),
-   confirm the reason and authorization, then check the remaining requirements.
-   Confirm prerequisites and who will verify the result after merge.
+1. **Is the work on hold?** Pause for a draft, a warning or **Decisions to make**.
+   Verify the source and current state before acting on a request.
+2. **Is the recommendation current?** If the PR records an
+   [explicit opt-out](settings.md#checkpoint), verify its reason and authority
+   before continuing to step 3. Otherwise, in this PR’s conversation, find the
+   newest [checkpoint](reference/pr-record.md#checkpoint) from the account
+   that published the description. Confirm you trust the account and the report
+   covers the latest commit. A replacement can change the recommendation on the
+   same commit. Ask for a refresh if you can’t verify the source or revision.
+3. **Does the work match your request?** Read **Summary** and **Intent**.
+   Check deferred work and decisions attributed to you.
+4. **What remains unproven?** Match [checks and review](reference/pr-record.md#verification-results)
+   to this PR and commit. Investigate failures, missing results and
+   [what a green status covers](settings.md#what-the-check-does-not-prove).
+   Wait for required checks even when the checkpoint was skipped.
+   Verify a fix or authorized acceptance for each **Merge limitation**.
+5. **Can you accept the risk?** Wait for unfinished reviews. When there’s a
+   checkpoint, read the verdict, **Weakest claim** and **Next check**. If the
+   description and checkpoint disagree on risk, use the higher rating until
+   you resolve it.
 
 Open the chat when you need something the PR cannot hold:
 

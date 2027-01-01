@@ -16,14 +16,14 @@ order. If you gave the agent newer instructions, open the chat. If the risk is
 High, read the code. Deciding from the page alone means trusting the evidence
 someone else gathered.
 
-## What both readers missed on #1697
+## What the record shows on #1697
 
 In a blind test, one AI reader wanted the chat to confirm a decision on #1697.
 That reader saw an archived review we included by mistake. A fresh reader saw
 the corrected snapshot and wanted the diff. We can’t tell whether the extra
 review affected the first choice.
 
-Neither reader anticipated the Windows failure. The PR added a test file that
+Neither recorded answer mentioned the Windows failure. The PR added a test file that
 failed in every full Windows run. [#1744](https://github.com/shakacode/shaka/pull/1744)
 later put that file on the known-failures list. It still ran, but a failure
 no longer failed the suite.
