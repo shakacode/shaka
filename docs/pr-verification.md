@@ -51,8 +51,8 @@ decision; they do not settle every product choice or prove every claim.
 Read the PR before you open the agent’s chat. Pause as soon as you find a reason
 to hold the PR. Before approving or merging, finish the checks below.
 
-1. **Who acts next?** Answer **Decisions to make** or follow the banner’s
-   **Next** line. Hold drafts and unresolved questions.
+1. **Is the work on hold?** Look for a draft, a banner or **Decisions to make**.
+   Pause the merge. Verify the source and current state before acting on a request.
 2. **Is the recommendation current?** In this PR’s GitHub conversation, find
    the newest [checkpoint report](reference/pr-record.md#checkpoint) from
    [an account whose checkpoints count](settings.md#require-a-shaka-checkpoint-before-merge).
@@ -67,7 +67,8 @@ to hold the PR. Before approving or merging, finish the checks below.
    to the latest commit. Ask for missing evidence. Wait for required checks
    to pass and investigate failures. Before relying on `shaka/evidence`,
    [check which PR and description edit it covers](settings.md#what-the-check-does-not-prove).
-   Confirm each merge limitation is resolved.
+   For each **Merge limitation**, verify the fix or explicit acceptance by
+   someone with authority. Hold the PR if the gap remains open.
 5. **Can you accept the risk?** Read the verdict, **Weakest claim** and **Next
    check**. Wait for an unfinished assessment. For an [explicit opt-out](settings.md#checkpoint),
    confirm the reason and authorization, then check the remaining requirements.

@@ -38,8 +38,7 @@ We added a second round and a separate exercise with diffs after round 1.
   choice as a miss if a repair followed. Count a hold as a catch only when its
   reason identified the later problem.
 - **Reported outcomes** — We counted later fixes, reversions and quarantines
-  through `7e9c88ba`, including work deliberately deferred. We report these as
-  later problems because they include accepted trade-offs. A “no” means we
+  through `7e9c88ba`, including work deliberately deferred. A “no” means we
   found no qualifying follow-up.
 
 The four-point rule under test: rely on the PR when it has no **Decisions to make**
@@ -110,6 +109,8 @@ What each later PR says:
 
 - [#1716](https://github.com/shakacode/shaka/pull/1716) split #1700’s test
   file and listed two of the three resulting files as known Windows failures.
+  Its [checkpoint](https://github.com/shakacode/shaka/pull/1716#issuecomment-8064998015)
+  puts 13 of the 22 tests in those two files.
 - #1744: the test file that came with #1697 failed in every full Windows run.
 - [#1740](https://github.com/shakacode/shaka/pull/1740): PR checks waited for
   runners while all 20 shared job slots were busy. It capped manual Windows
@@ -185,7 +186,8 @@ file that later failed on Windows. This arm is exploratory: four PRs, one reader
 - The 12 main cases merged December 19–28 UTC. Follow-up ended January 1 UTC.
 - Of nine cases selected for a chat comparison after round 1, the agent read
   the last eight messages for just two, knowing the outcomes.
-- A "later problem" includes limits the PR named and deferred on purpose. Those are
-  accepted trade-offs, not mistakes.
+- A “later problem” includes limits the PR named and deferred on purpose.
+  We counted a documented deferral even when we couldn’t confirm whether
+  the maintainer had explicitly accepted it.
 - Packets, scripts, and raw reader reports were kept outside the repository and are
   not published. The tables above are the record.

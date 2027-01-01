@@ -42,8 +42,8 @@ found errors. No human reader took the test or timed the reading order.*
   [What is enforced](../workflow.md#what-is-enforced) say exactly what it checks.
 - **The agent supplies the meaning.** Whether the reasons are true, the checks
   reach the risk, and the listed steps are complete is the agent's word. A reviewer
-  writes the checkpoint's verdict. The agent that wrote the PR adds the
-  recommendation you see on the top line.
+  writes the checkpoint’s verdict. The task owner records a recommendation in
+  that checkpoint. Shaka displays it in the description.
 
 A description can lag behind the work. On [#1655](https://github.com/shakacode/shaka/pull/1655),
 it still said **Checkpoint: Not published yet** when the PR merged. The
