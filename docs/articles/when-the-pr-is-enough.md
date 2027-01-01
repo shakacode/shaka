@@ -60,21 +60,23 @@ The sample was 12 PRs merged into Shaka's own repository in late December 2026.
 Eight came from a seeded random draw. Four were picked because a later PR repaired
 them. Three earlier snapshots of unmerged PRs with open decisions were mixed in.
 
-The first round had errors. Two outcomes were wrong, and three packets showed an archived
-review in place of the current one. A second round fixed the materials and used fresh
+The first round had errors. One outcome was wrong, and three packets showed an
+archived review in place of the current one. A second round fixed the materials and used fresh
 readers. The [test record](https://github.com/shakacode/shaka/blob/main/eval/reports/pr-sufficiency-blind-test.md)
 has the protocol, every correction, and both rounds.
 
 | | Round 1 | Round 2 |
 | --- | --- | --- |
 | Random PRs where the reader chose merge | 4 of 8 | 5 of 8 |
-| Of those, later needed a fix | 0 | 0 |
+| Of those, later needed a fix | 0 or 1 | 0 or 1 |
 | Random PRs where the reader held back | 4 of 8 | 3 of 8 |
 | Of those, later needed a fix | 1 | 1 |
 | Snapshots with an open decision, not merged | 3 of 3 | 3 of 3 |
 
-Only one random PR later needed a fix, so these rows cannot show whether holding
-back helps. The four picked PRs all needed one, and readers chose merge for two of
+The "0 or 1" is one disputed PR, [#1699](https://github.com/shakacode/shaka/pull/1699).
+The agent rescored it as needing no fix after seeing that readers had chosen merge
+for it twice, so both counts are shown. Either way, too few random PRs needed a fix
+for these rows to show whether holding back helps. The four picked PRs all needed one, and readers chose merge for two of
 them in round 1 and three in round 2.
 
 Across both rounds, readers of the 12 merged PRs chose merge 14 times, the diff 5

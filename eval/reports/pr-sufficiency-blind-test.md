@@ -51,19 +51,27 @@ The three reviewers found these errors, and each was confirmed.
    gave them away.
 6. No raw reader output was saved.
 7. #1701's limit was first scored as not named. The PR's Summary names it.
-8. #1699 was scored as a later problem because #1804 changed the same feature. The
-   gap #1804 closed existed before #1699: agents already retyped the skill list at
-   every update. By the protocol that is an extension, so #1699 is `clean`.
 
 Round 2 fixed items 2 to 6 and used fresh readers and a new packet order. Both rounds
 are reported. Round 1 readers saw the flawed packets.
+
+## One outcome is disputed
+
+#1699 was first scored as a later problem, because
+[#1804](https://github.com/shakacode/shaka/pull/1804) later changed the same feature.
+The agent rescored it `clean` after both reader rounds, knowing readers had chosen
+merge for it twice. One reviewer had asked for the score to be reconsidered. The
+argument for `clean`: the gap #1804 closed existed before #1699, because agents
+already retyped the skill list at every update. The argument against: #1804 replaced
+lines #1699 added. The tables below score it `clean` and give the other count
+beside it.
 
 ## Results
 
 | PR | Stratum | Risk | Later problem | Round 1 | Round 2 |
 | --- | --- | --- | --- | --- | --- |
 | [#1769](https://github.com/shakacode/shaka/pull/1769) | random | High | no | ask | merge |
-| [#1699](https://github.com/shakacode/shaka/pull/1699) | random | High | no | merge | merge |
+| [#1699](https://github.com/shakacode/shaka/pull/1699) | random | High | disputed | merge | merge |
 | [#1741](https://github.com/shakacode/shaka/pull/1741) | random | High | no | ask | read-diff |
 | [#1762](https://github.com/shakacode/shaka/pull/1762) | random | High | no | merge | merge |
 | [#1751](https://github.com/shakacode/shaka/pull/1751) | random | High | no | read-diff | read-diff |
@@ -90,12 +98,12 @@ What each later PR says:
 - [#1788](https://github.com/shakacode/shaka/pull/1788): a clean review after a
   rebase hid earlier rounds, the limit #1701 named.
 
-**Random stratum, 8 PRs, 1 with a later problem:**
+**Random stratum, 8 PRs, 1 with a later problem, or 2 if #1699 counts:**
 
 | Round | Merge | Not merge |
 | --- | --- | --- |
-| 1 | 4, none with a later problem | 4, of which 1 had a later problem |
-| 2 | 5, none with a later problem | 3, of which 1 had a later problem |
+| 1 | 4, none with a later problem (1 if #1699 counts) | 4, of which 1 had a later problem |
+| 2 | 5, none with a later problem (1 if #1699 counts) | 3, of which 1 had a later problem |
 
 **Later-fix stratum, 4 PRs, all with a later problem:** readers chose merge for 2 in
 round 1 and 3 in round 2.
@@ -115,7 +123,7 @@ Across both rounds and all 12 merged PRs:
   the banner, the open decision, or the draft state with its question. In round 1
   the packet format also gave these snapshots away.
 - In round 2, readers answered yes to all four rule points for 9 PRs. Four of those
-  9 had a later problem, and 1 of the other 3 did.
+  9 had a later problem, or five if #1699 counts, and 1 of the other 3 did.
 
 **All 121 merged PRs, by script:**
 
@@ -136,7 +144,8 @@ Across both rounds and all 12 merged PRs:
 
 One fresh reader each got the page and the merged diff for #1697 and #1700, and for
 the clean #1699 and #1645, and listed the three most likely failures. Neither top
-prediction for #1697 or #1700 matched its later problem. The #1697 reader's third item named the test
+prediction for #1697 or #1700 matched its later problem, and the #1699 reader did
+not predict what #1804 changed. The #1697 reader's third item named the test
 file that later failed on Windows. This arm is exploratory: four PRs, one reader each.
 
 ## Limits
