@@ -41,7 +41,8 @@ module Shaka
       return unless @options.fetch(:capture_usage, true)
 
       # Claude's result has no time of its own.
-      scoped = { 'timestamp' => Time.now.utc.iso8601 }.merge(result, 'shaka_usage_scope' => 'independent_call')
+      scoped = result.merge('shaka_usage_scope' => 'independent_call',
+                            'timestamp' => result['timestamp'] || Time.now.utc.iso8601(3))
       @options[:usage] = save_usage(JSON.generate(scoped))
     end
 

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'time'
 require_relative 'claude_iterations'
-require_relative 'claude_print_interval'
 require_relative 'claude_print_models'
 require_relative 'response_count'
 
@@ -23,12 +23,22 @@ module Shaka
 
     def print_snapshot(identity, record)
       { identity => { 'response_id' => identity, 'turn_id' => identity, 'timestamp' => record['timestamp'],
-                      'started_at' => ClaudePrintInterval.started_at(record), 'aggregate' => true,
+                      'started_at' => print_start(record), 'aggregate' => true,
                       'configuration' => ['anthropic', 'UNKNOWN', print_model(record), record['effort']],
                       'billing_mode' => speed(record['usage']), 'usage' => print_tokens(record) } }
     end
 
     def print_model(record) = ClaudePrintResult.routed_model(record)
+
+    # The result records how long the call took, and Shaka stamps its end.
+    def print_start(record)
+      ended, duration = record.values_at('timestamp', 'duration_ms')
+      return unless ended.is_a?(String) && duration.is_a?(Integer) && duration >= 0
+
+      (Time.iso8601(ended) - Rational(duration, 1000)).utc.iso8601(3)
+    rescue ArgumentError
+      nil
+    end
 
     def read(file)
       File.open(file, encoding: 'UTF-8') do |io|

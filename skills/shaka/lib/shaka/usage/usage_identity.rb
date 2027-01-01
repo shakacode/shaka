@@ -11,7 +11,11 @@ module Shaka
     private
 
     def timestamps
-      @responses.flat_map { |record| record.values_at('started_at', 'timestamp') }.filter_map { |stamp| utc(stamp) }
+      @responses.flat_map do |record|
+        ended = utc(record['timestamp'])
+        # A start is worked out from the end, so a refused or conflicting end leaves no interval.
+        ended ? [utc(record['started_at']), ended].compact : []
+      end
     end
 
     def utc(stamp)

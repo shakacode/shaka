@@ -3,15 +3,16 @@
 module Shaka
   # Names the models a Claude CLI result used.
   module ClaudePrintModels
-    # A multi-entry token aggregate has no single model that can safely price it, so it names them all.
-    # No rate card lists the joined name.
+    # Tokens that several different models share cannot be priced at one model's rate, so the route joins
+    # their names, which no rate card lists. Entries that all name one model keep that name and its rate.
     def routed_model(record)
       return unless record.is_a?(Hash)
 
       usage = record['modelUsage']
-      return joined_models(usage) if usage.is_a?(Hash) && usage.size > 1
+      direct = present_name(record['model'])
+      return aggregate_models(usage, direct)&.join('+') if usage.is_a?(Hash) && usage.size > 1
 
-      present_name(record['model']) || model_usage(usage)
+      direct || model_usage(usage)
     end
 
     # Aggregate usage describes the whole review; preserve partial model evidence explicitly.
@@ -27,9 +28,10 @@ module Shaka
 
     private
 
-    def joined_models(usage)
+    # Every model of a multi-entry result, or nil when an entry names none.
+    def aggregate_models(usage, direct)
       models = canonical_models(usage)
-      models.uniq.sort.join('+') if models.all?
+      (models + [canonical_direct_model(direct, usage)]).compact.uniq.sort if models.all?
     end
 
     def model_usage(usage)
@@ -50,11 +52,8 @@ module Shaka
     end
 
     def aggregate_model_attribution(usage, direct)
-      models = canonical_models(usage)
-      return incomplete_model_attribution(direct) if models.any?(&:nil?)
-
-      direct = canonical_direct_model(direct, usage)
-      shared((models + [direct]).compact)
+      models = aggregate_models(usage, direct)
+      models ? shared(models) : incomplete_model_attribution(direct)
     end
 
     def canonical_direct_model(direct, usage)
