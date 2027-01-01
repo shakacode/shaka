@@ -4,7 +4,7 @@ require_relative 'test_helper'
 require 'shaka/publication/publication'
 
 PENDING_STATS = 'low - AI spend: UNKNOWN'
-MODEL_AND_STATS = "#{PENDING_STATS}\n\n[Code Walkthrough]".freeze
+MODEL_AND_STATS = "#{PENDING_STATS}\n\n#{BUG_FIX} · [Code Walkthrough]".freeze
 
 PUBLIC_PROVENANCE = { 'task_source' => 'description', 'initial_prompt' => 'EXCLUDED',
                       'requested_model' => 'gpt-5.6-terra', 'requested_effort' => 'medium',
@@ -303,7 +303,7 @@ class PublicationWalkthroughLinkTest < Minitest::Test
   def test_a_description_without_a_walkthrough_link_leaves_no_placeholder_by_default
     rendered = render(walkthrough: nil)
 
-    assert_includes rendered, "low - AI spend: UNKNOWN\n\nCheckpoint: _Not published yet._"
+    assert_includes rendered, "low - AI spend: UNKNOWN\n\n#{BUG_FIX} · Checkpoint: _Not published yet._"
     refute_includes rendered, '[Code Walkthrough]('
     refute_includes rendered, '## Code Walkthrough'
   end
@@ -311,7 +311,7 @@ class PublicationWalkthroughLinkTest < Minitest::Test
   def test_a_blank_walkthrough_link_leaves_no_placeholder_by_default
     rendered = render(walkthrough: '  ')
 
-    assert_includes rendered, "low - AI spend: UNKNOWN\n\nCheckpoint: _Not published yet._"
+    assert_includes rendered, "low - AI spend: UNKNOWN\n\n#{BUG_FIX} · Checkpoint: _Not published yet._"
     refute_includes rendered, '[Code Walkthrough]('
     refute_includes rendered, '## Code Walkthrough'
   end
@@ -1000,7 +1000,8 @@ end
 
 RECOMMENDATION_LEAD = [
   PENDING_STATS,
-  '**Recommendation: Revise before merge** · ⚪ **Risk: not rated yet** · Checkpoint: _Not published yet._',
+  "**Recommendation: Revise before merge** · #{BUG_FIX} · ⚪ **Risk: not rated yet** · " \
+  'Checkpoint: _Not published yet._',
   '**Next:** Justin: choose the simpler parser before another review round.',
   "## Summary\n\nReview the current result."
 ].join("\n\n").freeze
@@ -1041,7 +1042,7 @@ class PublicationCheckpointTest < Minitest::Test
     data['checkpoint'].delete('recommendation')
     body = Shaka::Publication.description(data, nil, PULL)
     assert_includes body, "<!-- shaka:decisions -->\n## Decisions to make<a id=\"decisions-to-make\"></a>\n\n" \
-                          "- Keep the parser?\n\nCheckpoint: _Not published yet._\n\n**Next:**"
+                          "- Keep the parser?\n\n#{BUG_FIX} · Checkpoint: _Not published yet._\n\n**Next:**"
     assert_operator body.index('## Decisions to make'), :<, body.index('Review the current result.')
     refute_includes body, 'Recommendation'
   end
@@ -1083,7 +1084,8 @@ class PublicationCheckpointTest < Minitest::Test
     data = content
     data['checkpoint'].delete('recommendation')
     body = Shaka::Publication.description(data, nil, PULL)
-    assert_includes body, '**No recommendation yet** · ⚪ **Risk: not rated yet** · Checkpoint: _Not published yet._'
+    assert_includes body, "**No recommendation yet** · #{BUG_FIX} · ⚪ **Risk: not rated yet** · " \
+                          'Checkpoint: _Not published yet._'
     refute_includes body, 'Recommendation:'
   end
 

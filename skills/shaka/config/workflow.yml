@@ -625,6 +625,13 @@ phases:
         `scope`, GitHub's file/line counts, and path-based buckets. When a few files or ranges need
         more care than the rest, list them in `review_focus`, each with `path`, a one-line `reason`, and
         optional `from` with `to` or `block` as `code_links` take them.
+        Set the required `intent.change_type`, which the helper shows beside the recommendation, by the reason in `why`,
+        not the files changed: `bug fix for end users`, `bug fix for admins`,
+        `enhancement for end users`, `enhancement for admins`, `maintenance: tech debt`,
+        `maintenance: dependencies`, `maintenance: tests and CI`, `maintenance: operations`
+        (releases, settings, infrastructure), or `documentation`. Admins run or configure the
+        product; a change others notice too is for end users, and one that neither group notices is
+        maintenance or documentation.
         Supply `intent.user_impact` for every description. In one line under Why, say what
         changes for the product’s users. If no change is expected, say so and name what the
         tests you ran cover. If you ran no tests, say what you verified.

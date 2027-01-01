@@ -116,10 +116,13 @@ USAGE_RECORD = { 'host' => 'claude-code', 'sources' => ['s1'], 'responses' => ['
                  'from' => '2026-09-14T12:00:00Z', 'to' => '2026-09-14T13:00:00Z' }.freeze
 
 # What every description states about its purpose and proof; tests replace a field to exercise it.
-INTENT = { 'why' => 'Review comments showed rebased commits as plain text.',
+INTENT = { 'change_type' => 'bug fix for end users',
+           'why' => 'Review comments showed rebased commits as plain text.',
            'scope' => 'Commit links in local review comments.',
            'leaves_out' => 'The closing attestation line.',
            'safe_because' => 'A copy must make the identical change.' }.freeze
+# How a description names INTENT's kind of change.
+BUG_FIX = '🐛 **Bug fix for end users**'
 VERIFICATION = { 'checks' => ['Ran `bin/validate`: all tests passed.'],
                  'not_verified' => 'Nothing.' }.freeze
 # The checkpoint reviewer's judgment of whether that proof covers the intent.

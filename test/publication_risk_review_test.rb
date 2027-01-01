@@ -30,7 +30,7 @@ class PublicationRiskReviewTest < Minitest::Test
   def test_the_level_leads_and_the_section_sits_between_intent_and_verification
     rendered = render(risk: HIGH)
 
-    assert_includes rendered, '**Recommendation: Merge** · 🔴 **Risk: High** · [Code Walkthrough]('
+    assert_includes rendered, "**Recommendation: Merge** · #{BUG_FIX} · 🔴 **Risk: High** · [Code Walkthrough]("
     intent, risk, verification = ['## Intent', '## Risk and review', '## Verification'].map do |heading|
       rendered.index(heading)
     end
@@ -66,7 +66,7 @@ class PublicationRiskReviewTest < Minitest::Test
     low = HIGH.merge('rating' => 'low', 'level' => 'low', 'reasons' => ['Only tests change.'])
     rendered = render(risk: low, focus: [])
 
-    assert_includes rendered, '**Recommendation: Merge** · 🟢 **Risk: Low** · '
+    assert_includes rendered, "**Recommendation: Merge** · #{BUG_FIX} · 🟢 **Risk: Low** · "
     assert_includes section(rendered), "## Risk and review\n\n🟢 **Low risk**\n\n" \
                                        "<details>\n<summary>Why low, from the checkpoint</summary>\n\n" \
                                        "- Only tests change.\n\n</details>"
@@ -89,7 +89,7 @@ class PublicationRiskReviewTest < Minitest::Test
   def test_before_the_checkpoint_rates_the_head_the_flagged_code_still_shows
     rendered = render(risk: nil)
 
-    assert_includes rendered, '**Recommendation: Merge** · ⚪ **Risk: not rated yet** · '
+    assert_includes rendered, "**Recommendation: Merge** · #{BUG_FIX} · ⚪ **Risk: not rated yet** · "
     assert_equal "## Risk and review\n\n⚪ **Not rated yet.** No published checkpoint rates this commit.\n\n" \
                  "**Flagged by the implementer:**\n- `lib/merge.rb`, compares the queue base before submitting.",
                  section(rendered)
@@ -113,7 +113,7 @@ class PublicationRiskReviewTest < Minitest::Test
   def test_a_level_from_the_default_areas_leads_and_says_which_areas_it_checked
     rendered = render(risk: HIGH.merge('default_areas' => true))
 
-    assert_includes rendered, '**Recommendation: Merge** · 🔴 **Risk: High** · '
+    assert_includes rendered, "**Recommendation: Merge** · #{BUG_FIX} · 🔴 **Risk: High** · "
     assert_includes section(rendered), "**High risk**\n\n#{Shaka::RiskReview::DEFAULT_AREAS}\n\n" \
                                        '**Flagged by the implementer:**'
     refute_includes render(risk: HIGH), Shaka::RiskReview::DEFAULT_AREAS

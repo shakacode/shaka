@@ -81,7 +81,8 @@ class CliPublisherAttributionTest < Minitest::Test
       run_publication(environment) do |dir, output, error, status|
         assert_predicate status, :success?, "#{output}\n#{error}"
         body = File.read(File.join(dir, 'published.md'))
-        assert_match(/🤖 Claude Code · Anthropic · claude-opus-5-5 · medium - AI spend: \S+\n\nCheckpoint: /, body)
+        assert_match(/🤖 Claude Code · Anthropic · claude-opus-5-5 · medium - AI spend: \S+\n\n🐛 .+ · Checkpoint: /,
+                     body)
         assert_includes body, '| Active model / effort | claude-opus-5-5 / medium |'
       end
     end
