@@ -216,6 +216,7 @@ writing there, say so in your prompt, or in `AGENTS.md` for every task.
 ## Resume unfinished work
 
 To return to the original chat, open **🤙 Shaka details** in the PR description.
+If it starts with **Open this chat in T3 Code**, click that link.
 When a **Chat link** block appears first, copy it and paste it into your browser's
 address bar on the machine that holds the chat. When Shaka knows the machine, the
 label names it, as in **Chat link on `laptop`**. If the PR shows a **Chat name**

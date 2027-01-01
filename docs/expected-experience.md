@@ -31,9 +31,10 @@ to request revisions, provide missing access, or merge.
 ## Interrupted work
 
 Return to the original chat. Under **Shaka metrics** in the PR description, open
-**🤙 Shaka details**. When a **Chat link** block appears first, copy it and paste
+**🤙 Shaka details**. If it starts with **Open this chat in T3 Code**, click
+that link. When a **Chat link** block appears first, copy it and paste
 it into your browser's address bar on the machine that holds the chat. GitHub
-doesn't link app addresses. If the PR shows a **Chat name** block, copy it into
+doesn't link those app addresses. If the PR shows a **Chat name** block, copy it into
 your app's chat search, such as `Cmd+K`. The labels name the machine when known,
 as in **Chat link on `laptop`**. **Chat name** also names the coding tool when known, as in
 **Chat name in `Antigravity` on `laptop`**. If neither block appears, read

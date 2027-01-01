@@ -64,8 +64,12 @@ publication. If the ID or readback is unavailable, follow the
 [WIP title fallback](delivery.md#recover-an-unfinished-pr).
 
 For issue starts and PRs, use `T3 Code` for the host in WIP Owner.
-Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
-from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be verified.
+Set Chat link (`wip.thread`) to `https://app.t3.codes/threads/ENVIRONMENT_ID/THREAD_ID`,
+with both IDs copied from the `t3-thread://v2/ENVIRONMENT_ID/THREAD_ID` target of
+`thread.link` in that `t3_thread_read` result. Write each `:` in an ID as `%3A`.
+If the readback fails, reuse the link the PR already shows for this thread, or use
+`UNKNOWN` when it shows none. Also use `UNKNOWN` when `T3CODE_THREAD_ID` is empty or
+the installed helper refuses the address.
 
 ## Take over work
 
