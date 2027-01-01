@@ -42,16 +42,18 @@ module Shaka
       compare_thread(published, thread_observation)
     end
 
+    # Whether this session could publish the link: a T3 Code link belongs only to its own T3 Code thread.
     def supported_thread?(value)
-      return WipSession.t3_link?(value) && T3Code.calling_thread_link?(value, @environment) if @t3_code
+      t3_link = WipSession.t3_link?(value)
+      return t3_link && T3Code.calling_thread_link?(value, @environment) if @t3_code
 
-      host_label != 'Antigravity'
+      host_label.nil? || (host_label != 'Antigravity' && !t3_link)
     end
 
     def unsupported_thread_message
-      return 'WIP chat link is not the calling T3 Code thread. Publish UNKNOWN.' if @t3_code
+      return WipSession.unsupported_antigravity_message if host_label == 'Antigravity'
 
-      WipSession.unsupported_antigravity_message
+      'WIP chat link is not the calling T3 Code thread. Publish UNKNOWN.'
     end
 
     def compare_alias(published, observed)
@@ -213,9 +215,7 @@ module Shaka
     end
 
     def retired_thread?(value)
-      return !self.class.t3_link?(value) if @t3_code
-
-      host_label == 'Antigravity' || self.class.legacy_antigravity_link?(value)
+      !supported_thread?(value) || self.class.legacy_antigravity_link?(value)
     end
 
     def same_owner?
