@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'cli_required_labels_fixture'
+require 'shaka/task_qa'
 
 # A repository that chose when QA tests a flagged PR.
 module QaTimingFixture
@@ -34,6 +35,29 @@ class CliPostMergeQaTest < Minitest::Test
         assert_path_exists mutation, error
         assert_equal added, File.exist?(written) && File.read(written).include?('qa-required')
       end
+    end
+  end
+
+  def test_a_label_removed_while_the_gates_run_is_back_before_the_merge
+    removed = "labels.reject! { |label| label['name'] == 'qa-required' } if File.exist?(ENV.fetch('REMOVED'))\n"
+    on_checks = "File.write(ENV.fetch('REMOVED'), '') if ARGV[0, 2] == %w[pr checks]\n"
+    with_timing('after_merge', prefix: on_checks) do |root, ref, mutation|
+      gh = File.join(root, 'fake-bin', 'gh')
+      File.write(gh, File.read(gh).sub("pull['labels'] =") { "#{removed}pull['labels'] =" })
+      env = { 'REMOVED' => File.join(root, 'removed'), 'ATTENTION_LABEL' => File.join(root, 'label-write') }
+      _, error, = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: 'qa-required').merge(env))
+
+      assert_path_exists mutation, error
+      assert_includes File.read(env.fetch('ATTENTION_LABEL')), 'qa-required'
+    end
+  end
+
+  def test_a_hold_selected_outside_the_team_settings_cannot_use_the_qa_label
+    with_timing('after_merge') do |root, ref, _mutation|
+      error = assert_raises(Shaka::Error) do
+        Shaka::TaskQa.policy(nil, root:, ref:, hold: Shaka::MergeHold.new(['QA-Required']))
+      end
+      assert_includes error.message, 'after_merge'
     end
   end
 

@@ -367,8 +367,8 @@ merge:
 
 Flag a task the same way with either value: put `qa-required` on the linked issue or ask for QA in the
 initial prompt. QA finds its work with the search `is:merged label:qa-required`. When a change passes, QA
-replaces `qa-required` with `qa-approved`, which takes it off the list. Shaka does not read either label
-with `after_merge`, and `qa-required` cannot also be a [hold label](#mergehold_labels).
+replaces `qa-required` with `qa-approved`, which takes it off the list. Shaka never waits for
+either label with `after_merge`, and `qa-required` cannot also be a [hold label](#mergehold_labels).
 
 Only the QA wait changes. Reviews, required checks, hold labels, size limits, and `ask` or `auto` still
 decide whether a PR merges. Shaka reads the value from the team's default branch, so individual settings

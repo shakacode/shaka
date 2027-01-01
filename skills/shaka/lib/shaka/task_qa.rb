@@ -18,15 +18,23 @@ module Shaka
 
     # What a flagged PR owes before merge: the approval labels, or nothing when the team checks QA afterwards.
     def self.policy(github, root:, ref:, hold: nil)
-      return PostMergeQa.new(github) if after_merge?(root:, ref:)
+      if after_merge?(root:, ref:)
+        # A settings preview can name holds the team's own settings refuse.
+        raise Error, "Selected hold label #{ISSUE_LABEL.inspect} conflicts with merge.qa_timing: after_merge." if
+          hold&.label([ISSUE_LABEL])
+
+        return PostMergeQa.new(github)
+      end
 
       MergeRequiredLabels.new(github, approval_names(root:, ref:, hold:))
     end
 
-    # Without a trusted ref the team's timing is unknown, so only the record is written.
+    # Without a trusted ref the team's timing is unknown, so only the record is written and the report says so.
     def self.record(github, root:, head: nil, ref: nil)
       after_merge = ref && after_merge?(root:, ref:)
       recorded = new(github).record!(head)
+      return recorded.merge('labelUnchecked' => 'Pass --ref to label a PR whose QA follows the merge.') unless ref
+
       after_merge ? recorded.merge(PostMergeQa.new(github).label!) : recorded
     end
 

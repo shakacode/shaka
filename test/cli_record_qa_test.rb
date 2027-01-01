@@ -68,7 +68,7 @@ class CliRecordQaTest < Minitest::Test
 
       refute_path_exists marker
       assert_predicate status, :success?, error
-      assert_equal({ 'qaRequired' => true, 'head' => HEAD }, JSON.parse(output))
+      assert_recording_report(output)
       assert_path_exists env.fetch('QA_LATE_RECORD')
     end
   end
@@ -105,10 +105,17 @@ class CliRecordQaTest < Minitest::Test
     File.write(command, "#!/usr/bin/env ruby\nFile.write(#{marker.inspect}, 'ran')\nexit 29\n")
   end
 
+  # No --ref names the team's settings, so the report says the label was not considered.
+  def assert_recording_report(output)
+    report = JSON.parse(output)
+    assert_equal({ 'qaRequired' => true, 'head' => HEAD }, report.except('labelUnchecked'))
+    assert_includes report.fetch('labelUnchecked'), '--ref'
+  end
+
   def assert_recorded(root, env)
     output, error, status = record(root, HEAD, env)
 
     assert_predicate status, :success?, error
-    assert_equal({ 'qaRequired' => true, 'head' => HEAD }, JSON.parse(output))
+    assert_recording_report(output)
   end
 end
