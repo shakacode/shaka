@@ -61,6 +61,8 @@ still apply. If GitHub auto-merge is already on or the PR is queued,
 Read what Shaka verified. If a CSV export lost dates, for example, compare
 the same export before and after the fix. Check the remaining questions,
 review threads and [required checks](settings.md#require-a-shaka-checkpoint-before-merge).
+[Decide from the PR](pr-verification.md#decide-from-the-pr) gives a reading order
+and says when to open the chat or the code.
 
 Match the commit in Shaka’s handoff to GitHub’s latest commit. If they
 differ, ask Shaka to recheck the PR before merging.

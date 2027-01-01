@@ -53,6 +53,59 @@ To get a walkthrough, ask the agent for one; see [`walkthrough.publish`](setting
 Evidence should cover the version you're reviewing. Passing checks support a
 decision; they do not settle every product choice or prove every claim.
 
+## Decide from the PR
+
+Read the PR before you open the agent’s chat. It usually tells you whether the work
+is waiting on you. Stop at the first step that gives you a reason to.
+
+1. **A banner or Decisions to make.** The agent needs an answer. Give it in the
+   chat. A draft PR is not ready either.
+2. **The top line.** Look for **Recommendation: Merge** and the **Risk**. **No
+   recommendation yet** means the agent has not recorded one for this commit. Open
+   **Checkpoint** to see what the reviewer said.
+3. **The commit.** Compare the commit in the checkpoint’s heading with GitHub’s
+   latest commit. The description is not rewritten when someone pushes. If they
+   differ, ask the agent to recheck.
+4. **The checks.** Read the reason for any failure. The agent’s explanation is a
+   claim you have to accept or test.
+5. **Summary and Intent.** Check that **Why** matches what you asked for. Read
+   **Safe because**, **Leaves out**, and any limit the Summary lists.
+6. **Verification.** **Not verified** and **Merge limitations** name what is
+   unproven. `UNKNOWN` beside **Validation and review** means no results were
+   recorded for this commit.
+7. **Checkpoint.** Read **Weakest claim** and **Next check**. Decide whether you can
+   accept that gap. If it lists a decision as yours, confirm you made it.
+8. **Before and after merge.** Note any step that is yours.
+
+Open the chat when you need something the PR cannot hold:
+
+- You gave instructions in the chat after the description was last published.
+- The PR records a decision as yours and you do not remember making it.
+- The PR says the agent is still working, or you want to know whether it plans to
+  rebase or revise.
+- You are ready to answer, redirect, or approve.
+
+Read the code, starting with the files under **Risk and review**, when:
+
+- The risk is High.
+- The change rewrites a check or rule that protects merging.
+- A check failed, or validation is `UNKNOWN` for this commit.
+- The weakest claim is the thing the PR exists to prove.
+
+Look outside the PR for what no description can know: whether the branch now
+conflicts, whether another PR already fixed the problem, and whether your deploy
+pipeline is healthy. GitHub’s merge box shows conflicts.
+
+To settle one open point without reading the whole chat, ask in it:
+
+```text
+Answer from the PR and your checks only: did the Windows suite run on the latest commit, and what failed
+```
+
+Deciding this way means trusting the evidence, not reviewing the code. Tests and
+reviews miss problems. [When is the PR enough?](articles/when-the-pr-is-enough.md)
+reports a small test of this reading order, including what it missed.
+
 ## Walk through the code together
 
 Ask for an interactive walkthrough when you want to understand a PR before deciding —
