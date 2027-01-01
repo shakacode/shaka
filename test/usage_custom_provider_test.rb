@@ -84,18 +84,18 @@ class UsageCustomProviderTest < Minitest::Test
   # Break: the issue's first scenario showed `$0.16+`, which reads as review cost plus a little.
   def test_an_unpriced_implementation_is_named_in_the_headline
     shown = estimate(record('implementation', IMPLEMENTATION), record('review', REVIEW))
-    assert_equal '$0.16+ (implementation cost UNKNOWN)', shown
+    assert_equal '$0.16+ (implementation cost not counted)', shown
   end
 
   def test_a_partly_priced_implementation_is_named_in_the_headline
     partial = IMPLEMENTATION.merge('usd' => '$0.2 (partial)')
     shown = estimate(record('implementation', partial), record('review', REVIEW))
-    assert_equal '$0.36+ (implementation cost UNKNOWN)', shown
+    assert_equal '$0.36+ (some implementation cost not counted)', shown
   end
 
   # Break: the issue's second scenario showed `$0.16` with no sign that implementation was missing.
   def test_a_missing_implementation_report_is_named_in_the_headline
-    assert_equal '$0.16+ (implementation cost UNKNOWN)', estimate(record('review', REVIEW))
+    assert_equal '$0.16+ (implementation cost not counted)', estimate(record('review', REVIEW))
   end
 
   # Break: a carried report from before the table hid that implementation was not counted.
@@ -104,14 +104,14 @@ class UsageCustomProviderTest < Minitest::Test
               "| USD estimate | UNKNOWN |\n#{Shaka::UsageRecords::END_MARK}"
     shown = Shaka::UsageDetails.new('note' => '', 'records' => [record('review', REVIEW)], 'carried' => earlier)
                                .detail.fetch('estimate')
-    assert_equal '$0.16+ (implementation cost UNKNOWN)', shown
+    assert_equal '$0.16+ (implementation cost not counted)', shown
   end
 
   # Shared planning may hold implementation, but its roles are not read, so the total stays flagged.
   def test_shared_planning_alone_leaves_implementation_flagged
     shared = IMPLEMENTATION.merge('label' => 'gpt-6.2-sol shared-planning', 'usd' => '$0.200000')
     shown = estimate(record('shared-planning', shared), record('review', REVIEW))
-    assert_equal '$0.36+ (implementation cost UNKNOWN)', shown
+    assert_equal '$0.36+ (implementation cost not counted)', shown
   end
 
   def test_a_wholly_unpriced_pr_stays_unknown

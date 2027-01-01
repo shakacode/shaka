@@ -6,6 +6,7 @@ require_relative '../usage/usage_records'
 require_relative 'text'
 require_relative 'usage_rows'
 require_relative 'usage_pricing'
+require_relative 'implementation_gap'
 
 module Shaka
   # Checks each usage column is the flat, single-line record `shaka usage --format json` prints.
@@ -150,7 +151,8 @@ module Shaka
       total = rows.summary&.delete_suffix(' estimated')
       return 'UNKNOWN' unless total
 
-      implementation_counted?(columns) ? total : "#{total.delete_suffix('+')}+ (implementation cost UNKNOWN)"
+      missing = missing_implementation(columns)
+      missing ? "#{total.delete_suffix('+')}+ (#{missing})" : total
     end
 
     # A report from before the table is listed below it and not counted in the total.
@@ -174,11 +176,12 @@ module Shaka
 
     include UsageColumnCheck
     include UsageCoverage
+    include ImplementationGap
 
     SUMMARY = 'Usage and cost'
     GUIDE = '[Understand the columns and accounting rules](https://shaka.shakacode.com/docs/reference/usage-and-cost).'
     REQUIRED = %w[note records].freeze
-    OPTIONAL = %w[carried council_partial].freeze
+    OPTIONAL = %w[carried council_partial implementation_gap].freeze
     # Each record's columns ride in a comment, so a later publish can put them back in the table.
     HIDDEN = /^<!-- usage-columns (.*) -->$/
 
@@ -213,6 +216,11 @@ module Shaka
       @note = note(@spec['note'])
       @carried = carried_blocks
       @reports = carried_reports + records
+      coverage_gaps
+    end
+
+    def coverage_gaps
+      @reports = with_implementation_gap(@reports)
       council_coverage
     end
 

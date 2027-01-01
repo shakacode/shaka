@@ -6,10 +6,17 @@ cover part of a session, omit tools, or lack attribution to individual commits.
 
 The model line at the top of the description ends with the estimated USD
 total. Find the full table in the PR's **Usage and cost** section. Treat an
-`UNKNOWN` total as missing when comparing costs. Unless the total counts a fully
-priced implementation report, it is a minimum and says so, as in
-`$0.16+ (implementation cost UNKNOWN)`, so review spend is not mistaken for the
-whole PR. A report attributed to shared planning does not count as implementation here.
+`UNKNOWN` total as missing when comparing costs.
+
+A total ending in `+` is a minimum. When it leaves out implementation work, it also
+says how much:
+
+- `$0.16+ (implementation cost not counted)`: the total holds review or other work
+  only. A report attributed to shared planning does not count as implementation here.
+- `$0.36+ (some implementation cost not counted: REASON)`: part of the implementation
+  is in the total. Your agent gives a reason when it knows of work that no report
+  covers, such as a session that also worked on other PRs. The table then shows an
+  **Uncounted implementation work** row, and later updates keep both.
 
 When Codex sends a request through a custom provider, such as a company gateway, the
 report's record keeps that provider's name. If the configured model has OpenAI list
@@ -108,6 +115,8 @@ standard rates. Fast-mode responses without a published rate remain unpriced. Pi
 Antigravity estimates for Gemini models use Google's Gemini API list prices, which
 charge uncached input, cache reads, and output separately; output includes thinking.
 When Google has announced a price change, each response uses the price on its date.
+When Antigravity compacts a long conversation, it records the tokens but no model. Shaka
+prices that step as the model of the response before it, and the pricing note says so.
 Claude models run in Antigravity remain unpriced, because Antigravity records no cache
 writes and Anthropic charges for them.
 OpenRouter uses the response's reported account charge in USD credits instead of
