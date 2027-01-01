@@ -10,7 +10,7 @@ gem 'nokogiri', '~> 1.18'
 gem 'lefthook', '~> 2.2', require: false
 gem 'minitest', '~> 6.1'
 # bin/check-docs-navigation parses SVGs; rexml is a bundled gem, so a bundled Ruby needs it listed.
-gem 'rexml', '~> 3.4'
+gem 'rexml', '~> 3.5'
 gem 'rubocop', '~> 1.93'
 gem 'rubocop-minitest', '~> 0.41.0'
 gem 'rubocop-performance', '~> 1.27'
