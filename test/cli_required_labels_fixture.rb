@@ -65,8 +65,8 @@ module CliRequiredLabelsFixture
       puts JSON.generate('user' => { 'login' => login }, 'permission' => login == 'qa-triage' ? 'read' : 'write')
       exit 0
     elsif ARGV[0] == 'api' && ARGV[1] == 'repos/owner/repo/issues/1/labels' && ARGV.include?('POST')
-      File.write(ENV.fetch('ATTENTION_LABEL'), $stdin.read)
-      puts '[]'
+      File.write(ENV.fetch('ATTENTION_LABEL'), posted = $stdin.read)
+      puts JSON.generate(JSON.parse(posted).fetch('labels').map { |name| { 'name' => name } })
       exit 0
     elsif ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/labels/') && ARGV.include?('DELETE')
       File.write(ENV.fetch('ATTENTION_LABEL') + '-deleted', ARGV[1].split('/').last)

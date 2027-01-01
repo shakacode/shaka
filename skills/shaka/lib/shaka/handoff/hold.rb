@@ -47,7 +47,7 @@ module Shaka
       return { 'requiredLabelsUnavailable' => @qa_policy_error } if @qa_policy_error
       return {} unless @required_labels
 
-      @qa.merge('qaRequired' => true)
+      @qa.merge('qaRequired' => true, 'qaTiming' => @required_labels.timing)
     end
 
     def ready_attention_fact(snapshot)

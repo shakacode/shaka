@@ -25,18 +25,21 @@ module Shaka
 
     def handoff(_pull) = {}
     def unapplied_labels(_pull) = []
+    def verify_current!(_pull, _proof) = {}
+    def timing = 'after_merge'
 
-    # The Ask handoff calls this last, before it asks a person to merge.
-    def verify_current!(pull, _proof)
-      label_missing!(pull)
-      {}
+    def label_missing!(pull)
+      label! unless MergeHold.new([LABEL]).label(MergeHold.new.names(pull))
     end
 
     def label!
       ensure_repository_label
       path = "repos/#{@github.repository}/issues/#{@github.number}/labels"
-      @github.api(path, method: 'POST', fields: { labels: [LABEL] }, expected: Array)
-      { 'qaTiming' => 'after_merge', 'label' => LABEL }
+      applied = @github.api(path, method: 'POST', fields: { labels: [LABEL] }, expected: Array)
+      raise Error, "GitHub did not confirm the #{LABEL} label; retry." unless
+        applied.any? { |label| Hash.try_convert(label)&.fetch('name', nil).to_s.casecmp?(LABEL) }
+
+      { 'qaTiming' => timing, 'label' => LABEL }
     end
 
     private
@@ -44,10 +47,6 @@ module Shaka
     # Writing the label first keeps the hold and consent reads as the last thing before the merge.
     def before_gates!(pull) = label_missing!(pull)
     def after_gates!(_fresh, _proof, consent) = consent ? MergeApprovalLabel.latest_changes(@github) : {}
-
-    def label_missing!(pull)
-      label! unless MergeHold.new([LABEL]).label(MergeHold.new.names(pull))
-    end
 
     # A new repository label gets this color and description; an existing one keeps the maintainer's.
     def ensure_repository_label

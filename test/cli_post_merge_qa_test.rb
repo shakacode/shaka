@@ -15,6 +15,9 @@ module QaTimingFixture
     end
   end
 
+  HOLD_ON_LABEL = "File.write(ENV.fetch('QA_LATE_HOLD'), 'held') if ARGV.include?('POST') && " \
+                  "ARGV[1] == 'repos/owner/repo/issues/1/labels'\n"
+
   def refused(...)
     _, error, status = run_merge(...)
     refute_predicate status, :success?
@@ -57,6 +60,16 @@ class CliPostMergeQaTest < Minitest::Test
     end
   end
 
+  def test_a_label_github_does_not_confirm_stops_the_merge
+    silent = "puts('[]') || exit if ARGV[1] == 'repos/owner/repo/issues/1/labels' && ARGV.include?('POST')\n"
+    with_timing('after_merge', prefix: silent) do |root, ref, mutation|
+      error = refused(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
+
+      assert_includes error, 'did not confirm the qa-required label'
+      refute_path_exists mutation
+    end
+  end
+
   def test_before_merge_still_waits_for_qa_approval
     with_timing('before_merge') do |root, ref, mutation|
       error = refused(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
@@ -76,9 +89,7 @@ class CliPostMergeQaTest < Minitest::Test
   end
 
   def test_a_hold_added_while_shaka_writes_the_label_stops_submission
-    hold_on_label = "File.write(ENV.fetch('QA_LATE_HOLD'), 'held') if ARGV.include?('POST') && " \
-                    "ARGV[1] == 'repos/owner/repo/issues/1/labels'\n"
-    with_timing('after_merge', prefix: hold_on_label) do |root, ref, mutation|
+    with_timing('after_merge', prefix: HOLD_ON_LABEL) do |root, ref, mutation|
       env = qa_env(labels: '').merge('QA_LATE_HOLD' => File.join(root, 'new-hold'),
                                      'ATTENTION_LABEL' => File.join(root, 'label-write'))
       error = refused(root, ref, mutation, *CONFIRMED, env:)
@@ -136,8 +147,8 @@ class CliPostMergeQaHandoffTest < Minitest::Test
 
   LOG_POSTS = <<~FAKE_GH
     if ARGV[1] == 'repos/owner/repo/issues/1/labels' && ARGV.include?('POST')
-      File.write(ENV.fetch('POSTED'), $stdin.read, mode: 'a')
-      puts '[]'
+      File.write(ENV.fetch('POSTED'), posted = $stdin.read, mode: 'a')
+      puts JSON.generate(JSON.parse(posted).fetch('labels').map { |name| { 'name' => name } })
       exit 0
     end
   FAKE_GH
@@ -173,6 +184,19 @@ class CliPostMergeQaHandoffTest < Minitest::Test
     end
   end
 
+  def test_a_hold_added_while_the_handoff_writes_the_label_keeps_the_pr_unready
+    with_timing('after_merge', prefix: HOLD_ON_LABEL) do |root, ref, _mutation|
+      written = File.join(root, 'label-write')
+      env = qa_env(labels: '').merge('QA_LATE_HOLD' => File.join(root, 'new-hold'), 'ATTENTION_LABEL' => written)
+      _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--head', HEAD,
+                                     '--root', root, '--ref', ref, root:, env:)
+
+      refute_predicate status, :success?
+      assert_match(/hold label "hold"/, error)
+      refute_includes File.read(written), 'awaiting-merge-approval'
+    end
+  end
+
   def test_the_handoff_reports_recorded_qa_with_no_pending_label
     with_timing('after_merge') do |root, ref, _mutation|
       output, error, = run_command('handoff', 'owner/repo', '1', '--head', HEAD, '--qa-required',
@@ -180,6 +204,7 @@ class CliPostMergeQaHandoffTest < Minitest::Test
       report = JSON.parse(output)
 
       assert report.fetch('qaRequired'), error
+      assert_equal 'after_merge', report.fetch('qaTiming')
       refute report.key?('requiredLabelsPending')
     end
   end

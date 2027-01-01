@@ -70,6 +70,8 @@ module Shaka
       @required_labels = @required_label_policy.call
       @hold = @required_labels && @selected_hold
       snapshot = passing_snapshot(reviewed)
+      # `call` reads the PR again after this write, so a hold added meanwhile still stops the handoff.
+      @required_labels&.label_missing!(snapshot)
       [snapshot, { 'review' => review }.merge(snapshot.slice('readOver', 'unknownFields'))]
     end
 
