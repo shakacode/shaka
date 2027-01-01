@@ -48,32 +48,29 @@ decision; they do not settle every product choice or prove every claim.
 
 ## Decide from the PR
 
-Read the PR before you open the agent’s chat, and check first whether the work is
-waiting on you. Stop at the first step that gives you a reason to.
+Read the PR before you open the agent’s chat. Pause as soon as you find a reason
+to hold the PR. Before approving or merging, finish the checks below.
 
-1. **Decisions to make, or a banner.** A **Decisions to make** section means the
-   agent is waiting for your answer, with or without a banner. A banner says who
-   acts next. Follow its **Next** line when it has one. A draft is not ready to merge.
-2. **The top line.** It shows what the agent published, which can be older than the
-   PR. Look for **Recommendation: Merge** and the **Risk**. If it says **No
-   recommendation yet**, or no checkpoint is linked, look for the latest checkpoint
-   in the PR’s comments or ask the agent to refresh the PR.
-3. **The commit.** Open **Checkpoint**. If it says a newer report replaced it, open
-   that one and use its recommendation. Compare the commit in its heading with
-   GitHub’s latest commit. The description is not rewritten when someone pushes.
-   If the commits differ, ask the agent to recheck.
-4. **The checks.** Read the reason for any failure. The agent’s explanation is a
-   claim you have to accept or test.
-5. **Summary and Intent.** Check that **Why** matches what you asked for. Read
-   **Safe because**, **Leaves out**, and any limit the Summary lists.
-6. **Verification.** **Not verified** names what is unproven. Each item under
-   **Merge limitations** should hold the merge until it is resolved. `UNKNOWN`
-   beside **Validation and review** means the agent supplied no results for this
-   commit when it published.
-7. **Checkpoint.** Check that it finished and was not skipped. A finished one names
-   a **Weakest claim** and a **Next check**. Decide whether you can accept that gap.
-   If it lists a decision as yours, confirm you made it.
-8. **Before and after merge.** Note any step that is yours.
+1. **Who acts next?** Answer **Decisions to make** or follow the banner’s
+   **Next** line. Hold drafts and unresolved questions.
+2. **Is the recommendation current?** Open [Checkpoint](reference/pr-record.md#checkpoint).
+   Check for a newer report even on the same commit. Verify that the original
+   and any replacement belong to this PR and come from a
+   [trusted publisher](settings.md#require-a-shaka-checkpoint-before-merge).
+   Match the latest report to GitHub’s latest commit. If the link is missing
+   or you can’t verify the source, PR or commit, pause and ask the agent to
+   refresh the PR.
+   Use the latest verified report’s recommendation and risk over the headline.
+3. **Does the work match your request?** Read **Summary** and **Intent**,
+   including any limits or deferred work. Confirm decisions attributed to you.
+4. **What remains unproven?** Wait for required checks to pass and investigate failures.
+   Read [Verification](reference/pr-record.md#verification-results). Ask for
+   missing results and confirm each merge limitation was resolved or explicitly
+   accepted by someone with authority.
+5. **Can you accept the risk?** Read the verdict, **Weakest claim** and **Next
+   check**. Wait for an unfinished assessment. For an [explicit opt-out](settings.md#checkpoint),
+   confirm the reason and authorization, then check the remaining requirements.
+   Confirm prerequisites and who will verify the result after merge.
 
 Open the chat when you need something the PR cannot hold:
 
@@ -85,7 +82,6 @@ Open the chat when you need something the PR cannot hold:
 
 Read the code when any of these holds. Start with any files flagged under **Risk
 and review**, or with **Files changed** when none are flagged.
-
 
 - The risk is High. Where most of your PRs are rated High, rely on the other reasons
   here to choose which to read first.
@@ -103,7 +99,7 @@ To settle one open point without reading the whole chat, ask in it:
 Answer from the PR and your checks only: what ran on the latest commit, and what failed
 ```
 
-Deciding this way means trusting the evidence, not reviewing the code. Tests and
+Deciding from the page means trusting the reported evidence. Tests and
 reviews miss problems. This order is guidance and has not been tested against
 another. [When is the PR enough?](articles/when-the-pr-is-enough.md) reports what AI
 readers chose from PR pages alone, and what they missed.
