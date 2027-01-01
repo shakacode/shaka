@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'digest'
+require 'fileutils'
 require 'open3'
 require_relative '../../../../skills/shaka/lib/shaka/configuration'
 require_relative '../../../../skills/shaka/lib/shaka/post_implementation/risk'
@@ -34,44 +35,42 @@ module Shaka
         ENV.update(saved)
       end
 
-      # Each arm's helper supplies the rating rubric and report parser, and the provider CLI runs the model, so a
-      # record names the CLI and, for each arm, its helper's revision and rubric; UNKNOWN when one cannot be read.
-      def tools(helpers, host)
-        { 'cli' => version(CLIS.fetch(host)), 'helpers' => helpers.transform_values { |helper| helper_tools(helper) } }
+      # The installed helper supplies the report parser and the provider CLI runs the model, so a record names
+      # both, and the rubric each arm's helper holds; UNKNOWN when one cannot be read.
+      def tools(helper, helpers, host)
+        { 'helper' => helper_revision(File.expand_path('../../..', File.dirname(helper))),
+          'cli' => version(CLIS.fetch(host)), 'rubrics' => helpers.transform_values { |staged| rubric_digest(staged) } }
       end
 
-      def helper_tools(helper)
-        rubric = File.join(skill(helper), RUBRIC)
-        { 'revision' => helper_revision(File.expand_path('../../..', File.dirname(helper))),
-          'rubric' => File.file?(rubric) ? Digest::SHA256.file(rubric).hexdigest : 'UNKNOWN' }
+      def rubric_digest(helper)
+        path = File.join(skill(helper), RUBRIC)
+        File.file?(path) ? Digest::SHA256.file(path).hexdigest : 'UNKNOWN'
       end
 
-      # The rubric is the one file a rubric comparison may change. Any other difference between the two installed
-      # copies, such as the report parser or the risk areas code, would be a second thing under test.
-      def rubric_only!(helpers)
-        changed = changed_files(*helpers.values_at(:baseline, :candidate))
-        return if changed == [RUBRIC]
-        raise ArgumentError, "The helpers hold the same #{RUBRIC}; nothing to compare" if changed.empty?
+      # A rubric comparison runs two private copies of the installed skill, one per arm. The baseline keeps the
+      # installed wording and the candidate gets the new one, so the wording is the only difference. Copying both
+      # before any call also freezes them: a later update or edit cannot change what either arm reads.
+      def stage(helper, directory, rubric)
+        installed = File.join(skill(helper), RUBRIC)
+        raise ArgumentError, "The helper holds no rubric at #{RUBRIC}" unless File.file?(installed)
+        raise ArgumentError, 'The candidate rubric matches the installed one; nothing to compare' if
+          rubric == File.binread(installed)
 
-        others = (changed - [RUBRIC]).first(5).join(', ')
-        raise ArgumentError, "The helpers may differ only in #{RUBRIC}; they also differ in #{others}"
+        wordings = { baseline: nil, candidate: rubric }
+        wordings.to_h { |arm, text| [arm, copy(helper, File.join(directory, arm.to_s), text)] }
       end
 
-      # Every file one skill directory has that the other lacks or holds with different bytes.
-      def changed_files(baseline, candidate)
-        before, after = [baseline, candidate].map { |helper| files(skill(helper)) }
-        (before.keys | after.keys).reject { |name| before[name] == after[name] }.sort
+      # Copies the helper's skill into package/skills/shaka, as an installation lays it out; returns the copy's helper.
+      def copy(helper, package, rubric)
+        target = File.join(package, 'skills/shaka')
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.cp_r(skill(helper), target)
+        File.binwrite(File.join(target, RUBRIC), rubric) if rubric
+        File.join(target, File.basename(File.dirname(helper)), File.basename(helper))
       end
 
       # The skill directory a helper at scripts/shaka runs from.
       def skill(helper) = File.expand_path('..', File.dirname(helper))
-
-      def files(root)
-        Dir.glob('**/*', File::FNM_DOTMATCH, base: root).sort.filter_map do |name|
-          path = File.join(root, name)
-          [name, Digest::SHA256.file(path).hexdigest] if File.file?(path)
-        end.to_h
-      end
 
       def helper_revision(root)
         revision, ok = capture('git', '-C', root, 'rev-parse', 'HEAD')

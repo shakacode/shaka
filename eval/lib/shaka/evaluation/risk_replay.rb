@@ -2,6 +2,7 @@
 
 require_relative '../../../../skills/shaka/lib/shaka/post_implementation_report'
 require 'digest'
+require 'rbconfig'
 require 'securerandom'
 require_relative 'review_replay'
 require_relative 'risk_replay_inputs'
@@ -36,29 +37,39 @@ module Shaka
       # the digests let the scorer refuse a packet that has changed since.
       def run(rows)
         same_policy!
-        same_tools!
         @comparison[:cases] = rows.map { |row| row.fetch('id') }
         @packets = rows.to_h { |row| [row.fetch('id'), File.binread(File.join(CASES, row.fetch('packet')))] }
         @comparison[:packets] = @packets.transform_values { |bytes| Digest::SHA256.hexdigest(bytes) }
-        super
+        with_helpers { super }
       end
 
       private
 
-      # Each arm's helper: the candidate's own in a rubric comparison, otherwise the one installed helper.
-      def helpers = %i[baseline candidate].to_h { |arm| [arm, @options.dig(arm, :helper) || @helper] }
+      # Each arm's helper, chosen before any sign-in or spend and recorded with the rubric it holds. A rubric
+      # comparison stages a private copy per arm; any other comparison runs the installed helper in both.
+      def with_helpers(&)
+        rubric = @options[:candidate_rubric]
+        return use(%i[baseline candidate].to_h { |arm| [arm, @helper] }, &) unless rubric
+
+        Dir.mktmpdir('helpers-', @directory) { |directory| use(RiskReplayInputs.stage(@helper, directory, rubric), &) }
+      end
+
+      def use(helpers)
+        @helpers = helpers
+        @comparison[:tools] = RiskReplayInputs.tools(@helper, helpers, @host)
+        yield
+      end
 
       # The arm's helper rates the case; the installed helper still reads usage, so both arms are priced alike.
       def execute(row, arm, root, snapshot)
-        @launcher = helpers.fetch(arm)
+        @launcher = @helpers.fetch(arm)
         super
       end
 
-      # Checked before any sign-in or spend too, so a rubric comparison never rates with two different parsers,
-      # and recorded, so a score names the rubric each arm read.
-      def same_tools!
-        RiskReplayInputs.rubric_only!(helpers) unless helpers.values.uniq.size == 1
-        @comparison[:tools] = RiskReplayInputs.tools(helpers, @host)
+      # A staged copy carries no installation record, so its launcher would take `ruby` from the fixture's PATH.
+      # Both arms of a rubric comparison run the Ruby running this replay instead.
+      def capture_environment(root, temporary)
+        @options[:candidate_rubric] ? super.merge('SHAKA_RUBY' => RbConfig.ruby) : super
       end
 
       # Checked before any sign-in or spend, and recorded, so the scorer applies the same policy the arms ran under.

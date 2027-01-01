@@ -34,22 +34,25 @@ checkpoint's replacement prompt, or the rubric as the next section describes.
 ## Compare two rubrics
 
 The installed helper supplies the packaged rating rubric,
-`skills/shaka/config/post-implementation-risk.md`. To test new wording, give the
-candidate arm a second installed copy that holds it:
+`skills/shaka/config/post-implementation-risk.md`. To test new wording, write it to a
+file and add `--candidate-rubric NEW_RUBRIC.md` and `--effort LEVEL`, with the same model
+and `--criteria` for both arms:
 
 ```sh
-mkdir -p -m 700 PRIVATE_DIR/candidate/skills
-cp -R "$(dirname "$(dirname /absolute/path/to/installed/scripts/shaka)")" PRIVATE_DIR/candidate/skills/
-cp NEW_RUBRIC.md PRIVATE_DIR/candidate/skills/shaka/config/post-implementation-risk.md
+eval/bin/review-replay --checkpoint-risk --repeat 3 \
+  --helper /absolute/path/to/installed/scripts/shaka --candidate-rubric NEW_RUBRIC.md \
+  --reviewer openai/codex --criteria SETTINGS_SHA --effort medium \
+  --baseline-model MODEL --candidate-model MODEL \
+  --state PRIVATE_STATE_DIR --budget SHARED_BUDGET_DIR --pr PR_NUMBER --cap 15 --preview
 ```
 
-Then add `--candidate-helper PRIVATE_DIR/candidate/skills/shaka/scripts/shaka` and
-`--effort LEVEL`, with the same model and `--criteria` for both arms. The replay
-compares every file in the two copies before it signs in or spends anything. It refuses
-copies that differ in any file but the rubric, or that hold the same rubric, so the
-wording is the one thing under test. Each record names both arms' helper revision and
-rubric digest. Keep the copy outside any Git checkout; its revision then reads `UNKNOWN`,
-and the rubric digest identifies the wording.
+Before it signs in or spends anything, the replay copies the installed skill twice into
+the state directory, once per arm, and puts the new wording in the candidate's copy.
+The wording is then the only difference between the arms, and neither copy changes
+during the run, even if Shaka updates or the file is edited. Both copies run the Ruby
+that runs the replay. The replay refuses wording identical to the installed rubric.
+Each record names both arms' rubric digests under `comparison.tools.rubrics`, and the
+candidate arm's selection names its digest. The copies are removed when the run ends.
 
 The checkpoint has no flag that replaces the rubric, so a repository cannot swap it in a
 real run.
