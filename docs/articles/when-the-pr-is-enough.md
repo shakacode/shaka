@@ -16,22 +16,22 @@ order. If you gave the agent newer instructions, open the chat. If the risk is
 High, read the code. Deciding from the page alone means trusting the evidence
 someone else gathered.
 
-## What readers missed
+## What both readers missed on #1697
 
 In a blind test, one AI reader wanted the chat to confirm a decision on #1697.
 That reader saw an archived review we included by mistake. A fresh reader saw
-the corrected snapshot and wanted the diff. Neither anticipated the Windows
-failure. We can’t tell whether the extra review affected the first choice.
+the corrected snapshot and wanted the diff. We can’t tell whether the extra
+review affected the first choice.
 
-That was the only request for the chat in 24 reads of 12 merged PRs. Readers
-had to pick one action. We never showed them the chats to see if their choices
-changed. Three extra snapshots carried **Not ready to merge** warnings. All six
-reads stopped short of merge. Other clues included failed checks and, in the
-first round, a distinctive packet format.
+Neither reader anticipated the Windows failure. The PR added a test file that
+failed in every full Windows run. [#1744](https://github.com/shakacode/shaka/pull/1744)
+later put that file on the known-failures list. It still ran, but a failure
+no longer failed the suite.
 
-*Shaka produces these PRs. Its maintainer commissioned the test, and an AI
-agent using Claude Fable 5.2 ran it and wrote the first draft. Three AI reviewers
-found errors. No human reader took the test or timed the reading order.*
+What could you check before merging? Open the review for the latest commit.
+Look up the new test file in the checks. Did any job run it on Windows?
+If the page doesn’t say, ask for that result. Even a reader we gave the diff
+ranked two other concerns above the file and the nightly run.
 
 ## Who stands behind the page
 
@@ -53,90 +53,39 @@ on the page too. Compare commits before you rely on it. A failing
 [`shaka/evidence` status](../settings.md#require-a-shaka-checkpoint-before-merge)
 blocks a GitHub merge only when the branch requires it.
 
-## The test
+## What the test tells us
 
-Each of five fresh AI sessions per round got three reconstructed snapshots,
-with the description, checks and excerpts from linked reports where available.
-Readers saw neither the diff nor the chat. They chose merge, ask one question,
-open the chat or read the diff.
+Shaka produces these PRs. Its maintainer commissioned the test, and an AI
+agent using Claude Fable 5.2 ran it and wrote the first draft. Three AI reviewers
+found errors. No human reader took the test or timed the reading order.
 
-Eight PRs came from a seeded random draw of Shaka’s December 19–30, 2026 merges.
-We chose four more while looking for later fixes and mixed in three earlier
-snapshots of other PRs with open decisions.
+Fresh AI readers saw reconstructed PR pages for 12 merged Shaka PRs. We drew
+eight at random and picked four while looking for later fixes. Readers chose
+merge, ask one question, open the chat or read the diff. We repeated the test
+with fresh readers after correcting the snapshots. Some reviews were still cut
+short, and only summaries survive from the first round.
 
-Three first-round packets showed archived reviews. Six descriptions and all
-14 available code reviews were cut short. We rebuilt the packets for fresh
-readers. Round two kept the full descriptions but still cut nine reviews short.
-The [test record](https://github.com/shakacode/shaka/blob/main/eval/reports/pr-sufficiency-blind-test.md)
-gives each decision and the scoring changes.
+The only request for the chat came from the flawed #1697 snapshot. We never
+showed readers the chats to see whether their decisions would change. No
+recorded reason for holding a PR identified the problem we later counted.
 
-| Reader’s choice | Round 1 | Round 2 |
-| --- | --- | --- |
-| Merge, random draw | 4 of 8 | 5 of 8 |
-| Merge, handpicked cases | 2 of 4 | 3 of 4 |
-| Hold, open decisions | 3 of 3 | 3 of 3 |
-
-Across the 12 merged PRs, readers chose merge 14 times, the diff 5 times,
-a question 4 times and the chat once. No recorded reason for holding a PR
-identified the problem we later counted.
-
-Both possible problems in the random draw are disputed. Readers chose merge
-twice for [#1699](https://github.com/shakacode/shaka/pull/1699). After seeing
-those choices, the agent reconsidered whether a follow-up fixed a defect or
-extended the feature. Readers held #1713 twice, but responsibility for a
-later slowdown is unclear. That leaves zero to two problems in eight PRs,
-too few to tell whether holding back helped.
-
-### What turned up after merge
-
-- **[#1700](https://github.com/shakacode/shaka/pull/1700) and
-  [#1697](https://github.com/shakacode/shaka/pull/1697)** each added a test file
-  that failed in the full Windows suite. Neither snapshot showed a failed
-  check. [#1716](https://github.com/shakacode/shaka/pull/1716) split #1700’s
-  test file in three. Two went on the known-failures list, so 13 of 22 tests
-  could fail without turning the Windows run red.
-  [#1744](https://github.com/shakacode/shaka/pull/1744) quarantined
-  the test file from #1697. It still ran, but a failure no longer failed the suite.
-- **[#1713](https://github.com/shakacode/shaka/pull/1713)** split the Windows
-  suite across six runners. [#1725](https://github.com/shakacode/shaka/pull/1725)
-  raised that to eight. After PR checks queued up, [#1740](https://github.com/shakacode/shaka/pull/1740)
-  capped manual runs at four slots and moved the eight-slot nightly run to a
-  quieter hour. Other jobs shared those slots too.
-- **[#1628](https://github.com/shakacode/shaka/pull/1628) and
-  [#1701](https://github.com/shakacode/shaka/pull/1701)** named their limits and
-  deferred them. For example, #1701 said review totals would start over after
-  a rebase. [#1788](https://github.com/shakacode/shaka/pull/1788) later addressed
-  that limit. A reader could weigh that trade-off before merging.
-
-In a separate exercise, two readers saw diffs as well. Neither ranked the
-Windows failure first for #1697 or #1700. The #1697 reader’s third concern
-named the right file and the nightly run.
-
-Three of the 12 PRs showed both **Merge** and **Merge limitations**. On #1697
-the limitation explained the gap in local review. On #1628 it recorded an
-accepted gap and deferred work. On #1713 it warned about existing test failures.
-Check what the maintainer agreed to before treating a limitation as settled.
-
-In round 2, readers marked nine PRs as meeting the proposed rule. They had no
-open decision, a current checkpoint, no failed check and a **Weakest claim**
-the reader accepted. On #1713 the reader accepted the timing claim but still
-questioned test coverage. Five had a later problem if we count both disputed
-cases. Excluding both leaves the two deferrals and #1700’s Windows failure. We
-deliberately included known problems, so these counts can’t estimate your odds.
-
-### Why readers held back
+Here’s what a maintainer could act on from the page.
 
 - **A failed check.** [#1741](https://github.com/shakacode/shaka/pull/1741) merged
   with one red optional job. Its description named the failing test file from
   #1697. Both readers held back.
-- **The change was the gate itself.** [#1751](https://github.com/shakacode/shaka/pull/1751)
+- **A change to the checks themselves.** [#1751](https://github.com/shakacode/shaka/pull/1751)
   rewrote the required test workflow. Both readers wanted to read it.
-- **Incomplete evidence.** #1697’s local review covered an earlier commit.
-- **A stale status.** [#1769](https://github.com/shakacode/shaka/pull/1769) still
-  said the agent was running. The first-round notes record a question about
-  whether the commit was final.
-- **A recorded override.** One reader wanted the chat to confirm the maintainer had
-  really made a decision the page attributed to them.
+- **A known limit.** [#1701](https://github.com/shakacode/shaka/pull/1701) said
+  review totals would start over after a rebase. A maintainer could weigh
+  that trade-off before merging. [#1788](https://github.com/shakacode/shaka/pull/1788)
+  later addressed it.
+
+On [#1700](https://github.com/shakacode/shaka/pull/1700), the second reader
+accepted the **Weakest claim** and saw a current checkpoint, no failed check
+and no open decision. They chose merge and missed another Windows failure.
+The [study record](https://github.com/shakacode/shaka/blob/main/eval/reports/pr-sufficiency-blind-test.md)
+gives each decision, the counts, disputed outcomes and corrections.
 
 ## What the page cannot know
 
@@ -151,14 +100,6 @@ A description is written at one moment. It cannot report what happened next.
 These examples come from the maintainer’s experience triaging open PRs.
 The test didn’t measure how often they happen.
 
-## Most of the sample was rated High
-
-Eleven of the 12 sampled PRs were rated High, and 77 of the 121 merged in the window.
-Shaka's guidance for High is to check the verification and then review the code.
-Readers chose merge without a diff in 12 of 22 reads of High PRs. Those choices
-departed from the guidance. With one Low PR in the sample, the test cannot say
-whether the rating tracks later problems.
-
 ## Try it on your next PR
 
 Write down your next action and the line that led you there. Then open the chat.
@@ -169,6 +110,8 @@ your answer? Ask the agent to put that fact on the PR so the next reader sees it
 
 - The readers were AI sessions, from a model family that writes many of these PRs.
   No person read a page, and nobody was timed.
+- All but one of the 12 PRs were rated High. Some readers chose merge without
+  seeing the diff.
 - All 12 main cases had merged. We can’t tell how readers would handle a PR
   that the maintainer ultimately declined.
 - One repository, maintained by the person who maintains Shaka, over 12 days.

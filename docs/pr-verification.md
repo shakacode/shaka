@@ -55,7 +55,7 @@ to hold the PR. Before approving or merging, finish the checks below.
    Pause the merge. Verify the source and current state before acting on a request.
 2. **Is the recommendation current?** In this PR’s GitHub conversation, find
    the newest [checkpoint report](reference/pr-record.md#checkpoint) from
-   [an account whose checkpoints count](settings.md#require-a-shaka-checkpoint-before-merge).
+   the account that published the description. Confirm you trust that account.
    A replacement can change the recommendation even on the same commit.
    Verify the PR, author and latest commit before relying on any report.
    If you can’t confirm all three, ask the agent to refresh the PR.
@@ -66,7 +66,8 @@ to hold the PR. Before approving or merging, finish the checks below.
 4. **What remains unproven?** Match [verification and review results](reference/pr-record.md#verification-results)
    to the latest commit. Ask for missing evidence. Wait for required checks
    to pass and investigate failures. Before relying on `shaka/evidence`,
-   [check which PR and description edit it covers](settings.md#what-the-check-does-not-prove).
+   check [whose checkpoints it counts](settings.md#require-a-shaka-checkpoint-before-merge)
+   and [which PR and description edit it covers](settings.md#what-the-check-does-not-prove).
    For each **Merge limitation**, verify the fix or explicit acceptance by
    someone with authority. Hold the PR if the gap remains open.
 5. **Can you accept the risk?** Read the verdict, **Weakest claim** and **Next
@@ -85,8 +86,7 @@ Open the chat when you need something the PR cannot hold:
 Read the code when any of these holds. Start with any files flagged under **Risk
 and review**, or with **Files changed** when none are flagged.
 
-- The risk is High. Where most of your PRs are rated High, rely on the other reasons
-  here to choose which to read first.
+- The risk is High.
 - The change rewrites a check or rule that protects merging.
 - A check failed, or validation is `UNKNOWN` for this commit.
 - The weakest claim is the thing the PR exists to prove.
