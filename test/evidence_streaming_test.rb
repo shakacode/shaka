@@ -512,3 +512,85 @@ class EvidenceEncodingTest < Minitest::Test
     sink.copy(StringIO.new("\xA9".b))
   end
 end
+
+# Scale down both limits and use a delayed destination independent of the OS pipe size.
+class EvidenceWriteProgressTest < Minitest::Test
+  IDLE = 0.3
+  LIMIT = 1.2
+  PAYLOAD = "#{'x' * (24 * 8192)}LAST_LINE".freeze
+
+  def test_slow_writes_keep_the_final_diagnostic
+    elapsed = drain(0.025)
+    assert_operator elapsed, :>, IDLE
+    assert_equal PAYLOAD, @output.string
+    refute_predicate @sink, :truncated?
+  end
+
+  def test_continuing_progress_stops_at_the_overall_limit
+    elapsed = drain(0.09)
+    assert_in_delta LIMIT, elapsed, 0.25
+    refute_empty @output.string
+    assert_predicate @sink, :truncated?
+  end
+
+  def test_stalled_writer_gets_one_idle_wait
+    elapsed = drain(nil)
+    assert_in_delta IDLE, elapsed, 0.15
+    assert_predicate @sink, :truncated?
+  end
+
+  def test_sigint_interrupts_the_normal_exit_wait
+    skip 'POSIX signal delivery' if Shaka::ExecutableFile.windows?
+
+    output, error, status = Open3.capture3(RbConfig.ruby, '-I', File.expand_path('../skills/shaka/lib', __dir__),
+                                           '-rshaka/evidence/tree_watch', '-e', INTERRUPT_CHECK)
+    assert_predicate status, :success?, error
+    assert_equal 'interrupted', output.strip
+  end
+
+  # Deliver a real signal only to the isolated Ruby process, after the child and both readers finish.
+  INTERRUPT_CHECK = <<~RUBY
+    Signal.trap('INT', 'DEFAULT')
+    destination = Object.new
+    def destination.write(*) = sleep(5)
+    watch = Shaka::Evidence::TreeWatch.new([RbConfig.ruby, '-e', 'warn "ready"'], root: Dir.pwd, tree: nil)
+    watch.define_singleton_method(:outcome) do |*args|
+      super(*args).tap do
+        Thread.new do
+          sleep 0.05
+          @sent = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          Process.kill('INT', Process.pid)
+        end
+      end
+    end
+    begin
+      watch.run(stderr: destination)
+    rescue Interrupt
+      abort 'writer still running' if watch.instance_variable_get(:@sink).instance_variable_get(:@writer).alive?
+      abort 'deferred interrupt' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - watch.instance_variable_get(:@sent) > 1
+      puts 'interrupted'
+    end
+  RUBY
+
+  private
+
+  def delayed_output(delay)
+    output = StringIO.new
+    output.define_singleton_method(:write) do |bytes|
+      delay ? sleep(delay) : sleep
+      super(bytes)
+    end
+    output
+  end
+
+  def drain(delay)
+    @output = delayed_output(delay)
+    @sink = Shaka::Evidence::OutputSink.new(@output)
+    @sink.copy(StringIO.new(PAYLOAD))
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    @sink.close(timeout: IDLE, limit: LIMIT)
+    Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+  ensure
+    @sink&.close(timeout: 0)
+  end
+end

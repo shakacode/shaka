@@ -43,6 +43,32 @@ module Shaka
       end
     end
 
+    # A slow destination gets another idle interval from the last completed write.
+    class WriteProgress
+      def record = @last_write = clock
+
+      def wait(writer, timeout, limit)
+        return writer.join(timeout) if limit <= timeout
+
+        # A finished check has no queued stop warning to protect from an interrupt.
+        Thread.handle_interrupt(Object => :immediate) { drain(writer, timeout, limit) }
+      end
+
+      private
+
+      def drain(writer, timeout, limit)
+        started = clock
+        deadline = started + limit
+        loop do
+          last = [started, @last_write || started].max
+          remaining = [last + timeout, deadline].min - clock
+          return if remaining <= 0 || writer.join(remaining)
+        end
+      end
+
+      def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
+
     # Streams check output onto standard error through bounded per-stream buffers and one writer thread.
     # Once a stream's buffer fills, it drops older bytes. Report each loss cause once. A stalled stderr
     # pipe cannot stall the check or let stdout evict stderr diagnostics. Notices keep priority.
@@ -56,10 +82,10 @@ module Shaka
       def initialize(io)
         @io = io
         @closing = false
+        @progress = WriteProgress.new
         @losses = {}
         @lanes = { err: OutputBuffer.new, out: OutputBuffer.new }
-        @first = :err
-        @second = :out
+        @order = %i[err out]
         @notices = []
         @lock = Mutex.new
         @ready = ConditionVariable.new
@@ -84,12 +110,12 @@ module Shaka
 
       def truncated? = @lock.synchronize { !@losses.empty? }
 
-      # Flushes queued output up to TIMEOUT seconds, then terminates a still-blocked writer.
+      # Flushes queued output while writes land (see WriteProgress#wait), then terminates a still-blocked writer.
       # Killing mid-write may cut the in-flight chunk; any loss is recorded in #truncated?.
-      def close(timeout:)
+      def close(timeout:, limit: timeout)
         # Let queued stop warnings drain even when an interrupt arrives during the join.
         Thread.handle_interrupt(Object => :never) do
-          @writer.join(timeout) if begin_close
+          @progress.wait(@writer, timeout, limit) if begin_close
         ensure
           abort_writer if @writer.alive?
         end
@@ -147,6 +173,7 @@ module Shaka
         while (chunk = next_chunk)
           @io.write(chunk)
           @io.flush
+          @progress.record
         end
       rescue IOError, SystemCallError
         disable_queues
@@ -167,10 +194,10 @@ module Shaka
       def shift_available
         return @notices.shift unless @notices.empty?
 
-        chunk = @lanes[@first]&.shift(@closing)
-        return @lanes[@second]&.shift(@closing) unless chunk
+        chunk = @lanes[@order.first]&.shift(@closing)
+        return @lanes[@order.last]&.shift(@closing) unless chunk
 
-        @first, @second = @second, @first
+        @order.reverse!
         chunk
       end
     end
@@ -187,6 +214,8 @@ module Shaka
       # load, so an edit stops the check well within a minute.
       DEFAULT_INTERVAL = 15
       DRAIN_SECONDS = 2
+      # Longest wait for a slow reader after a check finishes by itself.
+      FINISH_SECONDS = 30
       Outcome = Data.define(:status, :changed_tree, :limitation, :output_truncated) do
         def initialize(status:, changed_tree:, limitation: nil, output_truncated: false) = super
 
@@ -227,9 +256,11 @@ module Shaka
       # Close once, after either platform has reported any stop limitation.
       def run_check(stderr)
         Thread.handle_interrupt(Object => :never) { @sink = OutputSink.new(stderr) }
-        @windows ? run_windows : run_posix
+        result = @windows ? run_windows : run_posix
       ensure
-        @sink&.close(timeout: @drain_timeout || DRAIN_SECONDS)
+        timeout = @drain_timeout || DRAIN_SECONDS
+        limit = result && !result.stopped? ? FINISH_SECONDS : timeout
+        @sink&.close(timeout:, limit:)
       end
 
       def run_posix
