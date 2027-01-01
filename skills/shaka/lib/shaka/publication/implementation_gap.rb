@@ -21,11 +21,16 @@ module Shaka
     # A published gap stays until `false` clears it; a new reason replaces the old one.
     def with_implementation_gap(reports)
       saved, reports = reports.partition { |report| report['identity'] == IDENTITY }
-      value = @spec['implementation_gap']
-      return reports if value == false
+      return reports if @spec['implementation_gap'] == false
 
-      @gap_reason = value.nil? ? saved.first&.fetch('note') : gap_reason(value)
+      @gap_reason = declared_reason(saved.first)
       @gap_reason || saved.any? ? reports << gap_entry : reports
+    end
+
+    # A saved reason is checked again, since anyone with write access can edit the PR body.
+    def declared_reason(saved)
+      value = @spec['implementation_gap'] || saved&.fetch('note')
+      value && gap_reason(value)
     end
 
     def gap_entry

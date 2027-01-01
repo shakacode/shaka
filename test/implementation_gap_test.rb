@@ -65,6 +65,15 @@ class ImplementationGapTest < Minitest::Test
     assert_equal "$2.00+ (implementation cost not counted: #{REASON})", shown['estimate']
   end
 
+  # Break: a reason edited in the PR body went back into the cost line unchecked.
+  def test_an_edited_saved_reason_must_be_replaced_or_cleared
+    edited = republish(usage(implementation_gap: REASON), usage)
+    edited['carried'] = edited['carried'].sub(REASON, 'Codex · shared')
+    assert_raises(Shaka::Error) { detail(edited) }
+    assert_equal HEADLINE, detail(edited.merge('implementation_gap' => REASON))['estimate']
+    assert_equal '$2.00', detail(edited.merge('implementation_gap' => false))['estimate']
+  end
+
   # Break: ` · ` stopped later ready times from reaching the cost line, and `~~~` opened a code fence.
   def test_a_reason_that_could_change_the_page_is_refused
     ['', "two\nlines", 'closes --> a comment', '<b>tag</b>', 'Codex · shared', '~~~ shared', 'x' * 101, true,
