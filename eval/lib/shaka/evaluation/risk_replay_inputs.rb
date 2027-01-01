@@ -59,7 +59,16 @@ module Shaka
         new_wording!(File.join(skill(baseline), RUBRIC), rubric)
         candidate = copy(helper, skill(baseline), File.join(directory, 'candidate'))
         File.binwrite(File.join(skill(candidate), RUBRIC), rubric)
-        { baseline:, candidate: }
+        runnable!(baseline:, candidate:)
+      end
+
+      # A state directory that cannot run programs, such as one on a noexec volume, would fail each call only
+      # after its budget was reserved, which blocks the shared budget until someone reconciles it.
+      def runnable!(helpers)
+        blocked = helpers.values.reject { |helper| File.executable?(helper) }
+        return helpers if blocked.empty?
+
+        raise ArgumentError, "The copied helper cannot run from the state directory: #{blocked.first}"
       end
 
       def new_wording!(installed, rubric)

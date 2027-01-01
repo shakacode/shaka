@@ -32,6 +32,15 @@ class EvaluationRiskReplayIsolationTest < Minitest::Test
     end
   end
 
+  def test_copies_that_cannot_be_run_stop_the_replay_before_any_budget_is_reserved
+    Dir.mktmpdir do |root|
+      helper = installed(root)
+      File.chmod(0o600, helper)
+
+      assert_includes refusal(replay(helper, root)).message, 'The copied helper cannot run from the state directory'
+    end
+  end
+
   def test_an_installation_that_changes_revision_during_the_copy_stops_before_any_spend
     Dir.mktmpdir do |root|
       revisions = %w[first second]
@@ -62,7 +71,7 @@ class EvaluationRiskReplayIsolationTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(File.join(skill, name)))
       File.write(File.join(skill, name), text)
     end
-    File.join(skill, 'scripts/shaka')
+    File.join(skill, 'scripts/shaka').tap { |helper| File.chmod(0o700, helper) }
   end
 
   def relink(path, target)

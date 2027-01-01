@@ -53,7 +53,8 @@ and neither copy changes during the run, even if Shaka updates or the file is ed
 Both copies run the Ruby that runs the replay. The replay refuses wording identical to
 the rubric it copied, and an installed skill that holds symbolic links, because writing
 the new wording through a link would change the installation. It stops if Shaka's
-revision changes while it copies, so the recorded revision is the one that rated.
+revision changes while it copies, so the recorded revision is the one that rated, and if
+the state directory cannot run the copies, as on a `noexec` volume.
 Each record names both arms' rubric digests under `comparison.tools.rubrics`, and the
 candidate arm's selection names its digest. The copies are removed when the run ends.
 
