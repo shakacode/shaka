@@ -4,13 +4,13 @@ GEM
     addressable (2.10.0)
       public_suffix (>= 2.0.2, < 8.0)
     ast (2.4.3)
-    commonmarker (2.10.1)
+    commonmarker (3.1.0)
       rb_sys (~> 0.9)
-    commonmarker (2.10.1-aarch64-linux)
-    commonmarker (2.10.1-arm64-darwin)
-    commonmarker (2.10.1-x64-mingw-ucrt)
-    commonmarker (2.10.1-x86_64-darwin)
-    commonmarker (2.10.1-x86_64-linux)
+    commonmarker (3.1.0-aarch64-linux)
+    commonmarker (3.1.0-arm64-darwin)
+    commonmarker (3.1.0-x64-mingw-ucrt)
+    commonmarker (3.1.0-x86_64-darwin)
+    commonmarker (3.1.0-x86_64-linux)
     drb (2.2.3)
     json (3.2.0)
     language_server-protocol (3.17.0.6)
@@ -90,7 +90,7 @@ PLATFORMS
 
 DEPENDENCIES
   addressable (~> 2.10)
-  commonmarker (~> 2.10)
+  commonmarker (~> 3.1)
   lefthook (~> 2.2)
   minitest (~> 6.1)
   nokogiri (~> 1.18)
@@ -103,12 +103,12 @@ CHECKSUMS
   addressable (2.10.0) sha256=5e13b9c001adf01dd65ad6e0d2a91d2bc07885c0ff2b83f48cbcd95e08d9de62
   ast (2.4.3) sha256=954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383
   bundler (4.0.18) sha256=02d9a17429de1847b4e0c9f27a9ee4b20c0a74c0a641b4e77195d6019e3618ac
-  commonmarker (2.10.1) sha256=924a972223dab8701cd01ed66bb5fda208ad17a4a566c0b7cdc4a78772e9f845
-  commonmarker (2.10.1-aarch64-linux) sha256=3ab9e7027d2350364bdc541680cc28e21011b2950abf7d08ac29093fa691bdc3
-  commonmarker (2.10.1-arm64-darwin) sha256=f8d9842699c0b2e52d5447ed9cc426bd2803ddaa0460b0a1e1cab9371926c012
-  commonmarker (2.10.1-x64-mingw-ucrt) sha256=c65521e9a2c696dd112f1fb6710b881bab54d3be24163b8a3bfd831d931a5d2e
-  commonmarker (2.10.1-x86_64-darwin) sha256=22ac1e26059ebf970d6029c9810d5062869b3742c1e827088f38bdb34b75812e
-  commonmarker (2.10.1-x86_64-linux) sha256=4b2c4b9084baca131146c92dde02bcb40ef3d2768a6772648c1970bb51842734
+  commonmarker (3.1.0) sha256=6e76a6fc3b7a35a1a86dba906cea41eacd9a3b9e556072e4bf72eb1e369f1a96
+  commonmarker (3.1.0-aarch64-linux) sha256=12baef985ed0a6f0c2c8e2e0bd407c505b689f060c57920d5fcdbd67098a5169
+  commonmarker (3.1.0-arm64-darwin) sha256=7205f179dc50217fe95c9d5f4968b55931987a00143d87b16ef9ef2e24ee79c6
+  commonmarker (3.1.0-x64-mingw-ucrt) sha256=469acf05ab6aaac12617b0d2a0b4583f9f291e3b8fa516d27b4d7c7306ac1dcd
+  commonmarker (3.1.0-x86_64-darwin) sha256=d1de2ffe63d69eff5f4805d554c6ab290cc2c6f3d5fb552546fcdc0b777155a6
+  commonmarker (3.1.0-x86_64-linux) sha256=98fc054a6276fa70988e292cc371cebf06fb2e8ccf860ca208e7889d04ed5774
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
   json (3.2.0) sha256=4a4e222a9ee6ffb296ab3171b6b39d85fec83afc4e7b57eee17edf68c74aec87
   language_server-protocol (3.17.0.6) sha256=5ef2c0c138f8267e1bc631d3328347d354f96724b0af22f2c79516120443b7f0
