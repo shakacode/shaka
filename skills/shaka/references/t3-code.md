@@ -67,9 +67,9 @@ For issue starts and PRs, use `T3 Code` for the host in WIP Owner.
 Set Chat link (`wip.thread`) to `https://app.t3.codes/threads/ENVIRONMENT_ID/THREAD_ID`,
 with both IDs copied from the `t3-thread://v2/ENVIRONMENT_ID/THREAD_ID` target of
 `thread.link` in that `t3_thread_read` result. Write each `:` in an ID as `%3A`.
-If the readback is unavailable, keep a link the PR already shows for this thread.
-Otherwise, or when `T3CODE_THREAD_ID` is empty or the installed helper refuses the
-address, use `UNKNOWN`.
+If the readback fails, reuse the link the PR already shows for this thread, or use
+`UNKNOWN` when it shows none. Also use `UNKNOWN` when `T3CODE_THREAD_ID` is empty or
+the installed helper refuses the address.
 
 ## Take over work
 
