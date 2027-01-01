@@ -47,25 +47,26 @@ module Shaka
         File.file?(path) ? Digest::SHA256.file(path).hexdigest : 'UNKNOWN'
       end
 
-      # A rubric comparison runs two private copies of the installed skill, one per arm. The baseline keeps the
-      # installed wording and the candidate gets the new one, so the wording is the only difference. Copying both
-      # before any call also freezes them: a later update or edit cannot change what either arm reads.
+      # A rubric comparison runs two private copies of the installed skill, one per arm. The installed skill is
+      # read once, into the baseline's copy; the candidate's copy is made from that one and given the new wording.
+      # The wording is then the only difference, whatever an update or edit does to the installation meanwhile.
       def stage(helper, directory, rubric)
-        installed = File.join(skill(helper), RUBRIC)
+        baseline = copy(helper, skill(helper), File.join(directory, 'baseline'))
+        installed = File.join(skill(baseline), RUBRIC)
         raise ArgumentError, "The helper holds no rubric at #{RUBRIC}" unless File.file?(installed)
         raise ArgumentError, 'The candidate rubric matches the installed one; nothing to compare' if
           rubric == File.binread(installed)
 
-        wordings = { baseline: nil, candidate: rubric }
-        wordings.to_h { |arm, text| [arm, copy(helper, File.join(directory, arm.to_s), text)] }
+        candidate = copy(helper, skill(baseline), File.join(directory, 'candidate'))
+        File.binwrite(File.join(skill(candidate), RUBRIC), rubric)
+        { baseline:, candidate: }
       end
 
-      # Copies the helper's skill into package/skills/shaka, as an installation lays it out; returns the copy's helper.
-      def copy(helper, package, rubric)
+      # Copies a skill into package/skills/shaka, as an installation lays it out; returns the copy's helper.
+      def copy(helper, source, package)
         target = File.join(package, 'skills/shaka')
         FileUtils.mkdir_p(File.dirname(target))
-        FileUtils.cp_r(skill(helper), target)
-        File.binwrite(File.join(target, RUBRIC), rubric) if rubric
+        FileUtils.cp_r(source, target)
         File.join(target, File.basename(File.dirname(helper)), File.basename(helper))
       end
 

@@ -6,6 +6,8 @@ require_relative '../eval/lib/shaka/evaluation/risk_replay'
 # A rubric comparison from the command line and through each arm's checkpoint call.
 class EvaluationRiskReplayRubricTest < Minitest::Test
   CLI = File.expand_path('../eval/bin/review-replay', __dir__)
+  SKILL = File.expand_path('../skills/shaka', __dir__)
+  RUBRIC = Shaka::Evaluation::RiskReplayInputs::RUBRIC
   ROW = { 'id' => 'k01', 'base' => 'b' * 40, 'head' => 'c' * 40 }.freeze
   RUBRIC_FLAGS = %w[--checkpoint-risk --effort low].freeze
   # Answers every call with the name of the copy it runs from and the Ruby its launcher was told to use.
@@ -19,6 +21,17 @@ class EvaluationRiskReplayRubricTest < Minitest::Test
       ran = launched(replay(installed(scratch, HELPER), scratch), scratch)
 
       assert_equal(%w[baseline candidate].map { |arm| { 'ran' => arm, 'ruby' => RbConfig.ruby } }, ran)
+    end
+  end
+
+  # The real skill, staged twice: the prompt each copy would send a checkpoint reviewer carries that arm's rubric.
+  def test_each_staged_copy_of_the_real_skill_sends_its_own_rubric
+    Dir.mktmpdir do |root|
+      prompts = real_skill_prompts(root, "A candidate rubric line.\n")
+
+      assert_includes prompts.fetch(:candidate), 'A candidate rubric line.'
+      refute_includes prompts.fetch(:baseline), 'A candidate rubric line.'
+      assert_includes prompts.fetch(:baseline), File.read(File.join(SKILL, RUBRIC))
     end
   end
 
@@ -75,6 +88,22 @@ class EvaluationRiskReplayRubricTest < Minitest::Test
       %i[baseline candidate].each { |arm| replay.send(:execute, ROW, arm, scratch, 'd' * 40) }
     end
     ran
+  end
+
+  # Each arm's checkpoint prompt from a staged copy of this checkout's skill, with the given candidate rubric.
+  def real_skill_prompts(root, rubric)
+    FileUtils.mkdir_p(File.join(root, 'installed/skills'))
+    FileUtils.cp_r(SKILL, File.join(root, 'installed/skills/shaka'))
+    helper = File.join(root, 'installed/skills/shaka/scripts/shaka')
+    Shaka::Evaluation::RiskReplayInputs.stage(helper, File.join(root, 'run'), rubric).transform_values { |staged| checkpoint_prompt(staged) }
+  end
+
+  # The checkpoint prompt a helper prints for this checkout, which needs no reviewer or model.
+  def checkpoint_prompt(helper)
+    arguments = ['prompt', 'show', 'checkpoint', '--root', File.expand_path('..', __dir__), '--local']
+    output, error, status = Open3.capture3({ 'SHAKA_RUBY' => RbConfig.ruby }, helper, *arguments)
+    assert_predicate status, :success?, error
+    output
   end
 
   def budget

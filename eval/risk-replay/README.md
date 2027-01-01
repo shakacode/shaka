@@ -46,11 +46,12 @@ eval/bin/review-replay --checkpoint-risk --repeat 3 \
   --state PRIVATE_STATE_DIR --budget SHARED_BUDGET_DIR --pr PR_NUMBER --cap 15 --preview
 ```
 
-Before it signs in or spends anything, the replay copies the installed skill twice into
-the state directory, once per arm, and puts the new wording in the candidate's copy.
-The wording is then the only difference between the arms, and neither copy changes
-during the run, even if Shaka updates or the file is edited. Both copies run the Ruby
-that runs the replay. The replay refuses wording identical to the installed rubric.
+Before it signs in or spends anything, the replay copies the installed skill into the
+state directory for the baseline arm, then copies that copy for the candidate arm and
+puts the new wording in it. The wording is then the only difference between the arms,
+and neither copy changes during the run, even if Shaka updates or the file is edited.
+Both copies run the Ruby that runs the replay. The replay refuses wording identical to
+the rubric it copied.
 Each record names both arms' rubric digests under `comparison.tools.rubrics`, and the
 candidate arm's selection names its digest. The copies are removed when the run ends.
 

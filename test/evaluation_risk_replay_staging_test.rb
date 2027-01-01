@@ -8,7 +8,6 @@ require_relative '../eval/lib/shaka/evaluation/risk_replay'
 class EvaluationRiskReplayStagingTest < Minitest::Test
   INPUTS = Shaka::Evaluation::RiskReplayInputs
   RUBRIC = INPUTS::RUBRIC
-  SKILL = File.expand_path('../skills/shaka', __dir__)
 
   def test_each_arm_gets_a_runnable_copy_and_only_the_candidates_rubric_changes
     Dir.mktmpdir do |root|
@@ -29,6 +28,29 @@ class EvaluationRiskReplayStagingTest < Minitest::Test
     end
   end
 
+  def test_an_update_to_the_installation_between_the_two_copies_reaches_neither_arm
+    Dir.mktmpdir do |root|
+      helper = installed(root, 'old rubric')
+      update = -> { File.write(File.join(root, 'installed/skills/shaka/lib/report.rb'), 'an updated parser') }
+      staged = around_each_copy(after: update) { INPUTS.stage(helper, File.join(root, 'run'), 'new') }
+
+      assert_equal(['the report parser'], contents(staged, 'lib/report.rb').values.uniq)
+    end
+  end
+
+  def test_wording_the_installation_takes_on_just_before_the_copy_is_refused_as_nothing_to_compare
+    Dir.mktmpdir do |root|
+      helper = installed(root, 'old rubric')
+      edit = -> { File.write(File.join(root, 'installed/skills/shaka', RUBRIC), 'new') }
+
+      error = assert_raises(ArgumentError) do
+        around_each_copy(before: edit) { INPUTS.stage(helper, File.join(root, 'run'), 'new') }
+      end
+
+      assert_includes error.message, 'nothing to compare'
+    end
+  end
+
   def test_a_candidate_rubric_that_matches_the_installed_one_stops_before_any_spend
     Dir.mktmpdir do |root|
       error = refusal(rubric_replay(installed(root, 'one rubric'), root, 'one rubric'))
@@ -46,17 +68,6 @@ class EvaluationRiskReplayStagingTest < Minitest::Test
     end
   end
 
-  # The real skill, staged twice: the prompt each copy would send a checkpoint reviewer carries that arm's rubric.
-  def test_each_staged_copy_of_the_real_skill_sends_its_own_rubric
-    Dir.mktmpdir do |root|
-      prompts = real_skill_prompts(root, "A candidate rubric line.\n")
-
-      assert_includes prompts.fetch(:candidate), 'A candidate rubric line.'
-      refute_includes prompts.fetch(:baseline), 'A candidate rubric line.'
-      assert_includes prompts.fetch(:baseline), File.read(File.join(SKILL, RUBRIC))
-    end
-  end
-
   private
 
   # An installed skill under root/installed holding one library file and the rubric; returns its helper.
@@ -69,15 +80,19 @@ class EvaluationRiskReplayStagingTest < Minitest::Test
     File.join(skill, 'scripts/shaka').tap { |helper| File.chmod(0o700, helper) }
   end
 
-  def contents(staged, name) = staged.transform_values { |helper| File.read(File.join(INPUTS.skill(helper), name)) }
-
-  # Each arm's checkpoint prompt from a staged copy of this checkout's skill, with the given candidate rubric.
-  def real_skill_prompts(root, rubric)
-    FileUtils.mkdir_p(File.join(root, 'installed/skills'))
-    FileUtils.cp_r(SKILL, File.join(root, 'installed/skills/shaka'))
-    helper = File.join(root, 'installed/skills/shaka/scripts/shaka')
-    INPUTS.stage(helper, File.join(root, 'run'), rubric).transform_values { |staged| checkpoint_prompt(staged) }
+  # Changes the installation just before or just after each copy staging makes, as a concurrent update would.
+  def around_each_copy(before: -> {}, after: -> {})
+    original = FileUtils.method(:cp_r)
+    FileUtils.define_singleton_method(:cp_r) do |*arguments, **options|
+      before.call
+      original.call(*arguments, **options).tap { after.call }
+    end
+    yield
+  ensure
+    FileUtils.define_singleton_method(:cp_r, original)
   end
+
+  def contents(staged, name) = staged.transform_values { |helper| File.read(File.join(INPUTS.skill(helper), name)) }
 
   # A rubric comparison that keeps its state under root/state and fails the test if it starts spending.
   def rubric_replay(helper, root, rubric)
@@ -96,13 +111,5 @@ class EvaluationRiskReplayStagingTest < Minitest::Test
     assert_raises(ArgumentError) { replay.run([]) }
   ensure
     INPUTS.define_singleton_method(:policy, original)
-  end
-
-  # The checkpoint prompt a helper prints for this checkout, which needs no reviewer or model.
-  def checkpoint_prompt(helper)
-    arguments = ['prompt', 'show', 'checkpoint', '--root', File.expand_path('..', __dir__), '--local']
-    output, error, status = Open3.capture3({ 'SHAKA_RUBY' => RbConfig.ruby }, helper, *arguments)
-    assert_predicate status, :success?, error
-    output
   end
 end
