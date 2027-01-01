@@ -11,7 +11,9 @@ module Shaka
 
       # Without a request, a repository that publishes walkthroughs only on request has no slot to fill.
       # `requested` tells readers one is coming; the gates read the agent's request comment instead.
-      def call(url, deciding:, publish:)
+      # A rendering preview loads this beside an installed settings object that may predate walkthrough_publish.
+      def call(url, deciding:, settings:)
+        publish = settings.walkthrough_publish if settings.respond_to?(:walkthrough_publish)
         url = url.strip if url.is_a?(String)
         return REQUESTED if url == 'requested'
         return placeholder(deciding, publish) if url.nil? || url == ''

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'publication/change_type'
 require_relative 'publication/intent_verification'
 require_relative 'publication/provenance'
 require_relative 'publication/skills_used'
@@ -16,15 +17,20 @@ module Shaka
 
     def call
       prepared = check { prepare_identity }
-      check { ExecutionProvenance.new(@content['provenance']).check_task_source! }
-      check { IntentVerification.checks_for(@content) }
-      check { SkillsUsed.new(@content['skills_used']).detail }
+      check_fields
       return prepared if @problems.empty?
 
       raise Error, "Description input needs changes:\n- #{@problems.join("\n- ")}"
     end
 
     private
+
+    def check_fields
+      check { ExecutionProvenance.new(@content['provenance']).check_task_source! }
+      check { ChangeType.lead(@content) }
+      check { IntentVerification.checks_for(@content) }
+      check { SkillsUsed.new(@content['skills_used']).detail }
+    end
 
     def prepare_identity
       prepared = PublisherAttribution.prepare(@content)

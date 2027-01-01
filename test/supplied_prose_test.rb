@@ -95,7 +95,8 @@ class SuppliedProseCoverageTest < Minitest::Test
            'max_risk' => 'low', 'reasons' => ['Changes who may merge.'],
            'url' => 'https://github.com/owner/repo/pull/1#issuecomment-9' }.freeze
   # Structured fields the helper validates, links or renders itself are not prose the author writes.
-  STRUCTURED = %w[identity publisher_note walkthrough deployment provenance usage head recommendation path when].freeze
+  STRUCTURED = %w[identity publisher_note walkthrough deployment provenance usage head recommendation path when
+                  change_type].freeze
   FOCUS = { 'path' => 'lib/merge.rb', 'reason' => 'compares the queue base.' }.freeze
 
   def test_every_visible_supplied_field_is_counted

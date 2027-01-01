@@ -38,7 +38,7 @@ class PublicationDecisionsTest < Minitest::Test
   def test_open_decisions_explain_the_pending_checkpoint_without_a_circular_link
     rendered = render(ALWAYS, 'decisions' => ['Keep the label?'], 'walkthrough' => nil)
 
-    assert_includes rendered, "\n\nCode Walkthrough: _After the decisions._ · " \
+    assert_includes rendered, "\n\n#{BUG_FIX} · Code Walkthrough: _After the decisions._ · " \
                               "Checkpoint: _Not published yet._\n\n## Summary"
     refute_includes rendered, '(#user-content-decisions-to-make)'
   end
@@ -46,7 +46,7 @@ class PublicationDecisionsTest < Minitest::Test
   def test_without_decisions_the_links_still_say_not_published
     rendered = render(ALWAYS, 'decisions' => [], 'walkthrough' => nil)
 
-    assert_includes rendered, "\n\n_Not published yet._ · Checkpoint: _Not published yet._\n\n## Summary"
+    assert_includes rendered, "\n\n#{BUG_FIX} · _Not published yet._ · Checkpoint: _Not published yet._\n\n## Summary"
     refute_includes rendered, 'After the decisions'
   end
 
@@ -54,22 +54,23 @@ class PublicationDecisionsTest < Minitest::Test
   def test_an_unrequested_walkthrough_leaves_no_slot_by_default
     rendered = render('decisions' => ['Keep the label?'], 'walkthrough' => nil)
 
-    assert_includes rendered, "\n\nCheckpoint: _Not published yet._\n\n## Summary"
+    assert_includes rendered, "\n\n#{BUG_FIX} · Checkpoint: _Not published yet._\n\n## Summary"
     refute_includes rendered, 'Code Walkthrough'
   end
 
   # A rendering preview pairs these renderers with an installed settings object that predates the setting.
   def test_links_render_beside_settings_without_the_walkthrough_setting
-    lead = Shaka::PublicationLinks.lead({ 'deployment' => 'none' }, nil, [], Object.new)
+    lead = Shaka::PublicationLinks.lead({ 'intent' => INTENT, 'deployment' => 'none' }, nil, [], Object.new)
 
-    assert_equal ['Checkpoint: _Not published yet._'], lead
+    assert_equal ["#{BUG_FIX} · Checkpoint: _Not published yet._"], lead
   end
 
   # The request text is for readers only; the gates read this account's walkthrough-request comment.
   def test_a_requested_walkthrough_says_so
     rendered = render('walkthrough' => 'requested')
 
-    assert_includes rendered, "\n\n#{Shaka::PublicationLinks::REQUESTED} · Checkpoint: _Not published yet._\n\n"
+    assert_includes rendered,
+                    "\n\n#{BUG_FIX} · #{Shaka::PublicationLinks::REQUESTED} · Checkpoint: _Not published yet._\n\n"
   end
 
   # A walkthrough someone asked for early, or a published checkpoint, is evidence the reader can open.
