@@ -146,11 +146,11 @@ T3 Code uses [`$` for skills and `/` for commands](https://github.com/pingdotgg/
 It converts `$shaka` to the form your agent expects, so you can use the same prompt
 in Codex, Claude Code, and Cursor threads.
 
-- **Prefer the `/` menu?** Type `/shaka` and choose Shaka from the list. T3 Code
-  fills in the right form for your agent.
+- **Prefer the `/` menu?** Type `/shaka` and choose `/skill:shaka` from the list.
+  T3 Code puts `$shaka` in your message.
 - **Pasting a prompt that starts with `/shaka`?** It works in Claude Code threads.
   In Codex threads, change it to `$shaka`, because Codex doesn't recognize `/shaka`.
-- **Using Antigravity?** Start with `/shaka`. T3 Code doesn't convert `$shaka` for it.
+- **Using Antigravity?** Type `/shaka` yourself. T3 Code doesn't convert `$shaka` for it.
 
 The same rule applies to other skills, such as `$council` and `$rct-t3`. Outside
 T3 Code, use the form listed for your agent in the [table above](#coding-agents).

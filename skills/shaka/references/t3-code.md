@@ -4,10 +4,11 @@ When a tool below is deferred, use the host's tool discovery (`tool_search` and 
 
 ## Write prompts for T3 threads
 
-When you give the user a prompt to send in a T3 thread, including the WIP
-`Next action`, start it with `$shaka`. T3 converts `$NAME` for Codex, Claude Code
-and Cursor; Codex ignores `/shaka`. For an Antigravity thread, use `/shaka`,
-because T3 sends `$` there unconverted. Apply the same prefix to other skills.
+When a prompt you give the user for a T3 thread invokes Shaka, including the WIP
+`Next action`, write `$shaka`: T3 converts it for each provider, and Codex ignores
+`/shaka`. For an Antigravity thread, write `/shaka`, because T3 sends `$` there
+unconverted. Use the same prefix for other skills. Keep generated
+[trial prompts](pr-trials.md) verbatim.
 
 ## Read PRs
 
