@@ -40,7 +40,8 @@ module Shaka
       @options[:observed_model] = ClaudePrintResult.model_attribution(result)
       return unless @options.fetch(:capture_usage, true)
 
-      scoped = result.merge('shaka_usage_scope' => 'independent_call')
+      # Claude's result has no time of its own.
+      scoped = { 'timestamp' => Time.now.utc.iso8601 }.merge(result, 'shaka_usage_scope' => 'independent_call')
       @options[:usage] = save_usage(JSON.generate(scoped))
     end
 

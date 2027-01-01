@@ -30,7 +30,7 @@ class ClaudeUsageTest < Minitest::Test
                               'claude-opus-5[1m]' => { 'canonicalModel' => 'claude-opus-5' } } }
       output = report('--host', 'claude-code', '--file', print_result_file(directory, extra),
                       '--contribution', 'review')
-      assert_metric output, 'Routed model', 'UNKNOWN'
+      assert_metric output, 'Routed model', 'claude-haiku-4-5+claude-opus-5'
       assert_metric output, 'USD estimate', 'UNKNOWN'
     end
   end
@@ -514,5 +514,25 @@ class ClaudeUsageAdvisorTest < Minitest::Test
     output = served(advised(1, advisor))
     assert_metric output, 'USD estimate', '$0.001079', '$0.035532'
     assert_includes output, '2 responses'
+  end
+end
+
+class ClaudePrintIntervalTest < Minitest::Test
+  include ClaudeUsageFixture
+
+  # Break: a saved Claude review showed UNKNOWN for both ends of its interval.
+  def test_print_mode_reports_the_interval_its_duration_covers
+    Dir.mktmpdir do |directory|
+      extra = { timestamp: '2026-11-22T16:57:30Z', duration_ms: 90_000 }
+      output = report('--host', 'claude-code', '--file', print_result_file(directory, extra))
+      assert_includes output, 'source interval: 2026-11-22T16:56:00Z through 2026-11-22T16:57:30Z'
+    end
+  end
+
+  def test_print_mode_without_an_end_time_keeps_the_interval_unknown
+    Dir.mktmpdir do |directory|
+      output = report('--host', 'claude-code', '--file', print_result_file(directory, duration_ms: 90_000))
+      assert_includes output, 'source interval: UNKNOWN'
+    end
   end
 end

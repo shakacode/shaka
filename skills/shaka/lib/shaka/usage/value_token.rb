@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Shaka
-  # Publication values allow plain tokens or one provider/model slug, never URLs.
+  # Publication values allow plain tokens, several joined by `+`, or one provider/model slug, never URLs.
   module UsageValue
-    TOKEN = /\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}\z/
+    TOKEN = /\A[a-zA-Z0-9][a-zA-Z0-9._:-]*(?:\+[a-zA-Z0-9][a-zA-Z0-9._:-]*)*\z/
     SLUG = %r{\A[a-zA-Z0-9][a-zA-Z0-9_-]*/[a-zA-Z0-9][a-zA-Z0-9._:-]*\z}
 
     def self.token(value)

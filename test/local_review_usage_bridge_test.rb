@@ -80,7 +80,8 @@ class LocalReviewUsageBridgeTest < Minitest::Test
   def assert_shared_partial(content)
     round = content.fetch('rounds').first
     assert_equal 'shared: claude-opus-5-5, claude-sonnet-4-5', round['model']
-    assert_equal 'UNKNOWN', round.dig('usage_record', 'columns', 0, 'routed')
+    assert_equal 'claude-opus-5-5+claude-sonnet-4-5', round.dig('usage_record', 'columns', 0, 'routed')
+    refute_includes round.fetch('usage_record').values_at('from', 'to'), 'UNKNOWN'
     body = publish_twice(content)
     assert_includes body, '6 input<br>UNKNOWN cached input<br>26,042 cache writes<br>4,521 output'
     assert_includes body, 'cost UNKNOWN'

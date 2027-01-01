@@ -11,14 +11,15 @@ module Shaka
     private
 
     def timestamps
-      @responses.filter_map do |record|
-        stamp = record['timestamp']
-        next unless stamp.is_a?(String) && stamp.match?(UsageOptions::ISO_TIME)
+      @responses.flat_map { |record| record.values_at('started_at', 'timestamp') }.filter_map { |stamp| utc(stamp) }
+    end
 
-        Time.iso8601(stamp).utc.iso8601(stamp[/\.(\d+)/, 1]&.size || 0)
-      rescue ArgumentError
-        nil
-      end
+    def utc(stamp)
+      return unless stamp.is_a?(String) && stamp.match?(UsageOptions::ISO_TIME)
+
+      Time.iso8601(stamp).utc.iso8601(stamp[/\.(\d+)/, 1]&.size || 0)
+    rescue ArgumentError
+      nil
     end
 
     # Digests let a later host match responses and sources without publishing local paths or IDs.
