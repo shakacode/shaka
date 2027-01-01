@@ -22,8 +22,8 @@ article tests how far that gets you.
    decision ended in "not yet". Each reason cited the banner, the open decision, or
    the draft state. In round 1 the packet format also gave these PRs away.
 3. **The page did not predict later problems.** Five of the 12 sampled PRs later
-   needed a fix, four of them picked for that reason. Two of the five had named the
-   limit and deferred it. No reader saw any of the five coming.
+   needed a fix, or six if a disputed one counts. Four were picked for that reason,
+   and two had named the limit and deferred it. No reader saw any of them coming.
 4. **Deciding from the PR means trusting evidence.** Reading the page tells you what
    was checked. Whether the code is right is a separate question.
 5. **Whether you can skip the chat is untested.** No reader had a chat to compare.
@@ -108,7 +108,7 @@ another platform and shared infrastructure, which a page or a diff shows poorly.
 The four-point rule that prompted this article did no better. Rely on the PR, it
 said, when there is no open decision, the checkpoint covers the head commit, no check
 failed, and you accept the weakest claim. Nine PRs passed it in round 2. Four of
-those nine later needed a fix.
+those nine later needed a fix, or five if the disputed one counts.
 
 ### Why readers held back
 
@@ -135,8 +135,8 @@ A description is written at one moment. It cannot report what happened next.
 - **Timing.** A change to how the team works may be right and still badly timed.
 
 The maintainer has met each of these while triaging open PRs. They are not results
-of this test. A sample of merged PRs cannot contain them, so the test says nothing
-about how often they happen.
+of this test. The test did not look for them, and a sample of merged PRs would hold few, so it
+says nothing about how often they happen.
 
 ## Most of the sample was rated High
 

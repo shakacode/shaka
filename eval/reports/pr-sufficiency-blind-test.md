@@ -154,7 +154,8 @@ file that later failed on Windows. This arm is exploratory: four PRs, one reader
   person read a packet, and nobody was timed.
 - Every sampled PR had already passed AI code review and a checkpoint, and had
   merged. The test cannot show a PR that should have been declined.
-- Stale, conflicted, and superseded PRs cannot appear in a sample of merged PRs.
+- The test did not look for stale, conflicted, or superseded PRs, and a sample of
+  merged PRs would hold few of them.
 - One repository, maintained by the person who maintains Shaka.
 - Later problems were observed for 3 to 12 days after merge.
 - The chat was not tested. The agent read the last messages of two owning chats,
