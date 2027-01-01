@@ -970,7 +970,7 @@ phases:
         required rendering preview on the PR itself. Inspect the live result. A sample comment
         does not complete self-preview; a failed preview blocks handoff until resolved.
         Repeat after a new head or later publication.
-      - For a task requiring QA, unless the trusted `merge.qa_timing` is `after_merge`, follow the [QA handoff](<{{package_root}}/skills/shaka/references/qa-approval.md>)
+      - For a task requiring QA, follow the [QA handoff](<{{package_root}}/skills/shaka/references/qa-approval.md>)
         once the PR is out of draft and the other gates are satisfied.
       - `merge` refuses a PR over the trusted `merge.limits` for changed files, changed lines, or
         commits, or whose size GitHub does not report. It also refuses any head whose checkpoint

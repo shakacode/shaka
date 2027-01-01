@@ -142,7 +142,7 @@ Open your repository's **Pull requests** tab on GitHub and search:
 | `is:open label:awaiting-answer` | Answer **Decisions to make** in the PR description. |
 | `is:open label:awaiting-merge-approval` | Review the PR, then merge on GitHub or tell the agent, "You can merge." |
 | `is:open label:awaiting-qa` | Review the current head, apply the [required approval labels](settings.md#mergerequired_labels) named in the handoff, and resume the task. |
-| `is:merged label:qa-required -label:qa-approved` | With [`merge.qa_timing: after_merge`](settings.md#mergeqa_timing), test the merged change, then add `qa-approved` if it passes. |
+| `is:merged label:qa-required` | With [`merge.qa_timing: after_merge`](settings.md#mergeqa_timing), test the merged change. If it passes, replace the label with `qa-approved`. |
 | `is:open label:awaiting-resume` | Open the original chat as [Resume unfinished work](#resume-unfinished-work) describes, and paste **Next action** from **WIP Details** there. |
 | `is:open label:ready-for-shaka` | A teammate asked for a polish. [Polish the PR](#polish-a-teammates-pr). |
 

@@ -62,6 +62,13 @@ module Shaka
         return unless @merge.key?(QA_TIMING)
 
         enum!(@merge[QA_TIMING], QA_TIMING_VALUES, 'merge.qa_timing must be before_merge or after_merge')
+        return unless @merge[QA_TIMING] == 'after_merge'
+
+        held = Array.try_convert(@merge[HOLD_LABELS])&.find { |label| label.to_s.casecmp?(Labels::QA_REQUIRED) }
+        return unless held
+
+        raise Error, "merge.#{HOLD_LABELS} cannot include #{held.inspect} with merge.qa_timing: after_merge, " \
+                     'because Shaka adds that label to every PR QA tests after the merge'
       end
 
       def name_lists!

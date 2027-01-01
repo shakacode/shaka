@@ -10,12 +10,6 @@ from working is a major version.
 
 ## [Unreleased]
 
-### Added
-- Merge QA-flagged PRs without waiting for approval: set
-  [`merge.qa_timing: after_merge`](https://shaka.shakacode.com/docs/settings#mergeqa_timing)
-  and Shaka labels each one `qa-required` so QA can test it after the merge. The default still
-  waits. Update every Shaka installation before you add the setting.
-
 ## [1.2.0] - 2026-12-30
 
 ### Added

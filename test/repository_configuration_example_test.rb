@@ -178,6 +178,16 @@ class RepositoryConfigRequiredLabelsTest < Minitest::Test
     assert_includes error.message, 'merge.qa_timing must be before_merge or after_merge'
   end
 
+  def test_qa_after_merge_cannot_use_its_own_label_as_a_hold
+    policy = { 'preference' => 'ask', 'hold_labels' => ['QA-Required'] }
+    Shaka::RepositoryConfig::MergeSchema.new(policy).validate
+
+    error = assert_raises(Shaka::Error) do
+      Shaka::RepositoryConfig::MergeSchema.new(policy.merge('qa_timing' => 'after_merge')).validate
+    end
+    assert_includes error.message, '"QA-Required"'
+  end
+
   def test_rejects_conflicting_and_padded_required_labels
     ['Hold', 'Awaiting-QA', 'Merge-Approved', 'Ready-for-Shaka', ' qa-approved'].each do |label|
       policy = { 'preference' => 'ask', 'required_labels' => [label] }

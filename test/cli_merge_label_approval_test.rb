@@ -50,15 +50,22 @@ module CliMergeLabelApprovalFixture
     end
   RUBY_SCRIPT
 
+  # Without an approval to verify, the QA record is the last read before the final gates.
+  LATE_CONSENT_GH = <<~RUBY_SCRIPT
+    File.write(ENV.fetch('QA_REAPPLIED'), ENV.fetch('QA_LATE_EVENT')) if
+      ENV['CONSENT_ON_QA_LOOKUP'] && ARGV[1].to_s.include?('/matching-refs/shaka/qa-required/')
+  RUBY_SCRIPT
+
   private
 
   # A trusted Ask repository whose PR carries merge-approved, added by labeler with permission.
-  def labeled(labeler, permission, labels: 'merge-approved', required: false, late: nil)
-    policy = merge_policy.merge('preference' => 'ask', 'auto_merge_max_risk' => 'low')
+  def labeled(labeler, permission, labels: 'merge-approved', required: false, **options)
+    late = options.delete(:late)
+    policy = merge_policy.merge('preference' => 'ask', 'auto_merge_max_risk' => 'low', **options)
     policy['required_labels'] = ['qa-approved'] if required
     policy['required_checks'] = ['seam'] if late == :check
     with_merge_repository(policy) do |root, ref, mutation|
-      qa_github(root, prefix: LABEL_GH)
+      qa_github(root, prefix: LATE_CONSENT_GH + LABEL_GH)
       env = label_env(labeler, permission, labels, required:)
       apply_late_change(env, root, late)
       yield(*run_merge(root, ref, mutation, '--auto', '--label-approval', env:), mutation)
@@ -72,7 +79,7 @@ module CliMergeLabelApprovalFixture
     when :record_after_review
       env['QA_LATE_RECORD'] = env['QA_RECORD_AFTER_REVIEW'] = File.join(root, 'qa-record-after-review')
     when :finding, :finding_on_second_lookup then env.update(late_finding(root, late))
-    when :consent then env.merge!(late_consent(root))
+    when :consent, :consent_on_lookup then env.merge!(late_consent(root, late))
     when :repush then env['QA_LATE_ACTIVITY'] = File.join(root, 'qa-repush')
     end
   end
@@ -82,8 +89,9 @@ module CliMergeLabelApprovalFixture
       'QA_FINDING_READ' => (late == :finding_on_second_lookup ? '2' : '1') }
   end
 
-  def late_consent(root)
-    { 'QA_REAPPLIED' => File.join(root, 'consent-reapplied'),
+  def late_consent(root, late)
+    { 'CONSENT_ON_QA_LOOKUP' => ('1' if late == :consent_on_lookup),
+      'QA_REAPPLIED' => File.join(root, 'consent-reapplied'),
       'QA_LATE_EVENT' => JSON.generate(event('qa-triage').merge('label' => { 'name' => 'merge-approved' })) }
   end
 
@@ -217,6 +225,24 @@ class CliMergeLabelApprovalTest < Minitest::Test
   def test_reapplied_merge_consent_does_not_reuse_the_earlier_writer_during_qa
     labels = 'merge-approved,qa-approved'
     labeled('maint', 'write', required: true, labels:, late: :consent) do |_, error, status, mutation|
+      refute_predicate status, :success?
+      assert_includes error, 'merge-approved'
+      refute_path_exists mutation
+    end
+  end
+end
+
+class CliPostMergeQaConsentTest < Minitest::Test
+  include CliMergeLabelApprovalFixture
+
+  def test_qa_after_merge_keeps_every_consent_check
+    after_merge = { required: true, labels: 'merge-approved,qa-required', 'qa_timing' => 'after_merge' }
+    labeled('maint', 'write', **after_merge) do |_, error, status, mutation|
+      assert_predicate status, :success?, error
+      assert_path_exists mutation
+    end
+
+    labeled('maint', 'write', **after_merge, late: :consent_on_lookup) do |_, error, status, mutation|
       refute_predicate status, :success?
       assert_includes error, 'merge-approved'
       refute_path_exists mutation

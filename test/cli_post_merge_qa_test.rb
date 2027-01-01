@@ -2,31 +2,54 @@
 
 require_relative 'cli_required_labels_fixture'
 
-# merge.qa_timing: after_merge lets a flagged PR merge, and labels it so QA can find it afterwards.
-class CliPostMergeQaTest < Minitest::Test
+# A repository that chose when QA tests a flagged PR.
+module QaTimingFixture
   include CliRequiredLabelsFixture
 
-  OPEN_PULL = <<~FAKE_GH
-    if ARGV[0, 2] == %w[api repos/owner/repo/pulls/1]
-      puts JSON.generate('state' => 'open', 'head' => { 'sha' => 'a' * 40 }, 'base' => { 'sha' => 'b' * 40 })
-      exit 0
+  def with_timing(timing, prefix: '')
+    with_merge_repository(merge_policy.merge('qa_timing' => timing)) do |root, ref, mutation|
+      qa_github(root, prefix:)
+      yield root, ref, mutation
     end
-  FAKE_GH
+  end
 
-  def test_a_flagged_pr_merges_without_qa_approval
-    with_timing('after_merge') do |root, ref, mutation|
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
+  def refused(...)
+    _, error, status = run_merge(...)
+    refute_predicate status, :success?
+    error
+  end
+end
 
-      assert_predicate status, :success?, error
-      assert_path_exists mutation
+# merge.qa_timing: after_merge lets a flagged PR merge, and labels it so QA can find it afterwards.
+class CliPostMergeQaTest < Minitest::Test
+  include QaTimingFixture
+
+  # A PR recorded before the team chose after_merge carries no label until now.
+  def test_a_flagged_pr_merges_without_approval_and_gains_a_missing_label
+    { '' => true, 'qa-required' => false }.each do |labels, added|
+      with_timing('after_merge') do |root, ref, mutation|
+        written = File.join(root, 'label-write')
+        _, error, = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels:).merge('ATTENTION_LABEL' => written))
+
+        assert_path_exists mutation, error
+        assert_equal added, File.exist?(written) && File.read(written).include?('qa-required')
+      end
+    end
+  end
+
+  def test_a_label_github_refuses_stops_the_merge_so_qa_cannot_miss_it
+    refuse = "abort 'gh: denied (HTTP 403)' if ARGV[1] == 'repos/owner/repo/issues/1/labels' && ARGV.include?('POST')\n"
+    with_timing('after_merge', prefix: refuse) do |root, ref, mutation|
+      refused(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
+
+      refute_path_exists mutation
     end
   end
 
   def test_before_merge_still_waits_for_qa_approval
     with_timing('before_merge') do |root, ref, mutation|
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
+      error = refused(root, ref, mutation, *CONFIRMED, env: qa_env(labels: ''))
 
-      refute_predicate status, :success?
       assert_includes error, 'qa-approved'
       refute_path_exists mutation
     end
@@ -34,9 +57,8 @@ class CliPostMergeQaTest < Minitest::Test
 
   def test_a_hold_label_still_stops_a_flagged_pr
     with_timing('after_merge') do |root, ref, mutation|
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: qa_env(labels: 'hold'))
+      error = refused(root, ref, mutation, *CONFIRMED, env: qa_env(labels: 'hold,qa-required'))
 
-      refute_predicate status, :success?
       assert_match(/hold label "hold"/, error)
       refute_path_exists mutation
     end
@@ -45,19 +67,36 @@ class CliPostMergeQaTest < Minitest::Test
   def test_a_hold_added_during_the_last_check_read_stops_submission
     hold_on_checks = "File.write(ENV.fetch('QA_LATE_HOLD'), 'held') if ARGV[0, 2] == %w[pr checks]\n"
     with_timing('after_merge', prefix: hold_on_checks) do |root, ref, mutation|
-      env = qa_env(labels: '').merge('QA_LATE_HOLD' => File.join(root, 'new-hold'))
-      _, error, status = run_merge(root, ref, mutation, *CONFIRMED, env:)
+      env = qa_env(labels: 'qa-required').merge('QA_LATE_HOLD' => File.join(root, 'new-hold'))
+      error = refused(root, ref, mutation, *CONFIRMED, env:)
 
-      refute_predicate status, :success?
       assert_match(/hold label "hold"/, error)
       refute_path_exists mutation
     end
   end
+end
+
+class CliPostMergeQaHandoffTest < Minitest::Test
+  include QaTimingFixture
+
+  LOG_POSTS = <<~FAKE_GH
+    if ARGV[1] == 'repos/owner/repo/issues/1/labels' && ARGV.include?('POST')
+      File.write(ENV.fetch('POSTED'), $stdin.read, mode: 'a')
+      puts '[]'
+      exit 0
+    end
+  FAKE_GH
+  OPEN_PULL = <<~FAKE_GH
+    if ARGV[0, 2] == %w[api repos/owner/repo/pulls/1]
+      puts JSON.generate('state' => 'open', 'head' => { 'sha' => 'a' * 40 }, 'base' => { 'sha' => 'b' * 40 })
+      exit 0
+    end
+  FAKE_GH
 
   def test_the_merge_handoff_releases_an_earlier_qa_wait
     with_timing('after_merge') do |root, ref, _mutation|
       written = File.join(root, 'attention-label')
-      env = qa_env(labels: 'awaiting-qa').merge('ATTENTION_LABEL' => written)
+      env = qa_env(labels: 'awaiting-qa,qa-required').merge('ATTENTION_LABEL' => written)
       output, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--head', HEAD,
                                           '--root', root, '--ref', ref, root:, env:)
 
@@ -65,6 +104,17 @@ class CliPostMergeQaTest < Minitest::Test
       assert_equal 'merge', JSON.parse(output).fetch('state')
       assert_includes File.read(written), 'awaiting-merge-approval'
       assert_equal 'awaiting-qa', File.read("#{written}-deleted")
+    end
+  end
+
+  def test_the_merge_handoff_labels_a_pr_recorded_earlier
+    with_timing('after_merge', prefix: LOG_POSTS) do |root, ref, _mutation|
+      posted = File.join(root, 'posted')
+      _, error, status = run_command('attention', 'owner/repo', '1', '--state', 'merge', '--head', HEAD, '--root', root,
+                                     '--ref', ref, root:, env: qa_env(labels: '').merge('POSTED' => posted))
+
+      assert_predicate status, :success?, error
+      %w[qa-required awaiting-merge-approval].each { |label| assert_includes File.read(posted), label }
     end
   end
 
@@ -101,13 +151,6 @@ class CliPostMergeQaTest < Minitest::Test
       path = [bin, ENV.fetch('PATH')].join(File::PATH_SEPARATOR)
       Open3.capture3(qa_env.merge(env, 'PATH' => path), *COMMAND, 'record-qa', 'owner/repo', '1',
                      '--head', HEAD, '--root', root, '--ref', ref, chdir: root)
-    end
-  end
-
-  def with_timing(timing, prefix: '')
-    with_merge_repository(merge_policy.merge('qa_timing' => timing)) do |root, ref, mutation|
-      qa_github(root, prefix:)
-      yield root, ref, mutation
     end
   end
 end

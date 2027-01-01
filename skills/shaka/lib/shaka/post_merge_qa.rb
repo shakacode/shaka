@@ -2,11 +2,14 @@
 
 require_relative 'error'
 require_relative 'labels'
+require_relative 'merge_approval_label'
+require_relative 'merge_hold'
 require_relative 'merge_target'
 
 module Shaka
   # The policy for a flagged PR when merge.qa_timing is after_merge: no approval holds the merge, and a label
-  # on the PR lets QA find it afterwards. Answers the same calls as MergeRequiredLabels.
+  # on the PR lets QA find it afterwards. Answers the same calls as MergeRequiredLabels. A PR recorded before
+  # the team chose after_merge has no label yet, so the merge and its handoff each add a missing one.
   class PostMergeQa
     LABEL = Labels::QA_REQUIRED
     COLOR = 'E29BFF'
@@ -21,14 +24,21 @@ module Shaka
 
     def handoff(_pull) = {}
     def unapplied_labels(_pull) = []
-    def verify_current!(_pull, _proof) = {}
+
+    # The Ask handoff calls this last, before it asks a person to merge.
+    def verify_current!(pull, _proof)
+      label_missing!(pull)
+      {}
+    end
 
     # Merge runs its last gates in the block, then submits the snapshot this returns.
     def verify_and_refresh!(pull, consent: nil)
+      label_missing!(pull)
       yield
       @github.snapshot.tap do |fresh|
         MergeTarget.verify_same_branch!(pull, fresh)
         consent&.present!(fresh)
+        consent&.confirm_event!(MergeApprovalLabel.latest_changes(@github)[MergeApprovalLabel::NAME])
       end
     end
 
@@ -40,6 +50,10 @@ module Shaka
     end
 
     private
+
+    def label_missing!(pull)
+      label! unless MergeHold.new([LABEL]).label(MergeHold.new.names(pull))
+    end
 
     # A new repository label gets this color and description; an existing one keeps the maintainer's.
     def ensure_repository_label

@@ -366,16 +366,17 @@ merge:
 ```
 
 Flag a task the same way with either value: put `qa-required` on the linked issue or ask for QA in the
-initial prompt. QA finds its work with the search `is:merged label:qa-required -label:qa-approved`, and
-adds `qa-approved` to a PR that passes. With `after_merge`, that label only keeps the list current;
-Shaka does not read it.
+initial prompt. QA finds its work with the search `is:merged label:qa-required`. When a change passes, QA
+replaces `qa-required` with `qa-approved`, which takes it off the list. Shaka does not read either label
+with `after_merge`, and `qa-required` cannot also be a [hold label](#mergehold_labels).
 
 Only the QA wait changes. Reviews, required checks, hold labels, size limits, and `ask` or `auto` still
 decide whether a PR merges. Shaka reads the value from the team's default branch, so individual settings
 and settings previews cannot skip a team's QA wait.
 
-Switching to `after_merge` also releases open PRs that already wait for QA. They get the `qa-required`
-label when the agent next works on them.
+Switching to `after_merge` also releases open PRs that already wait for QA. Each gets the `qa-required`
+label when the agent asks you to merge it, or merges it. If you merge one on GitHub before that, add the
+label yourself.
 
 ## `review.startup_check`
 
