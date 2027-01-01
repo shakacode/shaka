@@ -61,9 +61,10 @@ is waiting on you. Stop at the first step that gives you a reason to.
 1. **A banner at the top.** It says who acts next. Follow its **Next** line when it
    has one. When it asks you a question, answer under **Decisions to make**.
    Otherwise the agent usually acts next. A draft is not ready to merge.
-2. **The top line.** Look for **Recommendation: Merge** and the **Risk**. **No
-   recommendation yet** means the agent has not recorded one for this commit. Open
-   **Checkpoint** to see what the reviewer said.
+2. **The top line.** It shows what the agent published, which can be older than the
+   PR. Look for **Recommendation: Merge** and the **Risk**. If it says **No
+   recommendation yet**, or no checkpoint is linked, look for the latest checkpoint
+   in the PR’s comments or ask the agent to refresh the PR.
 3. **The commit.** Compare the commit in the checkpoint’s heading with GitHub’s
    latest commit. The description is not rewritten when someone pushes. If they
    differ, ask the agent to recheck.
