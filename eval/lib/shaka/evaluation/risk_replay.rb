@@ -36,7 +36,7 @@ module Shaka
       # the digests let the scorer refuse a packet that has changed since.
       def run(rows)
         same_policy!
-        @comparison[:tools] = RiskReplayInputs.tools(@helper, @host)
+        same_tools!
         @comparison[:cases] = rows.map { |row| row.fetch('id') }
         @packets = rows.to_h { |row| [row.fetch('id'), File.binread(File.join(CASES, row.fetch('packet')))] }
         @comparison[:packets] = @packets.transform_values { |bytes| Digest::SHA256.hexdigest(bytes) }
@@ -44,6 +44,22 @@ module Shaka
       end
 
       private
+
+      # Each arm's helper: the candidate's own in a rubric comparison, otherwise the one installed helper.
+      def helpers = %i[baseline candidate].to_h { |arm| [arm, @options.dig(arm, :helper) || @helper] }
+
+      # The arm's helper rates the case; the installed helper still reads usage, so both arms are priced alike.
+      def execute(row, arm, root, snapshot)
+        @launcher = helpers.fetch(arm)
+        super
+      end
+
+      # Checked before any sign-in or spend too, so a rubric comparison never rates with two different parsers,
+      # and recorded, so a score names the rubric each arm read.
+      def same_tools!
+        RiskReplayInputs.rubric_only!(helpers) unless helpers.values.uniq.size == 1
+        @comparison[:tools] = RiskReplayInputs.tools(helpers, @host)
+      end
 
       # Checked before any sign-in or spend, and recorded, so the scorer applies the same policy the arms ran under.
       def same_policy!

@@ -24,6 +24,7 @@ end
 def register_risk_flags(flags, options)
   flags.on('--checkpoint-risk') { options[:checkpoint_risk] = true }
   flags.on('--repeat N', Integer) { |value| options[:repeat] = value }
+  flags.on('--candidate-helper PATH') { |value| options[:candidate_helper] = value }
 end
 
 def register_arguments(flags, options)
@@ -37,10 +38,7 @@ end
 
 def validate_options(options)
   validate_paths(options)
-  options[:baseline] = { criteria: options[:criteria], model: options[:baseline_model] }
-  options[:candidate] = { criteria: options.fetch(:candidate_criteria, options[:criteria]),
-                          model: options[:candidate_model] }
-  validate_arms(options.values_at(:baseline, :candidate))
+  select_arms(options)
   validate_effort(options)
   validate_budget(options) unless options[:preview]
   raise ArgumentError, 'Use --repeat from 1 to 5 with --checkpoint-risk' unless valid_repeat?(options)
@@ -52,8 +50,29 @@ def valid_repeat?(options)
   options.fetch(:repeat, 1).between?(1, 5)
 end
 
+def select_arms(options)
+  options[:baseline] = { criteria: options[:criteria], model: options[:baseline_model] }
+  options[:candidate] = { criteria: options.fetch(:candidate_criteria, options[:criteria]),
+                          model: options[:candidate_model] }
+  rubric_arms(options) if options[:candidate_helper]
+  validate_arms(options.values_at(:baseline, :candidate))
+end
+
+# A rubric comparison gives each arm its own helper. The candidate is a second installed copy whose rubric
+# file differs; RiskReplay refuses any other difference between the two before it spends anything.
+def rubric_arms(options)
+  raise ArgumentError, 'Use --candidate-helper only with --checkpoint-risk' unless options[:checkpoint_risk]
+
+  candidate = File.realpath(options[:candidate_helper])
+  installed = installed_helper?(options, candidate)
+  raise ArgumentError, 'Use an installed copy of Shaka as --candidate-helper' unless installed
+
+  options[:baseline][:helper] = options.fetch(:helper)
+  options[:candidate][:helper] = candidate
+end
+
 def validate_effort(options)
-  return unless options[:candidate_criteria] && options[:effort].to_s.strip.empty?
+  return unless (options[:candidate_criteria] || options[:candidate_helper]) && options[:effort].to_s.strip.empty?
 
   raise ArgumentError, 'Set the same explicit --effort for both prompt arms'
 end
@@ -67,11 +86,10 @@ def validate_paths(options)
 
   options[:directory] = directory
   options[:helper] = File.realpath(helper)
-  raise ArgumentError, 'Use the trusted installed Shaka helper' unless installed_helper?(options)
+  raise ArgumentError, 'Use the trusted installed Shaka helper' unless installed_helper?(options, options[:helper])
 end
 
-def installed_helper?(options)
-  helper = options.fetch(:helper)
+def installed_helper?(options, helper)
   File.file?(helper) && File.executable?(helper) && !helper.start_with?("#{options.fetch(:source)}/")
 end
 
@@ -92,7 +110,7 @@ end
 
 def validate_arms(arms)
   baseline, candidate = arms
-  axes = %i[criteria model].count { |key| baseline[key] != candidate[key] }
+  axes = %i[criteria model helper].count { |key| baseline[key] != candidate[key] }
   return if axes == 1 && arms.all? { |arm| pinned?(arm) }
 
   raise ArgumentError, 'Supply full criteria SHAs and explicit models for both arms. Change one axis.'

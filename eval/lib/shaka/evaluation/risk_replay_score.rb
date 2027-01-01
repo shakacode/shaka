@@ -2,6 +2,7 @@
 
 require_relative '../../../../skills/shaka/lib/shaka/post_implementation/risk'
 require_relative 'risk_replay'
+require_relative 'risk_replay_moves'
 
 module Shaka
   module Evaluation
@@ -9,7 +10,6 @@ module Shaka
     # deterministic risk areas and merge.auto_merge_max_risk to it. Merge also checks verification adequacy,
     # size limits, hold labels and required checks, which this score leaves out, so a gate pass is not a merge.
     module RiskReplayScore
-      LEVELS = PostImplementationRisk::LEVELS
       THRESHOLDS = %w[low medium].freeze
 
       module_function
@@ -20,16 +20,23 @@ module Shaka
       # planned 'arms', 'cases' and 'repeats', so an arm or run a stopped replay never reached counts as unattempted.
       def score(records:, cases:, paths:, settings:, plan:)
         by_arm = records.group_by { |record| record.fetch('arm') }
-        plan.fetch('arms').keys.to_h do |arm|
+        arms = plan.fetch('arms').keys.to_h do |arm|
           [arm, arm_score(by_arm.fetch(arm, []), cases, paths, settings.fetch(arm), plan)]
         end
+        arms.merge('moves' => RiskReplayMoves.moves(arms, plan))
       end
 
+      # rating_counts tallies what the reviewer said; level_counts tallies what merge would read, after the risk
+      # areas raise a rating and an unready checkpoint counts as unknown.
       def arm_score(runs, cases, paths, settings, plan)
         planned = planned_cases(runs, cases, paths, settings, plan)
         { 'runs' => runs.size, 'failed' => runs.count { |run| rating(run).nil? },
           'unattempted' => planned.values.sum { |entry| entry.fetch('unattempted') }, **costs(runs),
-          'configured_max_risk' => settings.fetch('max_risk'), 'cases' => planned }
+          'configured_max_risk' => settings.fetch('max_risk'), **counts(planned.values), 'cases' => planned }
+      end
+
+      def counts(entries)
+        %w[rating level].to_h { |kind| ["#{kind}_counts", entries.flat_map { |entry| entry.fetch("#{kind}s") }.tally] }
       end
 
       # A case whose repeats all failed or never ran still appears.
@@ -53,11 +60,13 @@ module Shaka
         ratings = rated.map { |run| rating(run) }
         gated = rated.map { |run| gate_rating(run) }
         reference = row['reference']
-        { 'ratings' => ratings, 'consistent' => ratings.size < 2 ? 'UNKNOWN' : ratings.uniq.one?,
+        { 'ratings' => ratings, 'levels' => levels(gated, paths, settings), 'consistent' => consistent(ratings),
           'published' => row['published'], 'matches_published' => ratings.count(row['published']),
           'reference' => reference || 'UNKNOWN', 'against_reference' => against(ratings, reference),
           'risk_gate' => THRESHOLDS.to_h { |max| [max, gate([gated, ratings], reference, paths, settings, max)] } }
       end
+
+      def consistent(ratings) = ratings.size < 2 ? 'UNKNOWN' : ratings.uniq.one?
 
       def gate_rating(run) = run.dig('result', 'ready') ? rating(run) : 'unknown'
 
@@ -73,11 +82,8 @@ module Shaka
         return 'abstain' if rating == 'unknown'
         return 'match' if rating == reference
 
-        rank(rating) < rank(reference) ? 'under' : 'over'
+        RiskReplayMoves.rank(rating) < RiskReplayMoves.rank(reference) ? 'under' : 'over'
       end
-
-      # unknown counts as high, as the checkpoint treats it.
-      def rank(rating) = LEVELS.index(rating) || (LEVELS.size - 1)
 
       # Passes and holds follow merge, readiness included; the errors against the reference come from the
       # reviewer's rating alone, so a hold for an unready checkpoint is not blamed on the rating.
@@ -93,9 +99,14 @@ module Shaka
       end
 
       def passes?(rating, paths, settings, max)
-        level = PostImplementationRisk.assess(rating, settings.fetch('high'), paths, settings.fetch('medium'))
-        PostImplementationRisk.within?(level.fetch('level'), max)
+        PostImplementationRisk.within?(level(rating, paths, settings), max)
       end
+
+      def level(rating, paths, settings)
+        PostImplementationRisk.assess(rating, settings.fetch('high'), paths, settings.fetch('medium')).fetch('level')
+      end
+
+      def levels(ratings, paths, settings) = ratings.map { |rating| level(rating, paths, settings) }
 
       def costs(runs)
         { 'dollars' => total(runs) { |run| run.dig('usage', 'cache_neutral_dollars') },

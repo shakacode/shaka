@@ -15,7 +15,7 @@ module Shaka
         Dir.mktmpdir('call-', @scratch) do |temporary|
           env = capture_environment(root, temporary)
           before = native_sessions
-          output, error, status = Open3.capture3(env, @helper, *arguments, chdir: root, binmode: true)
+          output, error, status = Open3.capture3(env, @launcher || @helper, *arguments, chdir: root, binmode: true)
           result = retain_result(parse_result(output), id)
           if !status.success? || result['status'] != 'completed' || !result['usage']
             retain_failed_sessions(result, id, before)

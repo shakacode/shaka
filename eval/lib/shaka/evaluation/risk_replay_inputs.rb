@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'open3'
 require_relative '../../../../skills/shaka/lib/shaka/configuration'
 require_relative '../../../../skills/shaka/lib/shaka/post_implementation/risk'
@@ -10,6 +11,8 @@ module Shaka
     # The inputs a risk replay reads outside its fixtures: each arm's committed policy and the tools that rated.
     module RiskReplayInputs
       CLIS = { 'claude-code' => 'claude', 'codex' => 'codex' }.freeze
+      # Where an installed helper keeps the rating rubric, relative to its skill directory.
+      RUBRIC = 'config/post-implementation-risk.md'
 
       module_function
 
@@ -31,11 +34,43 @@ module Shaka
         ENV.update(saved)
       end
 
-      # The installed helper supplies the rating rubric and report parser, and the provider CLI runs the model,
-      # so a record names both; UNKNOWN when either cannot be read.
-      def tools(helper, host)
-        { 'helper' => helper_revision(File.expand_path('../../..', File.dirname(helper))),
-          'cli' => version(CLIS.fetch(host)) }
+      # Each arm's helper supplies the rating rubric and report parser, and the provider CLI runs the model, so a
+      # record names the CLI and, for each arm, its helper's revision and rubric; UNKNOWN when one cannot be read.
+      def tools(helpers, host)
+        { 'cli' => version(CLIS.fetch(host)), 'helpers' => helpers.transform_values { |helper| helper_tools(helper) } }
+      end
+
+      def helper_tools(helper)
+        rubric = File.join(skill(helper), RUBRIC)
+        { 'revision' => helper_revision(File.expand_path('../../..', File.dirname(helper))),
+          'rubric' => File.file?(rubric) ? Digest::SHA256.file(rubric).hexdigest : 'UNKNOWN' }
+      end
+
+      # The rubric is the one file a rubric comparison may change. Any other difference between the two installed
+      # copies, such as the report parser or the risk areas code, would be a second thing under test.
+      def rubric_only!(helpers)
+        changed = changed_files(*helpers.values_at(:baseline, :candidate))
+        return if changed == [RUBRIC]
+        raise ArgumentError, "The helpers hold the same #{RUBRIC}; nothing to compare" if changed.empty?
+
+        others = (changed - [RUBRIC]).first(5).join(', ')
+        raise ArgumentError, "The helpers may differ only in #{RUBRIC}; they also differ in #{others}"
+      end
+
+      # Every file one skill directory has that the other lacks or holds with different bytes.
+      def changed_files(baseline, candidate)
+        before, after = [baseline, candidate].map { |helper| files(skill(helper)) }
+        (before.keys | after.keys).reject { |name| before[name] == after[name] }.sort
+      end
+
+      # The skill directory a helper at scripts/shaka runs from.
+      def skill(helper) = File.expand_path('..', File.dirname(helper))
+
+      def files(root)
+        Dir.glob('**/*', File::FNM_DOTMATCH, base: root).sort.filter_map do |name|
+          path = File.join(root, name)
+          [name, Digest::SHA256.file(path).hexdigest] if File.file?(path)
+        end.to_h
       end
 
       def helper_revision(root)
