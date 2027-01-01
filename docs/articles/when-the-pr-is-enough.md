@@ -38,7 +38,7 @@ that wrote the PR.
 | **Decisions to make**, the **Not ready to merge** banner, draft state | Code adds all three. It refuses an open decision beside a Merge recommendation. | Raising the question in the first place. |
 | **Why**, **Scope**, **Safe because** | Each must be present. | Whether they are true. **Leaves out** and **User impact** are optional. |
 | **Not verified** | It must be present. | Its content. "Nothing." hides the line. |
-| **Weakest claim** and **Next check** | A completed checkpoint must state both. A skipped or unfinished one has neither. | The reviewer's judgment. Both sit in the checkpoint comment, one click away. |
+| **Weakest claim** and **Next check** | A completed checkpoint must state both. A skipped or unfinished one has neither. | The reviewer's judgment. Both sit in the checkpoint comment, not in the description. |
 | A separate reviewer | The checkpoint runs in its own session. | Nothing checks that it differs from the model that wrote the code. |
 | The commit the evidence covers | When the agent merges, the merge command refuses a missing or older checkpoint, unless checkpoints are turned off or skipped for the task. | When you click merge, GitHub stops you only if you [require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge). That check has exceptions, listed there. |
 | **Before and after merge** | The agent must list steps or say none. | Completeness. Nothing blocks a merge on an open step. |
@@ -56,15 +56,16 @@ who made it.
 
 ## The test
 
-Each reader got one PR page as it stood just before merge: the description, the
-linked checkpoint and code review, and the checks. They had no diff and no chat. They
-chose one action: merge, ask one question, open the chat, or read the diff.
+Each reader session got three PR pages, each as it stood just before merge: the
+description, the linked checkpoint and code review, and the checks. They had no diff
+and no chat. For each PR they chose one action: merge, ask one question, open the
+chat, or read the diff.
 
 The sample was 12 PRs merged into Shaka's own repository in late December 2026.
 Eight came from a seeded random draw. Four were picked because a later PR repaired
 them. Three earlier snapshots of unmerged PRs with open decisions were mixed in.
 
-The first round had errors. Two outcomes were wrong, and three readers saw an archived
+The first round had errors. Two outcomes were wrong, and three packets showed an archived
 review in place of the current one. A second round fixed the materials and used fresh
 readers. The [test record](https://github.com/shakacode/shaka/blob/main/eval/reports/pr-sufficiency-blind-test.md)
 has the protocol, every correction, and both rounds.
