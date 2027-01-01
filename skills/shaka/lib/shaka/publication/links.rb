@@ -5,6 +5,7 @@ require_relative '../error'
 require_relative '../post_implementation_report'
 require_relative 'text'
 require_relative '../publication_sections'
+require_relative 'change_type'
 require_relative 'risk_review'
 require_relative 'walkthrough_link'
 
@@ -23,19 +24,19 @@ module Shaka
 
     module_function
 
-    # The first line is the decision a maintainer acts on, beside the evidence links that support it.
+    # The first line is the decision a maintainer acts on, then the kind of change, beside the evidence links that
+    # support it. The kind shows from the first draft, before any checkpoint.
     # Open decisions come first while they last, even over a Merge checkpoint, and take the label's place.
     # The head check keeps a stale recommendation off the page, so the text need not name the commit.
     # settings is the PublicationSettings whose walkthrough.publish decides whether the walkthrough has a slot.
-    # A rendering preview loads these renderers beside an installed settings object that may predate it.
     def lead(content, pull, decisions, settings = nil)
-      publish = settings.walkthrough_publish if settings.respond_to?(:walkthrough_publish)
-      links = links(content, pull, deciding: decisions.any?, publish:)
-      return [*decisions, links] unless content.key?('checkpoint')
+      type = ChangeType.lead(content)
+      links = links(content, pull, deciding: decisions.any?, settings:)
+      return [*decisions, "#{type} · #{links}"] unless content.key?('checkpoint')
 
       checkpoint = current_checkpoint(content['checkpoint'], pull)
-      label = [recommendation_label(checkpoint['recommendation'], pull), RiskReview.lead(content, pull)].join(' · ')
-      [*decisions, decisions.any? ? links : "#{label} · #{links}", *adequacy(checkpoint['verification_adequacy']),
+      top = [recommendation_label(checkpoint['recommendation'], pull), type, RiskReview.lead(content, pull)].join(' · ')
+      [*decisions, "#{decisions.any? ? type : top} · #{links}", *adequacy(checkpoint['verification_adequacy']),
        *next_action(checkpoint['next_action'])]
     end
 
@@ -82,8 +83,8 @@ module Shaka
     # Keep both review surfaces together before an optional deployment preview.
     # Open decisions explain why unpublished evidence is pending, without linking back to the same question.
     # Without a publish setting the walkthrough is on request, the packaged default.
-    def links(content, pull, deciding: false, publish: nil)
-      reviews = [WalkthroughLink.call(content['walkthrough'], deciding:, publish:), review(content['review']),
+    def links(content, pull, deciding: false, settings: nil)
+      reviews = [WalkthroughLink.call(content['walkthrough'], deciding:, settings:), review(content['review']),
                  post_implementation(content['post_implementation']), *helper_links(content)].compact.join(' · ')
       preview = deployment(content['deployment']) ||
                 deployment_not_found(content['deployment_not_found_for'], pull&.dig('head', 'sha'))

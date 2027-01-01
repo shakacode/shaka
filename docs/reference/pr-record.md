@@ -43,6 +43,31 @@ validation result and tested commit under **Evidence and limitations**. Open
 sandbox gaps, and the review findings. A permitted review skip appears in the
 PR evidence with its reason.
 
+## Kind of change
+
+The lead line names the kind of change right after the **Recommendation**, so you can
+tell a user-facing fix from upkeep before you read further. It looks like this:
+
+> **Recommendation: Merge** · 🔧 **Maintenance: tech debt** · 🟢 **Risk: Low**
+
+| Label | Use |
+| --- | --- |
+| 🐛 **Bug fix for end users** or **for admins** | Something worked incorrectly and now works. |
+| ✨ **Enhancement for end users** or **for admins** | Something new or better, including faster. |
+| 🔧 **Maintenance: tech debt** | Cleanup or refactoring that leaves behavior alone. |
+| 🔧 **Maintenance: dependencies** | Library, runtime, or tool version updates. |
+| 🔧 **Maintenance: tests and CI** | Changes to tests or automated checks. |
+| 🔧 **Maintenance: operations** | Releases, settings, and infrastructure. |
+| 📝 **Documentation** | Guides and reference pages. |
+
+**Admins** run or configure your product. A change that both groups notice says
+**for end users**. When a PR does several things, the label follows the reason for the
+PR, given under **Why**.
+
+Your agent chooses the label, and Shaka refuses a description without one from this
+list. The checkpoint reviewer sees the choice too. If it looks wrong, ask your agent to
+correct it. The kind of change doesn't affect the risk level or what merging requires.
+
 <a id="human-review"></a>
 
 ## Risk and review
