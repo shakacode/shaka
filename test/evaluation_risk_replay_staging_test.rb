@@ -59,13 +59,25 @@ class EvaluationRiskReplayStagingTest < Minitest::Test
     end
   end
 
+  def test_a_candidate_rubric_that_is_empty_or_not_text_stops_before_any_spend
+    Dir.mktmpdir do |root|
+      helper = installed(root, 'old rubric')
+
+      ['', " \n\t", "\xFF".b].each do |rubric|
+        assert_includes refusal(rubric_replay(helper, root, rubric)).message,
+                        'The candidate rubric is empty or is not UTF-8 text'
+        assert_empty Dir.children(File.join(root, 'state'))
+      end
+    end
+  end
+
   def test_a_helper_whose_rubric_is_missing_or_empty_stops_before_any_spend
     Dir.mktmpdir do |root|
       helper = installed(root, " \n")
       empty = refusal(rubric_replay(helper, root, 'new')).message
       File.delete(File.join(root, 'installed/skills/shaka', RUBRIC))
 
-      assert_includes empty, "The helper's rubric at #{RUBRIC} is empty"
+      assert_includes empty, "The helper's rubric at #{RUBRIC} is empty or is not UTF-8 text"
       assert_includes refusal(rubric_replay(helper, root, 'new')).message, "The helper holds no rubric at #{RUBRIC}"
     end
   end

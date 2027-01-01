@@ -56,7 +56,7 @@ digest. The copies are removed when the run ends.
 
 The replay refuses to start, before any sign-in or spend, when:
 
-- the new wording is identical to the rubric it copied, or that rubric is missing or empty;
+- either wording is missing, empty or not UTF-8 text, or the two are identical;
 - the installed skill holds symbolic links, because writing the new wording through a
   link would change the installation;
 - Shaka's revision changes while it copies, so the recorded revision is the one that rated;

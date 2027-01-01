@@ -48,17 +48,12 @@ module Shaka
       # comparison stages a private copy per arm; any other comparison runs the installed helper in both.
       def with_helpers(&)
         revision = RiskReplayInputs.revision(@helper)
-        unless @options[:candidate_rubric]
-          return use(%i[baseline candidate].to_h do |arm|
-            [arm, @helper]
-          end, revision, nil, &)
-        end
+        return use(%i[baseline candidate].to_h { |arm| [arm, @helper] }, revision, &) unless rubric_comparison?
 
-        Dir.mktmpdir('helpers-', @directory) do |directory|
-          copies = staged(directory, revision)
-          use(copies, revision, copies, &)
-        end
+        Dir.mktmpdir('helpers-', @directory) { |directory| use(staged(directory, revision), revision, &) }
       end
+
+      def rubric_comparison? = @options.key?(:candidate_rubric)
 
       # The copies, provided the installation stayed at the recorded revision while it was copied. An update in
       # between would leave a record naming a helper other than the one that rated.
@@ -69,9 +64,9 @@ module Shaka
         raise ArgumentError, 'The installed helper changed while the replay copied it; run the replay again'
       end
 
-      def use(helpers, revision, staged)
+      def use(helpers, revision)
         @helpers = helpers
-        @comparison[:tools] = RiskReplayInputs.tools(revision, @host, staged)
+        @comparison[:tools] = RiskReplayInputs.tools(revision, @host, (helpers if rubric_comparison?))
         yield
       end
 
@@ -83,7 +78,7 @@ module Shaka
 
       # Both arms of a rubric comparison run their copies on the Ruby running this replay.
       def capture_environment(root, temporary)
-        @options[:candidate_rubric] ? super.merge(RiskReplayInputs::RUBY) : super
+        rubric_comparison? ? super.merge(RiskReplayInputs::RUBY) : super
       end
 
       # Checked before any sign-in or spend, and recorded, so the scorer applies the same policy the arms ran under.

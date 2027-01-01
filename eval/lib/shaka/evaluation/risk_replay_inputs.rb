@@ -83,12 +83,20 @@ module Shaka
         false
       end
 
+      # Both wordings must be readable text and differ, or an arm would be paid for with no rating guidance.
       def new_wording!(installed, rubric)
         raise ArgumentError, "The helper holds no rubric at #{RUBRIC}" unless File.file?(installed)
-        raise ArgumentError, "The helper's rubric at #{RUBRIC} is empty" if File.binread(installed).strip.empty?
-        return unless rubric == File.binread(installed)
 
-        raise ArgumentError, 'The candidate rubric matches the installed one; nothing to compare'
+        baseline = File.binread(installed)
+        { 'The candidate rubric' => rubric, "The helper's rubric at #{RUBRIC}" => baseline }.each do |name, bytes|
+          raise ArgumentError, "#{name} is empty or is not UTF-8 text" unless text?(bytes)
+        end
+        raise ArgumentError, 'The candidate rubric matches the installed one; nothing to compare' if rubric == baseline
+      end
+
+      def text?(bytes)
+        text = bytes.dup.force_encoding(Encoding::UTF_8)
+        text.valid_encoding? && !text.strip.empty?
       end
 
       # A copy keeps any link the installation holds, and writing the candidate's wording through one would
