@@ -41,14 +41,14 @@ class EvaluationRiskReplayInputsTest < Minitest::Test
     assert_nil ENV.fetch('GIT_NO_REPLACE_OBJECTS', nil)
   end
 
-  def test_tools_name_the_helper_revision_each_arms_rubric_and_unknown_for_a_missing_cli
+  def test_tools_name_the_recorded_revision_each_arms_rubric_and_unknown_for_a_missing_cli
     Dir.mktmpdir do |root|
       helper = File.join(root, 'skills/shaka/scripts/shaka')
       tools = replace(:version, ->(_cli) { 'UNKNOWN' }) do
-        Shaka::Evaluation::RiskReplayInputs.tools(helper, { baseline: helper, candidate: helper }, 'codex')
+        Shaka::Evaluation::RiskReplayInputs.tools('a revision', { baseline: helper, candidate: helper }, 'codex')
       end
 
-      assert_equal({ 'helper' => 'UNKNOWN', 'cli' => 'UNKNOWN',
+      assert_equal({ 'helper' => 'a revision', 'cli' => 'UNKNOWN',
                      'rubrics' => { baseline: 'UNKNOWN', candidate: 'UNKNOWN' } }, tools)
     end
   end

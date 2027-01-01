@@ -28,12 +28,17 @@ class EvaluationRiskReplayMovesTest < Minitest::Test
     assert_equal 'every_repeat', moves(%w[medium medium], %w[low low]).dig('risk_gate', 'low', 'newly_passes')
   end
 
-  def test_a_missing_rating_in_either_arm_leaves_the_move_unknown
-    move = score([rated('high', 'baseline'), rated('low'), rated('low')]).dig('moves', 'k1')
+  def test_a_failed_or_unattempted_repeat_in_either_arm_leaves_the_move_unknown
+    failed = { 'arm' => 'baseline', 'case' => 'k1', 'usage' => {}, 'result' => { 'status' => 'incomplete' } }
+    unattempted = [rated('high', 'baseline'), rated('low'), rated('low')]
 
-    assert_equal 'UNKNOWN', move.fetch('rating')
-    assert_equal({ 'baseline_passes' => 0, 'candidate_passes' => 2, 'newly_passes' => 'UNKNOWN' },
-                 move.dig('risk_gate', 'low'))
+    [unattempted, unattempted + [failed]].each do |records|
+      move = score(records).dig('moves', 'k1')
+
+      assert_equal 'UNKNOWN', move.fetch('rating')
+      assert_equal({ 'baseline_passes' => 0, 'candidate_passes' => 2, 'newly_passes' => 'UNKNOWN' },
+                   move.dig('risk_gate', 'low'))
+    end
   end
 
   def test_each_arm_counts_the_reviewers_ratings_apart_from_the_levels_merge_reads

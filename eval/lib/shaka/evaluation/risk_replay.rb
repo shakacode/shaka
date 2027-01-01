@@ -48,15 +48,24 @@ module Shaka
       # Each arm's helper, chosen before any sign-in or spend and recorded with the rubric it holds. A rubric
       # comparison stages a private copy per arm; any other comparison runs the installed helper in both.
       def with_helpers(&)
-        rubric = @options[:candidate_rubric]
-        return use(%i[baseline candidate].to_h { |arm| [arm, @helper] }, &) unless rubric
+        revision = RiskReplayInputs.revision(@helper)
+        return use(%i[baseline candidate].to_h { |arm| [arm, @helper] }, revision, &) unless @options[:candidate_rubric]
 
-        Dir.mktmpdir('helpers-', @directory) { |directory| use(RiskReplayInputs.stage(@helper, directory, rubric), &) }
+        Dir.mktmpdir('helpers-', @directory) { |directory| use(staged(directory, revision), revision, &) }
       end
 
-      def use(helpers)
+      # The copies, provided the installation stayed at the recorded revision while it was copied. An update in
+      # between would leave a record naming a helper other than the one that rated.
+      def staged(directory, revision)
+        helpers = RiskReplayInputs.stage(@helper, directory, @options.fetch(:candidate_rubric))
+        return helpers if revision == RiskReplayInputs.revision(@helper)
+
+        raise ArgumentError, 'The installed helper changed while the replay copied it; run the replay again'
+      end
+
+      def use(helpers, revision)
         @helpers = helpers
-        @comparison[:tools] = RiskReplayInputs.tools(@helper, helpers, @host)
+        @comparison[:tools] = RiskReplayInputs.tools(revision, helpers, @host)
         yield
       end
 

@@ -36,11 +36,14 @@ module Shaka
       end
 
       # The installed helper supplies the report parser and the provider CLI runs the model, so a record names
-      # both, and the rubric each arm's helper holds; UNKNOWN when one cannot be read.
-      def tools(helper, helpers, host)
-        { 'helper' => helper_revision(File.expand_path('../../..', File.dirname(helper))),
-          'cli' => version(CLIS.fetch(host)), 'rubrics' => helpers.transform_values { |staged| rubric_digest(staged) } }
+      # the helper's revision, as read before any copy was made, the CLI, and the rubric each arm's helper holds;
+      # UNKNOWN when one cannot be read.
+      def tools(revision, helpers, host)
+        { 'helper' => revision, 'cli' => version(CLIS.fetch(host)),
+          'rubrics' => helpers.transform_values { |staged| rubric_digest(staged) } }
       end
+
+      def revision(helper) = helper_revision(File.expand_path('../../..', File.dirname(helper)))
 
       def rubric_digest(helper)
         path = File.join(skill(helper), RUBRIC)
@@ -52,14 +55,28 @@ module Shaka
       # The wording is then the only difference, whatever an update or edit does to the installation meanwhile.
       def stage(helper, directory, rubric)
         baseline = copy(helper, skill(helper), File.join(directory, 'baseline'))
-        installed = File.join(skill(baseline), RUBRIC)
-        raise ArgumentError, "The helper holds no rubric at #{RUBRIC}" unless File.file?(installed)
-        raise ArgumentError, 'The candidate rubric matches the installed one; nothing to compare' if
-          rubric == File.binread(installed)
-
+        plain!(skill(baseline))
+        new_wording!(File.join(skill(baseline), RUBRIC), rubric)
         candidate = copy(helper, skill(baseline), File.join(directory, 'candidate'))
         File.binwrite(File.join(skill(candidate), RUBRIC), rubric)
         { baseline:, candidate: }
+      end
+
+      def new_wording!(installed, rubric)
+        raise ArgumentError, "The helper holds no rubric at #{RUBRIC}" unless File.file?(installed)
+        return unless rubric == File.binread(installed)
+
+        raise ArgumentError, 'The candidate rubric matches the installed one; nothing to compare'
+      end
+
+      # A copy keeps any link the installation holds, and writing the candidate's wording through one would
+      # change the installation itself, so a linked skill is refused before anything is written.
+      def plain!(root)
+        links = Dir.glob('**/*', File::FNM_DOTMATCH, base: root).select { |name| File.symlink?(File.join(root, name)) }
+        return if links.empty?
+
+        raise ArgumentError,
+              "The installed skill holds links, which a copy cannot isolate: #{links.first(5).join(', ')}"
       end
 
       # Copies a skill into package/skills/shaka, as an installation lays it out; returns the copy's helper.
