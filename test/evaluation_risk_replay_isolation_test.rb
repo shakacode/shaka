@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require_relative 'test_helper'
 require_relative '../eval/lib/shaka/evaluation/risk_replay'
 
@@ -32,12 +33,14 @@ class EvaluationRiskReplayIsolationTest < Minitest::Test
     end
   end
 
-  def test_copies_that_cannot_be_run_stop_the_replay_before_any_budget_is_reserved
+  def test_copies_that_cannot_start_stop_the_replay_before_any_budget_is_reserved
     Dir.mktmpdir do |root|
       helper = installed(root)
-      File.chmod(0o600, helper)
+      [-> { File.write(helper, "#!/bin/sh\nexit 1\n") }, -> { File.chmod(0o600, helper) }].each do |breakage|
+        breakage.call
 
-      assert_includes refusal(replay(helper, root)).message, 'The copied helper cannot run from the state directory'
+        assert_includes refusal(replay(helper, root)).message, 'The copied helper cannot run from the state directory'
+      end
     end
   end
 
@@ -51,14 +54,16 @@ class EvaluationRiskReplayIsolationTest < Minitest::Test
     end
   end
 
-  def test_the_record_names_the_revision_read_before_the_copy
+  def test_the_record_names_the_revision_read_before_the_copy_and_each_copys_rubric
     Dir.mktmpdir do |root|
       replay = replay(installed(root), root)
-      replay.define_singleton_method(:start_budget) { nil }
 
       with(revision: ->(_helper) { 'first' }, version: ->(_cli) { 'a cli' }) { replay.send(:with_helpers) { nil } }
 
-      assert_equal ['first', 'a cli'], replay.instance_variable_get(:@comparison)[:tools].values_at('helper', 'cli')
+      assert_equal({ 'helper' => 'first', 'cli' => 'a cli',
+                     'rubrics' => { baseline: Digest::SHA256.hexdigest('old rubric'),
+                                    candidate: Digest::SHA256.hexdigest('new') } },
+                   replay.instance_variable_get(:@comparison)[:tools])
     end
   end
 

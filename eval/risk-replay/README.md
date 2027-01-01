@@ -50,13 +50,19 @@ Before it signs in or spends anything, the replay copies the installed skill int
 state directory for the baseline arm, then copies that copy for the candidate arm and
 puts the new wording in it. The wording is then the only difference between the arms,
 and neither copy changes during the run, even if Shaka updates or the file is edited.
-Both copies run the Ruby that runs the replay. The replay refuses wording identical to
-the rubric it copied, and an installed skill that holds symbolic links, because writing
-the new wording through a link would change the installation. It stops if Shaka's
-revision changes while it copies, so the recorded revision is the one that rated, and if
-the state directory cannot run the copies, as on a `noexec` volume.
-Each record names both arms' rubric digests under `comparison.tools.rubrics`, and the
-candidate arm's selection names its digest. The copies are removed when the run ends.
+Both copies run the Ruby that runs the replay. Each record names both arms' rubric
+digests under `comparison.tools.rubrics`, and the candidate arm's selection names its
+digest. The copies are removed when the run ends.
+
+The replay refuses to start, before any sign-in or spend, when:
+
+- the new wording is identical to the rubric it copied, or that rubric is missing or empty;
+- the installed skill holds symbolic links, because writing the new wording through a
+  link would change the installation;
+- Shaka's revision changes while it copies, so the recorded revision is the one that rated;
+- a copy does not start from the state directory, as on a `noexec` volume.
+
+Other comparisons launch the installed helper for every call and record no rubric digest.
 
 The checkpoint has no flag that replaces the rubric, so a repository cannot swap it in a
 real run.

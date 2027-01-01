@@ -3,6 +3,7 @@
 require 'digest'
 require 'fileutils'
 require 'open3'
+require 'rbconfig'
 require_relative '../../../../skills/shaka/lib/shaka/configuration'
 require_relative '../../../../skills/shaka/lib/shaka/post_implementation/risk'
 require_relative 'review_replay_fixture'
@@ -14,6 +15,9 @@ module Shaka
       CLIS = { 'claude-code' => 'claude', 'codex' => 'codex' }.freeze
       # Where an installed helper keeps the rating rubric, relative to its skill directory.
       RUBRIC = 'config/post-implementation-risk.md'
+      # A copy carries no installation record, so its launcher would take `ruby` from PATH. Every call to a
+      # copy names the Ruby running the replay instead.
+      RUBY = { 'SHAKA_RUBY' => RbConfig.ruby }.freeze
 
       module_function
 
@@ -36,11 +40,12 @@ module Shaka
       end
 
       # The installed helper supplies the report parser and the provider CLI runs the model, so a record names
-      # the helper's revision, as read before any copy was made, the CLI, and the rubric each arm's helper holds;
-      # UNKNOWN when one cannot be read.
-      def tools(revision, helpers, host)
-        { 'helper' => revision, 'cli' => version(CLIS.fetch(host)),
-          'rubrics' => helpers.transform_values { |staged| rubric_digest(staged) } }
+      # the helper's revision, as read before any copy was made, and the CLI; UNKNOWN when one cannot be read.
+      # A rubric comparison also names the rubric in each arm's copy. Other comparisons launch the installed
+      # helper for every call, where a digest read once could not say what a later call read.
+      def tools(revision, host, staged = nil)
+        tools = { 'helper' => revision, 'cli' => version(CLIS.fetch(host)) }
+        staged ? tools.merge('rubrics' => staged.transform_values { |helper| rubric_digest(helper) }) : tools
       end
 
       def revision(helper) = helper_revision(File.expand_path('../../..', File.dirname(helper)))
@@ -62,17 +67,25 @@ module Shaka
         runnable!(baseline:, candidate:)
       end
 
-      # A state directory that cannot run programs, such as one on a noexec volume, would fail each call only
-      # after its budget was reserved, which blocks the shared budget until someone reconciles it.
+      # Starts each copy once on a command that needs no reviewer. A state directory that cannot run programs,
+      # such as one on a noexec volume, would otherwise fail each call only after its budget was reserved, which
+      # blocks the shared budget until someone reconciles it.
       def runnable!(helpers)
-        blocked = helpers.values.reject { |helper| File.executable?(helper) }
+        blocked = helpers.values.reject { |helper| starts?(helper) }
         return helpers if blocked.empty?
 
         raise ArgumentError, "The copied helper cannot run from the state directory: #{blocked.first}"
       end
 
+      def starts?(helper)
+        Open3.capture2e(RUBY, helper, 'help').last.success?
+      rescue SystemCallError
+        false
+      end
+
       def new_wording!(installed, rubric)
         raise ArgumentError, "The helper holds no rubric at #{RUBRIC}" unless File.file?(installed)
+        raise ArgumentError, "The helper's rubric at #{RUBRIC} is empty" if File.binread(installed).strip.empty?
         return unless rubric == File.binread(installed)
 
         raise ArgumentError, 'The candidate rubric matches the installed one; nothing to compare'

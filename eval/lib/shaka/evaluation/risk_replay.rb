@@ -2,7 +2,6 @@
 
 require_relative '../../../../skills/shaka/lib/shaka/post_implementation_report'
 require 'digest'
-require 'rbconfig'
 require 'securerandom'
 require_relative 'review_replay'
 require_relative 'risk_replay_inputs'
@@ -49,9 +48,16 @@ module Shaka
       # comparison stages a private copy per arm; any other comparison runs the installed helper in both.
       def with_helpers(&)
         revision = RiskReplayInputs.revision(@helper)
-        return use(%i[baseline candidate].to_h { |arm| [arm, @helper] }, revision, &) unless @options[:candidate_rubric]
+        unless @options[:candidate_rubric]
+          return use(%i[baseline candidate].to_h do |arm|
+            [arm, @helper]
+          end, revision, nil, &)
+        end
 
-        Dir.mktmpdir('helpers-', @directory) { |directory| use(staged(directory, revision), revision, &) }
+        Dir.mktmpdir('helpers-', @directory) do |directory|
+          copies = staged(directory, revision)
+          use(copies, revision, copies, &)
+        end
       end
 
       # The copies, provided the installation stayed at the recorded revision while it was copied. An update in
@@ -63,9 +69,9 @@ module Shaka
         raise ArgumentError, 'The installed helper changed while the replay copied it; run the replay again'
       end
 
-      def use(helpers, revision)
+      def use(helpers, revision, staged)
         @helpers = helpers
-        @comparison[:tools] = RiskReplayInputs.tools(revision, helpers, @host)
+        @comparison[:tools] = RiskReplayInputs.tools(revision, @host, staged)
         yield
       end
 
@@ -75,10 +81,9 @@ module Shaka
         super
       end
 
-      # A staged copy carries no installation record, so its launcher would take `ruby` from the fixture's PATH.
-      # Both arms of a rubric comparison run the Ruby running this replay instead.
+      # Both arms of a rubric comparison run their copies on the Ruby running this replay.
       def capture_environment(root, temporary)
-        @options[:candidate_rubric] ? super.merge('SHAKA_RUBY' => RbConfig.ruby) : super
+        @options[:candidate_rubric] ? super.merge(RiskReplayInputs::RUBY) : super
       end
 
       # Checked before any sign-in or spend, and recorded, so the scorer applies the same policy the arms ran under.
