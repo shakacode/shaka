@@ -75,8 +75,8 @@ is waiting on you. Stop at the first step that gives you a reason to.
 6. **Verification.** **Not verified** names what is unproven. Each item under
    **Merge limitations** should hold the merge until it is resolved. `UNKNOWN` beside **Validation and
    review** means the agent supplied no results for this commit when it published.
-7. **Checkpoint.** If the comment says a newer report replaced it, open that one.
-   Check that it finished and was not skipped. A finished one names
+7. **Checkpoint.** If the comment says a newer report replaced it, open that one and
+   use its recommendation. Check that it finished and was not skipped. A finished one names
    a **Weakest claim** and a **Next check**. Decide whether you can accept that gap.
    If it lists a decision as yours, confirm you made it.
 8. **Before and after merge.** Note any step that is yours.

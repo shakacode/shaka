@@ -18,41 +18,49 @@ article tests how far that gets you.
 
 1. **Start with the PR.** AI readers given only the PR page chose a next action for
    every PR. They asked for the chat once in 24 reads.
-2. **Open decisions were hard to miss.** All six reads of the three PRs with an open
-   decision ended in "not yet".
+2. **Readers noticed open decisions.** All six reads of the three PRs with an open
+   decision ended in "not yet", and each gave the open question as a reason.
 3. **The page did not predict later problems.** Five of the 12 sampled PRs later
-   needed a fix, four of them picked for that reason. No reader saw one coming.
+   needed a fix, four of them picked for that reason. Two of the five had named the
+   limit and deferred it. No reader saw any of the five coming.
 4. **Deciding from the PR means trusting evidence.** Reading the page tells you what
    was checked. Whether the code is right is a separate question.
 5. **Whether you can skip the chat is untested.** No reader had a chat to compare.
 
-## What the page carries, and what checks it
+## What the page carries, and who stands behind it
 
 The [decision guide](../pr-verification.md#decide-from-the-pr) gives the reading
-order. This table says what stands behind each part. "The agent" is the coding agent
-that wrote the PR.
+order. Some of the page is produced or checked by Shaka's code. The rest is the
+word of the coding agent that wrote the PR.
 
-| Part of the page | What Shaka's code checks | What rests on the agent |
-| --- | --- | --- |
-| **Recommendation** and **Risk** on the top line | They come from the checkpoint published for that commit. The agent cannot type them in. | Republishing after a later push. Until then the line describes the earlier commit. |
-| **Decisions to make**, the **Not ready to merge** banner, draft state | Code adds all three. It refuses an open decision beside a Merge recommendation. | Raising the question in the first place. |
-| **Why**, **Scope**, **Safe because** | Each must be present. | Whether they are true. **Leaves out** and **User impact** are optional. |
-| **Not verified** | It must be present. | Its content. "Nothing." hides the line. |
-| **Weakest claim** and **Next check** | A completed checkpoint must state both. A skipped or unfinished one has neither. | The reviewer's judgment. Both sit in the checkpoint comment, not in the description. |
-| A separate reviewer | The checkpoint runs in its own session. | Nothing checks that it differs from the model that wrote the code. |
-| The commit the evidence covers | When the agent merges, the merge command refuses a missing or older checkpoint, unless checkpoints are turned off or skipped for the task. | When you click merge, GitHub stops you only if you [require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge). That check has exceptions, listed there. |
-| **Before and after merge** | The agent must list steps or say none. | Completeness. Nothing blocks a merge on an open step. |
+Shaka's code does these things:
 
-This table is a summary. [What is enforced](../workflow.md#what-is-enforced) and the
-settings guide hold the exact rules.
+- It fills the **Recommendation** and **Risk** on the top line from the checkpoint
+  published for that commit. It does not rewrite them when someone pushes again.
+- It adds the **Decisions to make** section, the warning banner, and draft state
+  when a question or a blocking checkpoint is published.
+- It requires the description to state **Why**, **Scope**, **Safe because**, and
+  **Not verified**.
+- It requires a finished checkpoint to name a **Weakest claim** and a **Next check**.
+  Both sit in the checkpoint comment, not in the description.
+- When the agent merges, it checks that a checkpoint covers the commit. Your own
+  click on GitHub is checked only if you
+  [require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge).
+  Both have exceptions, listed there.
 
-Two more limits matter. A green `shaka/evidence` check means one of its passing
-conditions held. It does not always mean a reviewer read this commit.
+These rest on the agent, and nothing checks them:
 
-The checkpoint also holds two opinions. The reviewer gives a verdict. The agent that
-wrote the PR adds the recommendation, and the top line shows that one. The agent can
-record that you overrode the reviewer. Shaka checks that a decision was recorded, not
-who made it.
+- Whether any of those statements is true or complete.
+- Whether the checkpoint reviewer is a different model from the one that wrote the
+  code. It runs in a separate session either way.
+- Who made a decision the page records as the maintainer's.
+- Whether **Before and after merge** lists every step.
+
+The checkpoint holds two opinions. The reviewer gives a verdict. The agent that
+wrote the PR adds the recommendation, and the top line shows that one.
+
+[What is enforced](../workflow.md#what-is-enforced) and
+[PR record details](../reference/pr-record.md) hold the exact rules.
 
 ## The test
 

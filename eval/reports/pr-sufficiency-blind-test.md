@@ -80,19 +80,15 @@ are reported. Round 1 readers saw the flawed packets.
 
 What each later PR says:
 
-- #1716: two test files added on December 24, one of them from #1700, failed every
-  nightly Windows run.
+- [#1716](https://github.com/shakacode/shaka/pull/1716): two test files added on
+  December 24, one of them from #1700, failed every nightly Windows run.
 - #1744: the test file that came with #1697 failed in every full Windows run.
-- #1740: PR checks waited for runners while all 20 shared job slots were busy. It
-  capped the Windows suite that #1713 and a later PR had spread across runners.
+- [#1740](https://github.com/shakacode/shaka/pull/1740): PR checks waited for
+  runners while all 20 shared job slots were busy. It capped the Windows suite that
+  #1713 and a later PR had spread across runners.
 - #1645: a follow-up review of #1628 left three gaps, which #1628 had deferred.
-- #1788: a clean review after a rebase hid earlier rounds, the limit #1701 named.
-
-The later PRs were
-[#1740](https://github.com/shakacode/shaka/pull/1740) for #1713,
-[#1645](https://github.com/shakacode/shaka/pull/1645) for #1628,
-[#1716](https://github.com/shakacode/shaka/pull/1716) for #1700,
-[#1788](https://github.com/shakacode/shaka/pull/1788) for #1701, and #1744 for #1697.
+- [#1788](https://github.com/shakacode/shaka/pull/1788): a clean review after a
+  rebase hid earlier rounds, the limit #1701 named.
 
 **Random stratum, 8 PRs, 1 with a later problem:**
 
@@ -115,7 +111,9 @@ Across both rounds and all 12 merged PRs:
 - The two rounds agreed on merge or not for 10 of 12 PRs.
 - No reason and no "most likely to go wrong" answer matched a later problem. Round 2
   asked for that prediction directly.
-- All 6 reads of mid-flight snapshots chose not to merge.
+- All 6 reads of mid-flight snapshots chose not to merge. Each stated reason cited
+  the banner, the open decision, or the draft state with its question. In round 1
+  the packet format also gave these snapshots away.
 - In round 2, readers answered yes to all four rule points for 9 PRs. Four of those
   9 had a later problem, and 1 of the other 3 did.
 
