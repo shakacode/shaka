@@ -125,11 +125,13 @@ class T3CodeWebLinkTest < Minitest::Test
     assert_equal 'unavailable', session('Cursor', cursor, previous:).dispositions.fetch('thread')
   end
 
-  def test_another_known_host_cannot_publish_a_t3_code_link
-    { 'Cursor' => { 'CURSOR_CONVERSATION_ID' => UUID },
-      'Claude Code' => { 'CLAUDE_CODE_SESSION_ID' => UUID } }.each do |host, env|
-      error = assert_raises(Shaka::Error, host) { session(host, env, thread: web_link(UUID)).dispositions }
+  def test_only_a_t3_code_session_can_publish_a_t3_code_link
+    { 'Cursor' => { 'CURSOR_CONVERSATION_ID' => UUID }, 'Claude Code' => { 'CLAUDE_CODE_SESSION_ID' => UUID },
+      'UNKNOWN' => { 'HOME' => '/example' } }.each do |host, environment|
+      error = assert_raises(Shaka::Error, host) { session(host, environment, thread: web_link(UUID)).dispositions }
       assert_includes error.message, 'Publish UNKNOWN'
+      assert_raises(Shaka::Error, host) { Shaka::T3Code.check_wip!({ 'thread' => web_link(UUID) }, environment) }
+      assert_nil Shaka::T3Code.check_wip!({ 'thread' => 'UNKNOWN' }, environment)
     end
   end
 
@@ -164,9 +166,7 @@ class T3CodeWebLinkTest < Minitest::Test
   end
 end
 
-class T3CodeStartCliTest < Minitest::Test
-  include T3CodeFixture
-
+module T3CodeStartFixture
   FAKE_START_GH = <<~RUBY
     require 'json'
     raw = STDIN.read
@@ -193,54 +193,6 @@ class T3CodeStartCliTest < Minitest::Test
     else abort "unexpected gh request: \#{ARGV.inspect}"
     end
   RUBY
-
-  def test_issue_start_refuses_an_in_app_link_in_t3_code_before_github
-    content = start_content("t3-thread://v2/local/#{UUID}")
-    error = assert_raises(Shaka::Error) { Shaka::TaskStart.compose(content, environment: codex_env) }
-    assert_includes error.message, 'Publish UNKNOWN'
-
-    Dir.mktmpdir do |dir|
-      _out, err, status = run_start_cli(dir, content, codex_env.merge('SHAKA_MACHINE_ALIAS' => 'm5'))
-      refute_predicate status, :success?
-      assert_includes err, 'Publish UNKNOWN'
-      refute_path_exists File.join(dir, 'writes.json')
-    end
-  end
-
-  def test_issue_start_publishes_the_calling_threads_web_link
-    link = "https://app.t3.codes/threads/#{UUID}/#{UUID}"
-    Dir.mktmpdir do |dir|
-      writes = run_start_once(dir, start_content(link), OUTER.merge('T3CODE_THREAD_ID' => UUID))
-      assert_includes writes.first.fetch('body'), "| Chat link | #{link} |"
-    end
-  end
-
-  def test_t3_issue_start_refuses_an_inner_host_even_without_a_link
-    content = start_content('UNKNOWN', owner: 'UNKNOWN · Claude Code · k7q2')
-    env = OUTER.merge(PROVIDERS.fetch('claude-code').last)
-    assert_raises(Shaka::Error) { Shaka::TaskStart.compose(content, environment: env) }
-  end
-
-  def test_t3_issue_start_allows_omitted_alias_and_retries_in_place
-    env = codex_env.merge('SHAKA_MACHINE_ALIAS' => 'm5')
-    Dir.mktmpdir do |dir|
-      writes = run_start_twice(dir, start_content('UNKNOWN'), env)
-      assert_equal %w[POST PATCH], write_methods(writes)
-      assert_includes writes.last.fetch('body'), '| Chat link | UNKNOWN |'
-      assert_includes writes.last.fetch('body'), 'Resumed.'
-    end
-  end
-
-  def test_standalone_codex_issue_start_still_allows_unknown_chat_link
-    content = start_content('UNKNOWN', owner: 'UNKNOWN · Codex · k7q2')
-    assert_includes Shaka::TaskStart.compose(content), '| Chat link | UNKNOWN |'
-
-    Dir.mktmpdir do |dir|
-      writes = run_start_once(dir, content, 'CODEX_THREAD_ID' => UUID, 'SHAKA_MACHINE_ALIAS' => 'm5')
-      assert_equal ['POST'], write_methods(writes)
-      assert_includes writes.first.fetch('body'), '| Chat link | UNKNOWN |'
-    end
-  end
 
   private
 
@@ -279,8 +231,69 @@ class T3CodeStartCliTest < Minitest::Test
     File.write(gh, "#!#{RbConfig.ruby}\n#{FAKE_START_GH}")
     FileUtils.chmod(0o755, gh)
   end
+end
 
-  def codex_env = OUTER.merge(PROVIDERS.fetch('codex').last)
+class T3CodeStartCliTest < Minitest::Test
+  include T3CodeFixture
+  include T3CodeStartFixture
+
+  def test_issue_start_refuses_an_in_app_link_in_t3_code_before_github
+    content = start_content("t3-thread://v2/local/#{UUID}")
+    error = assert_raises(Shaka::Error) { Shaka::TaskStart.compose(content, environment: codex_env) }
+    assert_includes error.message, 'Publish UNKNOWN'
+
+    Dir.mktmpdir do |dir|
+      _out, err, status = run_start_cli(dir, content, codex_env.merge('SHAKA_MACHINE_ALIAS' => 'm5'))
+      refute_predicate status, :success?
+      assert_includes err, 'Publish UNKNOWN'
+      refute_path_exists File.join(dir, 'writes.json')
+    end
+  end
+
+  def test_issue_start_publishes_the_calling_threads_web_link
+    link = "https://app.t3.codes/threads/#{UUID}/#{UUID}"
+    Dir.mktmpdir do |dir|
+      writes = run_start_once(dir, start_content(link), OUTER.merge('T3CODE_THREAD_ID' => UUID))
+      assert_includes writes.first.fetch('body'), "| Chat link | #{link} |"
+    end
+  end
+
+  def test_issue_start_from_another_host_refuses_a_t3_code_link_before_github
+    Dir.mktmpdir do |dir|
+      content = start_content(web_link(UUID), owner: 'UNKNOWN · Cursor · k7q2')
+      _out, err, status = run_start_cli(dir, content, 'CURSOR_CONVERSATION_ID' => UUID)
+      refute_predicate status, :success?
+      assert_includes err, 'Publish UNKNOWN'
+      refute_path_exists File.join(dir, 'writes.json')
+    end
+  end
+
+  def test_t3_issue_start_refuses_an_inner_host_even_without_a_link
+    content = start_content('UNKNOWN', owner: 'UNKNOWN · Claude Code · k7q2')
+    env = OUTER.merge(PROVIDERS.fetch('claude-code').last)
+    assert_raises(Shaka::Error) { Shaka::TaskStart.compose(content, environment: env) }
+  end
+
+  def test_t3_issue_start_allows_omitted_alias_and_retries_in_place
+    env = codex_env.merge('SHAKA_MACHINE_ALIAS' => 'm5')
+    Dir.mktmpdir do |dir|
+      writes = run_start_twice(dir, start_content('UNKNOWN'), env)
+      assert_equal %w[POST PATCH], write_methods(writes)
+      assert_includes writes.last.fetch('body'), '| Chat link | UNKNOWN |'
+      assert_includes writes.last.fetch('body'), 'Resumed.'
+    end
+  end
+
+  def test_standalone_codex_issue_start_still_allows_unknown_chat_link
+    content = start_content('UNKNOWN', owner: 'UNKNOWN · Codex · k7q2')
+    assert_includes Shaka::TaskStart.compose(content), '| Chat link | UNKNOWN |'
+
+    Dir.mktmpdir do |dir|
+      writes = run_start_once(dir, content, 'CODEX_THREAD_ID' => UUID, 'SHAKA_MACHINE_ALIAS' => 'm5')
+      assert_equal ['POST'], write_methods(writes)
+      assert_includes writes.first.fetch('body'), '| Chat link | UNKNOWN |'
+    end
+  end
 end
 
 class T3CodeHandoffTest < Minitest::Test

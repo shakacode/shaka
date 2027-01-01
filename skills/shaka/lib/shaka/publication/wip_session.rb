@@ -43,11 +43,11 @@ module Shaka
     end
 
     # Whether this session could publish the link: a T3 Code link belongs only to its own T3 Code thread.
+    # A caller that supplies no environment, such as issue start, checks the link through T3Code itself.
     def supported_thread?(value)
-      t3_link = WipSession.t3_link?(value)
-      return t3_link && T3Code.calling_thread_link?(value, @environment) if @t3_code
+      return @environment.empty? || T3Code.calling_thread_link?(value, @environment) if WipSession.t3_link?(value)
 
-      host_label.nil? || (host_label != 'Antigravity' && !t3_link)
+      !@t3_code && host_label != 'Antigravity'
     end
 
     def unsupported_thread_message

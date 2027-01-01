@@ -28,14 +28,18 @@ module Shaka
       !thread.nil? && thread.gsub('%3A', ':') == env['T3CODE_THREAD_ID']
     end
 
+    # Other hosts may publish their own links, but a T3 Code link comes only from the thread it names.
     def check_thread!(thread, env)
-      raise Error, LINK_PROBLEM unless thread == 'UNKNOWN' || calling_thread_link?(thread, env)
+      return if thread == 'UNKNOWN' || calling_thread_link?(thread, env)
+
+      raise Error, LINK_PROBLEM if active?(env) || thread_link?(thread)
     end
 
     def check_wip!(wip, env)
-      return unless wip.is_a?(Hash) && env && active?(env)
+      return unless wip.is_a?(Hash) && env
 
       check_thread!(wip['thread'].to_s.strip, env)
+      return unless active?(env)
 
       host = wip['owner'].to_s.split('·', -1)[1]&.strip
       return if [nil, 'UNKNOWN', 'T3 Code'].include?(host)

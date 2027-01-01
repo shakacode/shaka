@@ -1980,7 +1980,8 @@ off the PR.
 `description` reads the calling session's public machine alias, coding host, and
 standalone Codex thread id. It refuses `UNKNOWN` when that value was available
 and was not withheld. In [T3 Code](coding-agents.md#t3-code), it refuses a link
-whose thread ID is not the calling thread's, including an inner Codex link. It can't
+whose thread ID is not the calling thread's, including an inner Codex link. Other
+hosts can't publish a T3 Code link. The command can't
 check the environment ID, which T3 Code gives only to the agent. `UNKNOWN` is accepted
 unless the same owner already published the calling thread's link. An invalid alias, a
 machine's own name, and a thread id that is not a lowercase UUID stay `UNKNOWN`,
