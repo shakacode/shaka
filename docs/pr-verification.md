@@ -54,9 +54,10 @@ check the [merge requirements](reference/pr-record.md#merge-approval) and
 
 1. **Is the work on hold?** Pause for a draft, a warning or **Decisions to make**.
    Verify the source and current state before acting on a request.
-2. **Is the recommendation current?** If the PR records an
-   [explicit opt-out](settings.md#checkpoint), verify its reason and authority
-   before continuing to step 3. Otherwise, in this PR’s conversation, find the
+2. **Is the recommendation current?** Check for an [explicit opt-out](settings.md#checkpoint)
+   in the [trusted settings](settings.md#which-settings-apply) or for this task.
+   If authorized, verify the reason and ask for any missing note on the PR.
+   Continue to step 3. Otherwise, in this PR’s conversation, find the
    newest [checkpoint](reference/pr-record.md#checkpoint) from the account
    that published the description. Confirm you trust the account and the report
    covers the latest commit. A replacement can change the recommendation on the
@@ -73,13 +74,17 @@ check the [merge requirements](reference/pr-record.md#merge-approval) and
    description and checkpoint disagree on risk, use the higher rating until
    you resolve it.
 
-Open the chat when you need something the PR cannot hold:
+Open the chat when you need more context or want the agent to act.
 
 - You gave instructions in the chat after the description was last published.
 - The PR records a decision as yours and you do not remember making it.
 - The PR says the agent is still working, or you want to know whether it plans to
   rebase or revise.
-- You are ready to answer, redirect, or approve.
+- You need the agent to change direction.
+
+For [questions on the PR](working-with-shaka.md#find-prs-waiting-on-you)
+or [approval on GitHub](reference/pr-record.md#merge-approval), follow the
+PR’s handoff.
 
 Read the code when any of these holds. Start with any files flagged under **Risk
 and review**, or with **Files changed** when none are flagged.

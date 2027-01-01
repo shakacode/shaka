@@ -31,7 +31,7 @@ no longer failed the suite.
 What could you check before merging? Open the review for the latest commit.
 Look up the new test file in the checks. Did any job run it on Windows?
 If the page doesn’t say, ask for that result. Even a reader we gave the diff
-ranked two other concerns above the file and the nightly run.
+ranked two other concerns above the test file.
 
 ## Who stands behind the page
 
