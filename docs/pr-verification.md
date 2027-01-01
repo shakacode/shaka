@@ -58,25 +58,26 @@ decision; they do not settle every product choice or prove every claim.
 Read the PR before you open the agent’s chat. It usually tells you whether the work
 is waiting on you. Stop at the first step that gives you a reason to.
 
-1. **A banner at the top.** It says who acts next. Follow its **Next** line when it
-   has one. When it asks you a question, answer under **Decisions to make**.
-   Otherwise the agent usually acts next. A draft is not ready to merge.
+1. **Decisions to make, or a banner.** A **Decisions to make** section means the
+   agent is waiting for your answer, with or without a banner. A banner says who
+   acts next. Follow its **Next** line when it has one. A draft is not ready to merge.
 2. **The top line.** It shows what the agent published, which can be older than the
    PR. Look for **Recommendation: Merge** and the **Risk**. If it says **No
    recommendation yet**, or no checkpoint is linked, look for the latest checkpoint
    in the PR’s comments or ask the agent to refresh the PR.
-3. **The commit.** Compare the commit in the checkpoint’s heading with GitHub’s
-   latest commit. The description is not rewritten when someone pushes. If they
-   differ, ask the agent to recheck.
+3. **The commit.** Open **Checkpoint**. If it says a newer report replaced it, open
+   that one and use its recommendation. Compare the commit in its heading with
+   GitHub’s latest commit. The description is not rewritten when someone pushes.
+   If the commits differ, ask the agent to recheck.
 4. **The checks.** Read the reason for any failure. The agent’s explanation is a
    claim you have to accept or test.
 5. **Summary and Intent.** Check that **Why** matches what you asked for. Read
    **Safe because**, **Leaves out**, and any limit the Summary lists.
 6. **Verification.** **Not verified** names what is unproven. Each item under
-   **Merge limitations** should hold the merge until it is resolved. `UNKNOWN` beside **Validation and
-   review** means the agent supplied no results for this commit when it published.
-7. **Checkpoint.** If the comment says a newer report replaced it, open that one and
-   use its recommendation. Check that it finished and was not skipped. A finished one names
+   **Merge limitations** should hold the merge until it is resolved. `UNKNOWN`
+   beside **Validation and review** means the agent supplied no results for this
+   commit when it published.
+7. **Checkpoint.** Check that it finished and was not skipped. A finished one names
    a **Weakest claim** and a **Next check**. Decide whether you can accept that gap.
    If it lists a decision as yours, confirm you made it.
 8. **Before and after merge.** Note any step that is yours.

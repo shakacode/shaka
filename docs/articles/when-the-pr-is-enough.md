@@ -19,7 +19,8 @@ article tests how far that gets you.
 1. **Start with the PR.** AI readers given only the PR page chose a next action for
    every PR. They asked for the chat once in 24 reads.
 2. **Readers noticed open decisions.** All six reads of the three PRs with an open
-   decision ended in "not yet", and each gave the open question as a reason.
+   decision ended in "not yet". Each reason cited the banner, the open decision, or
+   the draft state. In round 1 the packet format also gave these PRs away.
 3. **The page did not predict later problems.** Five of the 12 sampled PRs later
    needed a fix, four of them picked for that reason. Two of the five had named the
    limit and deferred it. No reader saw any of the five coming.
@@ -27,40 +28,26 @@ article tests how far that gets you.
    was checked. Whether the code is right is a separate question.
 5. **Whether you can skip the chat is untested.** No reader had a chat to compare.
 
-## What the page carries, and who stands behind it
+## Who stands behind the page
 
 The [decision guide](../pr-verification.md#decide-from-the-pr) gives the reading
-order. Some of the page is produced or checked by Shaka's code. The rest is the
-word of the coding agent that wrote the PR.
+order. Two sources stand behind what you read.
 
-Shaka's code does these things:
+- **Shaka's code builds the structure.** It takes the recommendation and risk from
+  a published checkpoint, puts open questions ahead of them, and refuses a
+  description that lacks its required parts.
+  [PR record details](../reference/pr-record.md) and
+  [What is enforced](../workflow.md#what-is-enforced) say exactly what it checks.
+- **The agent supplies the meaning.** Whether the reasons are true, the checks
+  reach the risk, and the listed steps are complete is the agent's word. A reviewer
+  writes the checkpoint's verdict. The agent that wrote the PR adds the
+  recommendation you see on the top line.
 
-- It fills the **Recommendation** and **Risk** on the top line from the checkpoint
-  published for that commit. It does not rewrite them when someone pushes again.
-- It adds the **Decisions to make** section, the warning banner, and draft state
-  when a question or a blocking checkpoint is published.
-- It requires the description to state **Why**, **Scope**, **Safe because**, and
-  **Not verified**.
-- It requires a finished checkpoint to name a **Weakest claim** and a **Next check**.
-  Both sit in the checkpoint comment, not in the description.
-- When the agent merges, it checks that a checkpoint covers the commit. Your own
-  click on GitHub is checked only if you
-  [require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge).
-  Both have exceptions, listed there.
-
-These rest on the agent, and nothing checks them:
-
-- Whether any of those statements is true or complete.
-- Whether the checkpoint reviewer is a different model from the one that wrote the
-  code. It runs in a separate session either way.
-- Who made a decision the page records as the maintainer's.
-- Whether **Before and after merge** lists every step.
-
-The checkpoint holds two opinions. The reviewer gives a verdict. The agent that
-wrote the PR adds the recommendation, and the top line shows that one.
-
-[What is enforced](../workflow.md#what-is-enforced) and
-[PR record details](../reference/pr-record.md) hold the exact rules.
+Two facts matter when you merge on GitHub yourself. The description is not
+rewritten when someone pushes, so it can describe an earlier commit. And GitHub
+compares the checkpoint with the commit only if you
+[require the `shaka/evidence` check](../settings.md#require-a-shaka-checkpoint-before-merge),
+which has exceptions listed there.
 
 ## The test
 
