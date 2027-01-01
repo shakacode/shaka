@@ -67,8 +67,13 @@ module Shaka
 
     def json_note(estimate, data, with_count: true)
       scope = with_count ? "#{count}. Scope: #{turn_scope}." : "Scope: #{turn_scope}."
-      [estimate.narrative_for(data), @source.class::NOTE, reviewer_coverage.strip,
+      [estimate.narrative_for(data), *source_notes, reviewer_coverage.strip,
        "Native usage is PARTIAL. #{scope}"].join("\n\n")
+    end
+
+    def source_notes
+      compacted = @responses.any? { |record| record['assumed_model'] }
+      [@source.class::NOTE, *(AntigravityCompaction::NOTE if compacted)]
     end
 
     def json_columns(estimate, data)

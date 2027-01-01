@@ -105,7 +105,7 @@ module Shaka
         SHARED source interval: #{interval}. Snapshot through the last observed response.
         Source selection: #{@inferred ? 'host context' : 'explicit files'}.
         #{@source.class::HOST} source versions: #{versions}.
-        #{@source.class::NOTE}
+        #{source_notes.join(' ')}
 
         #{rows}
 

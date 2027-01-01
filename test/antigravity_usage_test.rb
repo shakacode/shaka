@@ -266,17 +266,46 @@ class AntigravityTurnSelectionTest < Minitest::Test
     end
   end
 
-  def test_a_step_that_carries_counters_without_a_model_is_counted
+  # Break: a compaction's own unpriced row labelled a PR's whole implementation cost as missing.
+  def test_a_compaction_is_priced_as_the_model_before_it_and_says_so
     Dir.mktmpdir do |home|
       output = explicit(write_transcript(home, [prompt(0, '10'), response(1, '11', 300), checkpoint(2, '12'),
                                                 tool_output(3, '13'), response(4, '14', 100)]))
       assert_includes output, '3 responses'
-      assert_metric output, 'Configured model', 'gemini-4-argon-high', 'UNKNOWN'
-      assert_metric output, 'Input', 400, 500
-      assert_metric output, 'Cached input', 80, 60
-      assert_metric output, 'Output', 40, 70
+      # 900 input at $2, 140 cache reads at $0.10, 110 output at $10.
+      { 'Configured model' => 'gemini-4-argon-high', 'Input' => 900, 'Cached input' => 140, 'Output' => 110,
+        'USD estimate' => '$0.002914' }.each { |name, value| assert_metric output, name, value }
+      assert_includes output, Shaka::AntigravityCompaction::NOTE
       refute_match(REDACTED_OUTPUT, without_usage_identity(output))
     end
+  end
+
+  # The model comes from the whole conversation, not only the selected turn.
+  def test_a_compaction_that_opens_a_turn_takes_the_earlier_turns_model
+    Dir.mktmpdir do |home|
+      file = write_transcript(home, [prompt(0, '10'), response(1, '11', 300, model: 'gemini-4-argon-low'),
+                                     prompt(2, '20'), checkpoint(3, '21'), response(4, '22', 100)])
+      assert_metric explicit(file), 'Effort', 'low', 'high'
+      document = JSON.parse(explicit(file, '--format', 'json'))
+      assert_includes document.dig('record', 'note'), Shaka::AntigravityCompaction::NOTE
+    end
+  end
+
+  def test_a_compaction_without_an_earlier_model_stays_unpriced
+    Dir.mktmpdir do |home|
+      [[], [response(1, '11', 300, model: nil)]].each do |earlier|
+        output = explicit(write_transcript(home, [prompt(0, '10'), *earlier, checkpoint(2, '12')]))
+        assert_metric output, 'Configured model', 'UNKNOWN'
+        assert_metric output, 'USD estimate', 'UNKNOWN'
+        refute_includes output, Shaka::AntigravityCompaction::NOTE
+      end
+    end
+  end
+
+  # Review attribution must still see that a compaction names no model.
+  def test_the_transcript_itself_still_reports_no_model_for_a_compaction
+    step = JSON.parse(JSON.generate(checkpoint(2, '12')))
+    assert_nil Shaka::AntigravityTranscript.model(step)
   end
 
   def test_a_second_transcript_is_refused

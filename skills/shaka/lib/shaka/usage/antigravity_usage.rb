@@ -3,6 +3,7 @@
 require 'json'
 require 'pathname'
 require_relative '../error'
+require_relative 'antigravity_compaction'
 require_relative 'antigravity_print_result'
 require_relative 'antigravity_subagents'
 require_relative 'response_count'
@@ -116,7 +117,7 @@ module Shaka
       steps, skipped = self.class.steps(file, subagents: @include_subagents)
       @gaps.concat(AntigravitySubagents.delegate_gaps(steps)) unless @include_subagents
       # A line that cannot be read could be a user step, so no response has a known turn.
-      skipped.positive? ? unavailable : responses(steps)
+      skipped.positive? ? unavailable : responses(AntigravityCompaction.with_models(steps))
     rescue SystemCallError
       unavailable
     end
@@ -138,9 +139,9 @@ module Shaka
     end
 
     def response(record, turn)
-      model = self.class.model(record)
+      model = self.class.model(record) || record['assumed_model']
       { 'response_id' => "#{@conversation}:#{record['step_index']}", 'turn_id' => turn,
-        'timestamp' => record['created_at'],
+        'timestamp' => record['created_at'], 'assumed_model' => record.key?('assumed_model'),
         'configuration' => [self.class.provider(model), model, nil, self.class.effort(model)],
         'usage' => token_usage(record) }
     end
