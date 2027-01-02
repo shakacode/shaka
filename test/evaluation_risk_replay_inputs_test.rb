@@ -49,7 +49,28 @@ class EvaluationRiskReplayInputsTest < Minitest::Test
     assert_equal({ 'helper' => 'a revision', 'cli' => 'UNKNOWN' }, tools)
   end
 
+  def test_only_the_sandbox_executable_supplies_the_codex_version
+    Dir.mktmpdir do |directory|
+      %w[relative absolute].each do |name|
+        Dir.mkdir(File.join(directory, name))
+        File.write(File.join(directory, name, 'codex'), "#!/bin/sh\necho #{name}\n", perm: 0o700)
+      end
+      assert_version(directory)
+    end
+  end
+
   private
+
+  def assert_version(directory)
+    original = ENV.fetch('PATH')
+    Dir.chdir(directory) do
+      ENV['PATH'] = "relative:#{directory}/absolute"
+      tools = Shaka::Evaluation::RiskReplayInputs.tools('revision', 'codex')
+      assert_equal 'absolute', tools.fetch('cli')
+    end
+  ensure
+    ENV['PATH'] = original
+  end
 
   # Swaps one RiskReplayInputs function for the block's duration.
   def replace(name, implementation)

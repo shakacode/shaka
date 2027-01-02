@@ -83,10 +83,10 @@ module Shaka
         yield
       end
 
-      # The baseline snapshot prices both arms with the same rate card.
       def execute(row, arm, root, snapshot)
         @launcher = @helpers.fetch(arm)
         @current_row = row
+        @current_arm = arm
         super
       end
 
@@ -114,6 +114,7 @@ module Shaka
       # Repeats measure whether one setting rates the same change the same way twice. Shifting the index
       # alternates which arm goes first on each repeat, as the reviewer replay alternates it by case.
       def replay_pair(row, index)
+        index = @options[:positions].fetch(row.fetch('id')) if @options[:positions]
         @comparison.fetch(:repeats).times do |repeat|
           @repeat = repeat
           super(row, index + repeat)
@@ -124,16 +125,18 @@ module Shaka
 
       def reviewer_values = {}
 
-      def capture_record(*)
+      def capture_record(arguments, root, id)
+        @state&.reserve(id, @current_row.fetch('id'), @current_arm.to_s, @repeat)
         record, status = super
         success = status.success? && completed?(record.fetch('result'), @current_row)
         [record.merge('success' => !!success), status]
       end
 
+      def write_record(id, bytes) = @state.write_record(id, bytes)
+
       def save_run(id, case_id, arm, record)
-        digest = super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat))
-        @state.save(id, digest)
-        digest
+        data = record.merge('comparison' => @comparison, 'repeat' => @repeat)
+        @state.save(id, super(id, case_id, arm, data))
       end
 
       # The packet is reconstructed from the PR description, without later review results.

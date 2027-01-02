@@ -4,7 +4,6 @@ require 'digest'
 require 'json'
 require 'open3'
 require 'tmpdir'
-require 'tempfile'
 
 module Shaka
   module Evaluation
@@ -83,11 +82,9 @@ module Shaka
       end
 
       def write_record(id, bytes)
-        Tempfile.create('result', @directory) do |file|
+        File.open(File.join(@directory, "#{id}.json"), 'wx', 0o600) do |file|
           file.write(bytes)
           file.fsync
-          File.link(file.path, File.join(@directory, "#{id}.json"))
-          File.open(@directory, &:fsync)
         end
       end
     end

@@ -85,7 +85,8 @@ checkpoint is turned off spends nothing and stops the run.
 Start each batch in a fresh private state directory. Before spending, the runner
 requires a clean helper revision and a known reviewer CLI version. Both commands default to
 `v1.jsonl`. Use `--bank vN` on both to select another version. For small batches,
-run one `--case ID` per directory. Keep the same shared budget directory, PR number
+run one `--case ID` per directory. Each case keeps its position in the full bank
+when choosing which arm goes first. Keep the same shared budget directory, PR number
 and cap across batches. Two arms take `2 × cases × repeats` calls before retries.
 Batching cannot extend the $15 per PR or $200 monthly limit. One last call can
 cross the cap.
@@ -96,13 +97,15 @@ case, arm and repeat, including an explicit `unknown` rating. It retries a settl
 failure and keeps its cost. A completed batch makes no further calls.
 
 Keep the directory intact, including `comparison.jsonl`, which lists the original
-inputs and saved record digests. Resume checks these against the current inputs
+inputs, reservations and saved record digests. Resume checks these against the current inputs
 and the shared ledger. Missing usage or a crash can leave a pending reservation.
-Reconcile that reservation before continuing. Never delete it or switch budgets.
+Any pending reservation in the shared ledger blocks resume until reconciled.
+Never delete it or switch budgets. Use the original CLI and helper versions.
 If the process stopped after saving a result, resume can recover it from its
 matching settlement even if the inventory update never finished. If the inventory
-names a missing or damaged result, restore the intact record
-before resuming. Older runs without an inventory can still be scored separately.
+lists a call without an intact result, resume stops even after settlement.
+Restore the original record if available. If the process stopped before saving
+it, the call cannot be recovered automatically. Older runs without an inventory can still be scored separately.
 Only runs that recorded the helper snapshot and rate card can be combined.
 
 ## Score it

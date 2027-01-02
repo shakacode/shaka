@@ -17,7 +17,9 @@ module Shaka
       def rows(options)
         bytes = File.binread(bank_path(options[:bank]))
         options[:case_file] = Digest::SHA256.hexdigest(bytes)
-        select_rows(bytes.each_line.map { |line| JSON.parse(line) }, options[:case])
+        rows = bytes.each_line.map { |line| JSON.parse(line) }
+        options[:positions] = rows.map { |row| row.fetch('id') }.each_with_index.to_h
+        select_rows(rows, options[:case])
       end
 
       def select_rows(rows, id)
@@ -177,8 +179,11 @@ module Shaka
       end
 
       def version(cli)
+        cli = ReviewReplaySandbox.codex(ENV.fetch('PATH')) if cli == 'codex'
         output, ok = capture(cli, '--version')
         ok && !output.empty? ? output.lines.first.to_s.strip : 'UNKNOWN'
+      rescue IOError
+        'UNKNOWN'
       end
 
       def capture(*command)

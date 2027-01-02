@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'tempfile'
+
 module Shaka
   module Evaluation
     # A failed retry adds cost, but only a completed rating can fill a planned repeat.
@@ -52,9 +54,38 @@ module Shaka
       end
     end
 
+    # Write in the locked state directory. Only a complete, synced file can replace the previous inventory.
+    module RiskReplayFiles
+      def write_record(id, bytes)
+        path = File.join(@directory, "#{id}.json")
+        raise IOError, 'Duplicate replay record' if File.exist?(path)
+
+        replace_file(path, bytes)
+      end
+
+      private
+
+      def files = Dir.glob('*.json', base: @directory)
+
+      def persist
+        replace_file(@journal, "#{JSON.generate([@plan, @budget, @slots, @digests])}\n")
+      end
+
+      def replace_file(path, bytes)
+        Tempfile.create('replay', @directory) do |file|
+          file.write(bytes)
+          file.fsync
+          File.rename(file.path, path)
+          File.open(@directory, &:fsync)
+        end
+      end
+    end
+
     # One directory per batch. Keep an inventory independent of the records so losing a paid
     # result cannot turn its slot back into an unattempted call.
     class RiskReplayState
+      include RiskReplayFiles
+
       attr_reader :plan, :records
 
       def initialize(directory)
@@ -84,13 +115,20 @@ module Shaka
         Set.new
       end
 
-      def save(id, digest)
-        @digests[id] = digest
+      # An interruption cannot erase the link from this batch to an already launched call.
+      def reserve(id, case_id, arm, repeat)
+        @slots[id] = [case_id, arm, repeat]
         persist
       end
 
+      def save(id, digest)
+        @digests[id] = digest
+        persist
+        digest
+      end
+
       def read(recover: false)
-        @plan, @budget, @digests = JSON.parse(File.read(@journal)) if File.exist?(@journal)
+        @plan, @budget, @slots, @digests = JSON.parse(File.read(@journal)) if File.exist?(@journal)
         @actual = {}
         files.each { |name| load_record(name) }
         check_inventory(recover) if @digests
@@ -113,6 +151,7 @@ module Shaka
 
         @plan = current
         @budget = budget
+        @slots = {}
         @digests = {}
         persist
       end
@@ -121,21 +160,9 @@ module Shaka
         RiskReplayRecords.completed(checked_records(rows.to_h { |row| [row.fetch('id'), row] })).to_set
       end
 
-      def files = Dir.glob('*.json', base: @directory)
-
-      # A complete result reaches disk before the inventory changes. A crash between
-      # those writes leaves an extra file, recoverable only against its settlement.
-      def persist
-        Tempfile.create('inventory', @directory) do |file|
-          file.puts(JSON.generate([@plan, @budget, @digests]))
-          file.fsync
-          File.rename(file.path, @journal)
-          File.open(@directory, &:fsync)
-        end
-      end
-
       def check_inventory(recover)
-        raise IOError, 'Missing or changed replay records' unless @digests <= @actual
+        slots = @records.transform_values { |record| record.values_at('case', 'arm', 'repeat') }
+        raise IOError, 'Missing or changed replay records' unless slots == @slots && @digests <= @actual
         return if recover || @actual == @digests
 
         raise IOError, 'Unindexed replay record. Reconcile the reservation and use --resume'

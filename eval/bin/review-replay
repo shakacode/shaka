@@ -153,6 +153,9 @@ end
 
 begin
   options = parse_options
+  if options[:checkpoint_risk]
+    ENV['PATH'] = Shaka::Evaluation::ReviewReplaySandbox.absolute_path(ENV.fetch('PATH')).join(File::PATH_SEPARATOR)
+  end
   validate_options(options)
   replay = options[:checkpoint_risk] ? Shaka::Evaluation::RiskReplay : Shaka::Evaluation::ReviewReplay
   selected = rows(options)

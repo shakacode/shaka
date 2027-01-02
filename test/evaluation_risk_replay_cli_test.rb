@@ -157,11 +157,10 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     other = Dir.mktmpdir('batch', @home)
     succeeded replay('--case', 'a')
     succeeded replay('--case', 'b', state: other)
+    assert_equal %w[medium low low medium], File.readlines(trace, chomp: true)
     assert_equal %w[a b], score(@state, other).fetch('moves').keys.sort
     refused(cli('risk-replay-score', '--state', other, '--state', other), /Duplicate/)
     assert_incompatible(other)
-    File.write(@rubric, 'Another wording')
-    refused(replay('--case', 'a', '--resume'), /original comparison/)
   end
 
   private
@@ -185,6 +184,8 @@ class EvaluationRiskReplayCLITest < Minitest::Test
   end
 
   def assert_incompatible(other)
+    File.write(@rubric, 'Another wording')
+    refused(replay('--case', 'a', '--resume'), /original comparison/)
     change_version(other)
     assert score(other).fetch('complete')
     refused(cli('risk-replay-score', '--state', @state, '--state', other), /Incompatible/)
@@ -290,21 +291,29 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
     refute_predicate replay('--case', 'a', 'INTERRUPT' => 'yes').last, :success?
     refused(replay('--case', 'a', '--resume'), /unaccounted_trial/)
     reconcile
+    hide_result
     succeeded replay('--case', 'a', '--resume')
     assert_equal %w[medium low], File.readlines(trace, chomp: true)
     assert score(@state).fetch('complete')
   end
 
-  # Stop the temporary runner immediately after the shared record writer returns.
+  def hide_result
+    file = File.join(@state, "#{events.first.fetch('id')}.json")
+    File.rename(file, "#{file}.backup")
+    refused(replay('--case', 'a', '--resume'), /Missing/)
+    assert_equal 2, events.size
+    assert_equal ['medium'], File.readlines(trace, chomp: true)
+    File.rename("#{file}.backup", file)
+  end
+
+  # Stop the temporary runner after updating the inventory, before settling.
   def stop_after_save
-    path = File.join(@source, 'eval/lib/shaka/evaluation/review_replay_records.rb')
+    path = File.join(@source, 'eval/lib/shaka/evaluation/risk_replay.rb')
     File.write(path, <<~RUBY, mode: 'a')
       module InterruptAfterSave
-        def save_run(...)
-          super.tap { exit! 2 }
-        end
+        def finish(*) = exit!(2)
       end
-      Shaka::Evaluation::ReviewReplayRecords.prepend(InterruptAfterSave) if ENV['INTERRUPT']
+      Shaka::Evaluation::RiskReplay.prepend(InterruptAfterSave) if ENV['INTERRUPT']
     RUBY
   end
 
