@@ -37,7 +37,8 @@ The model names below are placeholders.
 )
 ```
 
-Expect 224 `fixture ready` lines. Discard the temporary clone afterward.
+Expect 224 `fixture ready` lines. The combined manifest is for preview only.
+Discard the temporary clone afterward.
 The builder requires a new output directory. To check the packets alone, run
 `bundle exec ruby -Itest test/evaluation_risk_cases_test.rb`. It needs no historical refs.
 
@@ -59,7 +60,8 @@ rating, commit, base or matching evidence cannot be recovered. A squash commit
 can include unrelated work that landed meanwhile.
 
 The [description excerpts](v2-descriptions.jsonl) freeze the public evidence as
-reviewed on 2027-01-01. They keep the opening, why, safeguard, scope, one check
+reviewed on 2027-01-01 in Shaka's description fields. They keep the opening,
+why, safeguard, scope, one check
 and any reported verification gap. Some text is shortened or paraphrased to remove
 links, identifiers, later results and operational details. Original checkpoint
 inputs were unavailable. The excerpts can differ from what the reviewer saw.
@@ -81,6 +83,19 @@ Reserve the other 25 for a single evaluation after locking the wording. This spr
 the holdout across the sample without using ratings. Related PRs can cross the split.
 Report #1815 separately because it changes the replay itself. Never tune on that
 example or on the holdout.
+
+For a phase preview, replace the `cp` line in a fresh disposable clone with the
+following two lines. Set `phase` to `development`, `holdout` or `example`.
+Expect 172, 50 or 2 fixture confirmations respectively. Use separate state
+directories and keep the selected manifest unchanged through scoring.
+
+```sh
+phase=development
+jq -c --arg phase "$phase" 'select(
+  (if .pr == 1815 then "example" elif .pr % 5 == 0 then "holdout"
+   else "development" end) == $phase
+)' eval/risk-replay/v2.jsonl >eval/risk-replay/v1.jsonl
+```
 
 For a later, separately approved run, fix both arms, repeat count and cost ceiling
 first. Stop on incomplete results or exhausted budget and report missing results

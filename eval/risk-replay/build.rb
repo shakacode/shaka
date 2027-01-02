@@ -41,36 +41,15 @@ module RiskCases
     name
   end
 
-  def sections(description)
-    description.gsub("\r\n", "\n").split(/^## /).drop(1).to_h { |part| part.split("\n", 2) }
-  end
-
   def packet(description)
-    parts = sections(description)
     content = {
-      'summary' => parts.fetch('Summary').strip.lines.first&.strip,
-      'intent' => intent(parts.fetch('Intent').partition('<details>').first),
-      'verification' => verification_fields(parts.fetch('Verification')),
+      'summary' => description.fetch('summary'),
+      'intent' => description.fetch('intent').slice('why', 'safe_because', 'scope'),
+      'verification' => description.fetch('verification').slice('checks', 'not_verified'),
       'checkpoint' => { 'audience' => 'Shaka users and contributors.', 'repair_history' => 'Not recorded.' }
     }
     Shaka::PostImplementationPacket.build(content)
     content
-  end
-
-  def intent(text)
-    fields = text.scan(/^\*\*(Why|Safe because|Scope):\*\* (.+)$/).to_h
-    fields.transform_keys! { |label| label.downcase.tr(' ', '_') }
-    fields['scope'] = fields.fetch('scope').sub(%r{ \(\d+ files?, \+\d+ / −\d+ lines\)\z}, '')
-    fields
-  end
-
-  def verification_fields(text)
-    opening, _, evidence = text.partition('<summary>Evidence and limitations</summary>')
-    check = evidence.strip.lines.first
-    raise ArgumentError, 'Expected verification bullet' unless check&.start_with?('- ')
-
-    { 'checks' => [check.delete_prefix('- ').strip],
-      'not_verified' => opening[/^\*\*Not verified:\*\* (.+)$/, 1] || 'No gap recorded in the description.' }
   end
 end
 

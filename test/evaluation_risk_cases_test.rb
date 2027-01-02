@@ -5,34 +5,16 @@ require_relative 'test_helper'
 require_relative '../eval/risk-replay/build'
 
 class EvaluationRiskCasesTest < Minitest::Test
-  DESCRIPTION = <<~MARKDOWN
-    **Recommendation: Merge** · **Risk: High** · hidden
-    ## Summary
-    Keep the last file.
-    ## Intent
-    **Why:** Copies can fail.
-    **Task:** hidden
-    **Safe because:** The original survives.
-    **Scope:** The copy command. (1 file, +8 / −3 lines)
-    ## Risk and review
-    **Why high**, from the checkpoint:
-    > hidden reason
-    **Scope:** hidden
-    ## Verification
-    <!-- shaka:verification-line -->
-    **Validation and review:** hidden
-    **Not verified:** Other platforms.
-    <details>
-    <summary>Evidence and limitations</summary>
-    - Checked `copy` with no space left.
-    <details>
-    <summary>Review history</summary>
-    - hidden
-    </details>
-    </details>
-    ## WIP Details
-    - hidden
-  MARKDOWN
+  DESCRIPTION = {
+    'summary' => 'Keep the last file.',
+    'intent' => { 'why' => 'Copies can fail.', 'safe_because' => 'The original survives.',
+                  'scope' => 'The copy command.', 'task_understanding' => 'hidden' },
+    'verification' => { 'checks' => ['Checked `copy` with no space left.'], 'not_verified' => 'Other platforms.',
+                        'summary' => 'hidden review result' },
+    'checkpoint' => { 'audience' => 'hidden', 'risk' => { 'rating' => 'high', 'reasons' => ['hidden'] } },
+    'risk_record' => { 'body' => 'hidden reason' }, 'wip' => { 'workspace' => 'hidden' },
+    'usage' => 'hidden', 'review' => 'hidden', 'recommendation' => 'Merge'
+  }.freeze
 
   def test_only_description_evidence_reaches_the_reviewer
     packet = RiskCases.packet(DESCRIPTION)
@@ -43,8 +25,9 @@ class EvaluationRiskCasesTest < Minitest::Test
     refute_match(/hidden|high|merge/i, JSON.generate(packet))
   end
 
-  def test_missing_evidence_cannot_pull_in_later_review_bullets
-    assert_raises(ArgumentError) { RiskCases.packet(DESCRIPTION.sub('- Checked', 'Checked')) }
+  def test_a_review_summary_cannot_replace_missing_checks
+    incomplete = DESCRIPTION.merge('verification' => DESCRIPTION.fetch('verification').except('checks'))
+    assert_raises(Shaka::Error) { RiskCases.packet(incomplete) }
   end
 
   CASES = File.expand_path('../eval/risk-replay', __dir__)
