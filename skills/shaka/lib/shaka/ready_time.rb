@@ -21,11 +21,11 @@ module Shaka
     end
 
     # The time is a side record, so a failed read leaves it for the next update and publication continues.
-    def attach(timeline, github, gate)
+    def attach(timeline, github, gate, head:)
       return timeline unless gate
 
-      ready = ThroughputStats.ready_at(github.check_times, required: required_names(github, gate),
-                                                           review_jobs: gate[:jobs], wait: gate[:wait])
+      ready = ThroughputStats.ready_at(github.check_times(head), required: required_names(github, gate),
+                                                                 review_jobs: gate[:jobs], wait: gate[:wait])
       ready ? timeline.merge('ready_at' => ready) : timeline
     rescue Error
       timeline

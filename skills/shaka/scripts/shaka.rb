@@ -325,7 +325,7 @@ def description_timeline(options, carried, github, pull, settings)
   timeline = Shaka::TaskTiming.attach(timeline, carried, pull)
   timeline = Shaka::AgentTimeSession.for_preview(Shaka::AgentTimeSession.attach(timeline, pull),
                                                  options[:rendering_preview_root])
-  Shaka::ReadyTime.attach(timeline, github, settings.ready_gate)
+  Shaka::ReadyTime.attach(timeline, github, settings.ready_gate, head: pull.dig('head', 'sha'))
 end
 
 def description_renderer(carried, version, pull, settings, github)

@@ -35,7 +35,7 @@ module Shaka
       # Passing times: [] records no ready time but still moves the block to this head.
       def call(required:, times: nil)
         2.times do
-          rows = times || @github.check_times
+          rows = times || @github.check_times(@head)
           next unless (pull = timeline) && same_head?(pull)
 
           carried = ThroughputStats.read(body = description_body)

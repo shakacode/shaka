@@ -41,7 +41,7 @@ class PrStatsTest < Minitest::Test
 
   def test_an_unreadable_check_list_still_records_the_merge
     github = MergedFakeGitHub.new("Intro.\n\n#{unready_block}\n", merged_page)
-    def github.check_times = raise(Shaka::Error, 'checks unreadable')
+    def github.check_times(_head) = raise(Shaka::Error, 'checks unreadable')
 
     _, err = capture_io { assert_equal MERGED.iso8601, Shaka::PrWatch::StatsCommand.record(github, SEAM)['stats']['t3'] }
     assert_includes err, 'no ready time recorded: checks unreadable'
@@ -50,7 +50,7 @@ class PrStatsTest < Minitest::Test
   def test_unreadable_checks_still_move_an_earlier_heads_block_to_the_merge
     earlier = Shaka::ThroughputStats.update(filled_block, 'head' => NEXT)
     github = MergedFakeGitHub.new("Intro.\n\n#{earlier}\n", merged_page)
-    def github.check_times = raise(Shaka::Error, 'checks unreadable')
+    def github.check_times(_head) = raise(Shaka::Error, 'checks unreadable')
 
     stats = nil
     capture_io { stats = Shaka::PrWatch::StatsCommand.record(github, SEAM)['stats'] }
@@ -59,7 +59,7 @@ class PrStatsTest < Minitest::Test
 
   def test_unreadable_checks_mark_a_forks_carried_ready_time_unverified
     github = MergedFakeGitHub.new("Intro.\n\n#{filled_block}\n", merged_page.merge('isCrossRepository' => true))
-    def github.check_times = raise(Shaka::Error, 'checks unreadable')
+    def github.check_times(_head) = raise(Shaka::Error, 'checks unreadable')
 
     capture_io { Shaka::PrWatch::StatsCommand.record(github, SEAM) }
     assert_includes github.patches.last, 'Ready time unverified'

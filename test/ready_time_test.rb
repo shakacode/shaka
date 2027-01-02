@@ -25,12 +25,12 @@ class ReadyTimeTest < Minitest::Test
 
     def configured_required_checks = []
     def checks = @rows
-    def check_times = @rows
+    def check_times(_head) = @rows
   end
 
   def row(name, completed = GREEN, bucket = 'pass') = { 'name' => name, 'bucket' => bucket, 'completedAt' => completed }
 
-  def attach(github, gate = GATE) = Shaka::ReadyTime.attach(TIMELINE, github, gate)
+  def attach(github, gate = GATE) = Shaka::ReadyTime.attach(TIMELINE, github, gate, head: 'a' * 40)
 
   def test_a_green_gate_adds_its_time
     rows = [row('validate', '2026-10-26T19:00:00Z'), row('claude-review')]
