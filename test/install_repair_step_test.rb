@@ -29,6 +29,24 @@ module RepairStepFixture
   end
 
   def step(command) = Shaka::Install::RepairStep.new(command, windows: true).call
+
+  # Makes File.symlink or File.rename fail TIMES times, as for a Windows account that may not create links.
+  def failing(name, times = Float::INFINITY, error = Errno::EPERM)
+    original = File.method(name)
+    File.define_singleton_method(name) { |*paths| (times -= 1).negative? ? original.call(*paths) : raise(error) }
+    yield
+  ensure
+    File.define_singleton_method(name, original)
+  end
+
+  def failing_sequence(name, errors)
+    queue = errors.dup
+    original = File.method(name)
+    File.define_singleton_method(name) { |*paths| queue.empty? ? original.call(*paths) : raise(queue.shift) }
+    yield
+  ensure
+    File.define_singleton_method(name, original)
+  end
 end
 
 # What the installer, a link to a folder, and other commands do, and what they leave behind when refused.
@@ -164,6 +182,16 @@ class InstallRepairStepLinkTest < Minitest::Test
     refute File.symlink?(staged(link))
   end
 
+  private
+
+  def old_link = File.join(@directory, 'link').tap { File.symlink(@old, it) }
+  def staged(link) = "#{link}.shaka-repair-#{Process.pid}"
+end
+
+# Shared LinkReplacement behavior across Links, Windows swap rollback, and POSIX atomicity.
+class InstallLinkReplacementTest < Minitest::Test
+  include RepairStepFixture
+
   # Links#replace_link shares LinkReplacement, so take-over switches links on Windows too.
   def test_links_replace_falls_back_when_rename_over_existing_link_fails
     skills, old_pkg, new_pkg = link_packages
@@ -189,8 +217,22 @@ class InstallRepairStepLinkTest < Minitest::Test
     assert_equal ['shaka'], Dir.children(skills)
   end
 
+  def test_links_replace_restores_old_link_on_interrupt_during_windows_swap
+    skills, old_pkg, new_pkg = link_packages
+    link = File.join(skills, 'shaka')
+    original = File.join(old_pkg, 'skills/shaka')
+    File.symlink(original, link)
+    linker = Shaka::Install::Links.new(skills, File.join(@directory, 'managed'), old_pkg, ['shaka'])
+
+    assert_raises(Interrupt) do
+      with_windows(true) { failing_sequence(:rename, [Errno::EACCES, Interrupt]) { linker.switch_locked(new_pkg) } }
+    end
+    assert_equal original, File.readlink(link)
+    assert_equal ['shaka'], Dir.children(skills)
+  end
+
   def test_link_replacement_keeps_posix_atomic_without_unlinking
-    link = old_link
+    link = File.join(@directory, 'link').tap { File.symlink(@old, it) }
     staged = File.join(@directory, 'staged-posix').tap { File.symlink(@new, it) }
     unlinked = recording_unlinks do
       assert_raises(Errno::EACCES) do
@@ -213,15 +255,6 @@ class InstallRepairStepLinkTest < Minitest::Test
   end
 
   private
-
-  # Makes File.symlink or File.rename fail TIMES times, as for a Windows account that may not create links.
-  def failing(name, times = Float::INFINITY, error = Errno::EPERM)
-    original = File.method(name)
-    File.define_singleton_method(name) { |*paths| (times -= 1).negative? ? original.call(*paths) : raise(error) }
-    yield
-  ensure
-    File.define_singleton_method(name, original)
-  end
 
   def with_windows(value)
     original = Shaka::ExecutableFile.method(:windows?)
@@ -248,9 +281,6 @@ class InstallRepairStepLinkTest < Minitest::Test
     end
     [skills, old_pkg, new_pkg]
   end
-
-  def old_link = File.join(@directory, 'link').tap { File.symlink(@old, it) }
-  def staged(link) = "#{link}.shaka-repair-#{Process.pid}"
 end
 
 # DirectSource mismatch diagnostics and Windows update line-ending preservation.
@@ -267,6 +297,20 @@ class InstallWindowsLineEndingTest < Minitest::Test
     assert_includes error.message, 'Installation files differ from the checkout revision'
     assert_includes error.message, 'file bytes differ from HEAD with CRLF line endings'
     assert_includes error.message, 'skills/shaka/SKILL.md'
+  end
+
+  def test_direct_source_reports_git_hash_failure_without_claiming_byte_diff
+    repo = committed_skill_repo
+    tree = Shaka::Install::Tree.new(['shaka'], source_root: repo)
+    source = Class.new(Shaka::Install::DirectSource) do
+      private
+
+      def git_raw(*args) = args.first == 'hash-object' ? nil : super
+    end.new(repo, ['shaka'], tree)
+    error = assert_raises(ArgumentError) { source.identity(tree.hash(repo)) }
+
+    assert_includes error.message, 'could not hash skill files with Git'
+    refute_includes error.message, 'file bytes differ'
   end
 
   # On Windows, CheckoutGit#stage and #advance keep stored LF bytes even under core.autocrlf=true.

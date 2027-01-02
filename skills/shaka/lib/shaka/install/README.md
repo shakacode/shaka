@@ -2,7 +2,9 @@
 
 Official installation links skills into a dedicated clean checkout, with local Git,
 Ruby, and link records under `.git`. `Checkout` guards updates; `OfficialLinks`
-reuses atomic link replacement without removing old copies.
+reuses atomic link replacement without removing old copies (on Windows, where
+renaming over a directory link fails, `LinkReplacement` unlinks the old link first
+and restores it if the rename still fails).
 PR trials copy selected skills into a managed directory through `Installer`.
 It calls each complete copy a **package**. This is
 a directory of skill files and installation metadata, not a Ruby gem or npm

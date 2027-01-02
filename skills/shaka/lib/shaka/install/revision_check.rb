@@ -52,7 +52,17 @@ module Shaka
         modes = mismatched_modes(tracked)
         return "file modes differ from HEAD: #{Refusal.paths(modes)}" unless modes.empty?
 
-        blobs = mismatched_blobs(tracked)
+        blob_mismatch(tracked)
+      end
+
+      def blob_mismatch(tracked)
+        blobs = []
+        tracked.each_slice(100) do |batch|
+          found = mismatched_blob_batch(batch)
+          return 'could not hash skill files with Git' unless found
+
+          blobs.concat(found)
+        end
         return if blobs.empty?
 
         note = crlf_in_mismatch?(blobs) ? ' with CRLF line endings' : ''
@@ -76,18 +86,16 @@ module Shaka
         file_mode.nobits?(0o002) && (mode == expected || (windows && %w[100644 100755].include?(mode)))
       end
 
-      def mismatched_blobs(tracked) = tracked.each_slice(100).flat_map { |batch| mismatched_blob_batch(batch) }
-
       def mismatched_blob_batch(batch)
         hashes = blob_hashes(batch)
-        return batch.map(&:first) unless hashes.size == batch.size
+        return unless hashes&.size == batch.size
 
         batch.zip(hashes).filter_map { |(path, (_, object)), hash| path if hash != object }
       end
 
       def blob_hashes(batch)
         paths = batch.map { |path,| File.join(@root, path) }
-        git_raw('hash-object', '--no-filters', '--', *paths).to_s.lines.map(&:strip)
+        git_raw('hash-object', '--no-filters', '--', *paths)&.lines&.map(&:strip)
       end
 
       def crlf_in_mismatch?(blobs)

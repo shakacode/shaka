@@ -57,12 +57,18 @@ class InstallRepairWithoutShellTest < Minitest::Test
     commit_source
     git('-C', @root, 'push', '-q', 'origin', 'main')
     push_remote_commit("merged line\n")
-    File.write(File.join(@home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
+    enable_home_autocrlf
     assert_includes repaired('USERPROFILE' => @home), 'Repairing B1'
     assert_equal "merged line\n", File.binread(File.join(skill_link, 'SKILL.md'))
   end
 
   private
+
+  def enable_home_autocrlf
+    File.write(File.join(@home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
+    env = { 'HOME' => @home, 'USERPROFILE' => @home }
+    assert_equal 'true', Open3.capture2(env, 'git', '-C', @root, 'config', '--get', 'core.autocrlf').first.strip
+  end
 
   def push_remote_commit(content)
     clone = File.join(@directory, 'other')

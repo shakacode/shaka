@@ -22,7 +22,7 @@ module Shaka
         old = File.readlink(link)
         File.unlink(link)
         File.rename(staged, link)
-      rescue SystemCallError
+      rescue SystemCallError, SignalException
         File.symlink(old, link) if old && !File.symlink?(link) && !File.exist?(link)
         raise
       end
