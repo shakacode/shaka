@@ -247,7 +247,40 @@ class WindowsControlCheckoutTest < Minitest::Test
     end
   end
 
+  def test_control_and_release_fixture_copy_packfiles_instead_of_hardlinking
+    Dir.mktmpdir do |root|
+      prepare_release_repository(root)
+      source_idx = Dir.glob(File.join(root, '.git/objects/pack/*.idx')).first
+      assert source_idx, 'expected git gc to create a packfile index'
+      check_control(root) { |control| assert_copied_pack_idx(source_idx, File.join(control, '.git')) }
+      assert_release_fixture_copies_pack_idx(root, source_idx)
+    end
+  end
+
   private
+
+  def prepare_release_repository(root)
+    prepare_repository(root, WindowsProductInstall::HELPER)
+    version = File.join(root, 'skills/shaka/lib/shaka/version.rb')
+    FileUtils.mkdir_p(File.dirname(version))
+    File.write(version, "module Shaka\n  VERSION = '1.2.3'\nend\n")
+    commit(root)
+    git(root, 'gc', '--quiet')
+  end
+
+  def assert_release_fixture_copies_pack_idx(root, source_idx)
+    product = WindowsProduct.new(root)
+    WindowsTempDir.with('windows-release-fixture-') do |home|
+      repository, = product.send(:release_fixture, home, 'candidate')
+      assert_copied_pack_idx(source_idx, repository)
+    end
+  end
+
+  def assert_copied_pack_idx(source_idx, git_dir)
+    cloned_idx = Dir.glob(File.join(git_dir, 'objects/pack/*.idx')).first
+    assert cloned_idx, "expected a packfile index under #{git_dir}"
+    refute File.identical?(source_idx, cloned_idx), 'expected packfile index to be copied, not hardlinked'
+  end
 
   def prepare_repository(root, path)
     FileUtils.mkdir_p(File.dirname(File.join(root, path)))
@@ -296,5 +329,94 @@ class WindowsInstallSectionsTest < Minitest::Test
 
   def test_unknown_section_cannot_invoke_an_arbitrary_method
     assert_raises(KeyError) { WindowsProduct.new(Dir.pwd).run_install('call') }
+  end
+end
+
+class WindowsTempDirTest < Minitest::Test
+  def test_clears_readonly_packfiles_and_directories_before_removal
+    created = nil
+    WindowsTempDir.with('windows-temp-dir-readonly-') do |home|
+      created = home
+      create_readonly_packfile(home)
+    end
+
+    refute_path_exists created
+  end
+
+  def test_retries_transient_eacces_during_teardown
+    created, delays = run_stubbed_temp_dir(failures: 2, retry_delays: [0.01, 0.02, 0.04]) do |home|
+      File.write(File.join(home, 'marker'), 'ok')
+    end
+
+    refute_path_exists created
+    assert_equal [0.01, 0.02], delays
+  end
+
+  def test_raises_when_teardown_exhausts_retries_after_success
+    created, delays = capture_temp_dir_error(Errno::EACCES, failures: 10)
+    assert_equal [0.01, 0.02], delays
+  ensure
+    FileUtils.remove_entry(created) if created && File.exist?(created)
+  end
+
+  def test_preserves_block_error_when_teardown_also_fails
+    created = nil
+    delays = nil
+    output, = capture_io do
+      created, delays, error = capture_temp_dir_error(RuntimeError, failures: 10) { raise 'real install failure' }
+      assert_equal 'real install failure', error.message
+    end
+
+    assert_equal [0.01, 0.02], delays
+    assert_includes output, 'cleanup: Errno::EACCES:'
+  ensure
+    FileUtils.remove_entry(created) if created && File.exist?(created)
+  end
+
+  private
+
+  def create_readonly_packfile(home)
+    pack_dir = File.join(home, 'control/.git/objects/pack')
+    FileUtils.mkdir_p(pack_dir)
+    idx = File.join(pack_dir, 'pack-test.idx')
+    File.write(idx, 'index')
+    File.chmod(0o444, idx)
+    File.chmod(0o555, pack_dir)
+  end
+
+  def capture_temp_dir_error(error_class, failures:, &block)
+    created = nil
+    delays = []
+    error = assert_raises(error_class) do
+      run_stubbed_temp_dir(failures:, retry_delays: [0.01, 0.02], delays:) do |home|
+        created = home
+        block&.call(home)
+      end
+    end
+    [created, delays, error]
+  end
+
+  def run_stubbed_temp_dir(failures:, retry_delays:, delays: [])
+    created = nil
+    stub_remove_entry(failures:) do
+      WindowsTempDir.with('windows-temp-dir-test-', retry_delays:, sleeper: ->(seconds) { delays << seconds }) do |home|
+        created = home
+        yield home if block_given?
+      end
+    end
+    [created, delays]
+  end
+
+  def stub_remove_entry(failures:)
+    original = FileUtils.method(:remove_entry)
+    remaining = failures
+    FileUtils.define_singleton_method(:remove_entry) do |path, *args|
+      raise Errno::EACCES, path if remaining.positive? && (remaining -= 1) >= 0
+
+      original.call(path, *args)
+    end
+    yield
+  ensure
+    FileUtils.define_singleton_method(:remove_entry, original)
   end
 end

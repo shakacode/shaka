@@ -89,7 +89,7 @@ jobs:
       # the gem cache is empty, as after a Gemfile.lock change, some gems must compile and this step fails;
       # the next step then sets up again with the tools and saves the cache.
       - id: quick-ruby
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         if: steps.changes.outputs.docs_only != 'true'
         continue-on-error: true
         with:
@@ -97,7 +97,7 @@ jobs:
           bundler-cache: true
           windows-toolchain: none
 
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         if: steps.quick-ruby.outcome == 'failure'
         with:
           ruby-version: '3.4'
@@ -165,7 +165,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: '3.4'
           bundler-cache: true
@@ -196,14 +196,14 @@ jobs:
           persist-credentials: false
 
       - id: quick-ruby
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         continue-on-error: true
         with:
           ruby-version: .ruby-version
           bundler-cache: true
           windows-toolchain: none
 
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         if: steps.quick-ruby.outcome == 'failure'
         with:
           ruby-version: .ruby-version

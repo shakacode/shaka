@@ -3,7 +3,7 @@
 require 'json'
 require 'open3'
 require 'securerandom'
-require 'tmpdir'
+require_relative 'temp_dir'
 require_relative '../../skills/shaka/lib/shaka/install/version'
 
 # The Windows install scenarios: each installs this checkout's head into a fresh home whose own Git
@@ -23,7 +23,7 @@ module WindowsProductInstall
     branch = "shaka-windows-candidate-#{SecureRandom.hex(6)}"
     git_output('branch', branch, 'HEAD')
     created = branch
-    result = Dir.mktmpdir('shaka-windows-install') { |home| install_home(home, branch) { yield home, branch } }
+    result = WindowsTempDir.with('shaka-windows-install') { |home| install_home(home, branch) { yield home, branch } }
     check_install(head, *result)
   ensure
     delete_branch(created) if created
@@ -54,8 +54,9 @@ module WindowsProductInstall
 
   def check_control_checkout(environment, home, branch)
     control = File.join(home, 'control')
-    # Only the launcher is inspected. Leave the actual installer clones complete.
-    system(environment, 'git', 'clone', '-q', '-n', '--branch', branch, root, control, chdir: home, exception: true)
+    # Only the launcher is inspected. Copy objects so parallel Windows installs do not share
+    # packfile hardlinks with root; leave the actual installer clones complete.
+    system(environment, *%w[git clone -q -n --no-hardlinks -b], branch, root, control, chdir: home, exception: true)
     # Populate the index first so checkout honors committed .gitattributes.
     system(environment, 'git', 'read-tree', 'HEAD', chdir: control, exception: true)
     system(environment, 'git', 'checkout-index', '--', HELPER, chdir: control, exception: true)
@@ -134,7 +135,7 @@ module WindowsProductInstall
   # earlier history, so installing the branch instead of the tag fails identity.
   def release_fixture(home, branch)
     repository = File.join(home, 'release.git')
-    git_output('clone', '--quiet', '--bare', '--single-branch', '--no-tags', '--branch', branch, root, repository)
+    git_output(*%w[clone -q --bare --single-branch --no-tags --no-hardlinks -b], branch, root, repository)
     version = Shaka::Install::Version.read(File.join(root, 'skills/shaka/lib/shaka/version.rb'))
     fixture = ['-C', repository, '-c', 'user.name=Shaka Windows CI', '-c', 'user.email=ci@example.invalid',
                '-c', 'tag.gpgSign=false', '-c', 'commit.gpgSign=false']
