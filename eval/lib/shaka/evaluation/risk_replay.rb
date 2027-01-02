@@ -45,21 +45,22 @@ module Shaka
       private
 
       def run_batch(rows)
+        helper = @helpers.fetch(:baseline)
+        RiskReplayBank.check_packets(helper, @packets)
         return yield if @options[:preview]
 
-        @native_usage = NativeUsage.new(helper: @helpers.fetch(:baseline), rate_root: @source,
-                                        environment: RiskReplayInputs::RUBY)
+        @native_usage = NativeUsage.new(helper:, rate_root: @source, environment: RiskReplayInputs::RUBY)
         @comparison[:rate_card] = @native_usage.rate_card_hash
         @state = RiskReplayState.new(@directory)
         @state.synchronize(File::LOCK_EX) do
           @done = @state.start(@comparison, @options, rows)
-          yield unless @done.size == @packets.size * 2 * @comparison.fetch(:repeats)
+          yield unless complete?
         end
       end
 
-      def replay(row, arm)
-        super unless @done&.include?([row.fetch('id'), arm.to_s, @repeat])
-      end
+      def complete? = @done.size == @packets.size * 2 * @comparison.fetch(:repeats)
+
+      def replay(row, arm) = (super unless @done&.include?([row.fetch('id'), arm.to_s, @repeat]))
 
       # Each arm's helper, chosen before any sign-in or spend and recorded with the rubric it holds. A rubric
       # comparison needs one private copy per arm. Model and settings comparisons share one copy.

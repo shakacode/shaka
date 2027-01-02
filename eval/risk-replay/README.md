@@ -87,7 +87,9 @@ requires a clean helper revision and a known reviewer CLI version. Both commands
 `v1.jsonl`. Use `--bank vN` on both to select another version. For small batches,
 run one `--case ID` per directory. Each case keeps its position in the full bank
 when choosing which arm goes first. Before reserving any calls, the runner checks
-that each selected head descends from its recorded base in the local checkout.
+that the selected IDs name commits and each head descends from its recorded
+base in the local checkout. The staged helper checks every selected packet
+before the first call, including during preview.
 Keep the same shared budget directory, PR number
 and cap across batches. Two arms take `2 × cases × repeats` calls before retries.
 Batching cannot extend the $15 per PR or $200 monthly limit. One last call can

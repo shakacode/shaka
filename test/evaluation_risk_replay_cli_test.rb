@@ -352,6 +352,51 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
   end
 end
 
+class EvaluationRiskReplayPreflightTest < Minitest::Test
+  include RiskReplayCLI
+
+  def test_tag_in_place_of_a_commit_stops_the_batch_before_spend
+    git!(@source, '-c', 'user.name=Replay', '-c', 'user.email=replay@example.invalid', 'tag', '-a', 'base', @base,
+         '-m', 'example')
+    tag = git!(@source, 'rev-parse', 'refs/tags/base').strip
+    check_invalid_case({ 'base' => tag }, /commits.*b/)
+    check_invalid_case({ 'head' => tag }, /commits.*b/)
+    check_corrected_batch
+  end
+
+  def test_invalid_later_packet_stops_the_batch_before_spend
+    File.write(File.join(@source, 'eval/risk-replay/bad.json'), '{}')
+    check_invalid_case({ 'packet' => 'bad.json' }, /packet.*b/)
+    check_corrected_batch
+  end
+
+  private
+
+  def case_folder = File.join(@source, 'eval/risk-replay')
+
+  def check_invalid_case(change, reason)
+    dir = case_folder
+    rows = File.readlines(File.join(dir, 'v1.jsonl'))
+    rows[1] = JSON.generate(JSON.parse(rows.last).merge(change))
+    File.write(File.join(dir, 'v2.jsonl'), rows.join)
+    check_preflight(replay('--bank', 'v2'), reason)
+  end
+
+  def check_preflight(result, reason)
+    refute_path_exists trace
+    refute_path_exists File.join(@budget, 'budget.jsonl')
+    refused(result, reason)
+  end
+
+  def check_corrected_batch
+    dir = case_folder
+    FileUtils.cp(File.join(dir, 'v1.jsonl'), File.join(dir, 'v2.jsonl'))
+    succeeded replay('--bank', 'v2')
+    assert_equal(%w[start settle] * 4, events.map { |event| event['event'] })
+    assert score(@state).fetch('complete')
+  end
+end
+
 class EvaluationRiskReplayBankTest < Minitest::Test
   include RiskReplayCLI
 
@@ -368,7 +413,7 @@ class EvaluationRiskReplayBankTest < Minitest::Test
     refused(cli('risk-replay-score', '--state', @state), /case file/)
     args = ['risk-replay-score', '--state', @state, '--bank', 'v2']
     succeeded cli(*args)
-    File.write(File.join(@source, 'eval/risk-replay/example.json'), '{}')
+    File.write(File.join(@source, 'eval/risk-replay/example.json'), "\n", mode: 'a')
     refused(cli(*args), /packet/)
     refused(replay('--bank', 'v2', '--resume'), /original comparison/)
     assert_equal 2, events.size

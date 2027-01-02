@@ -45,11 +45,31 @@ module Shaka
       end
 
       def check_commits(source, row)
-        _, _, status = Open3.capture3(ReviewReplayFixture::GIT_ENVIRONMENT, 'git', *ReviewReplayFixture::GIT_CONFIG,
-                                      '-C', source, 'merge-base', '--is-ancestor', row.fetch('base'), row.fetch('head'))
-        return if status.success?
+        base, head = row.fetch_values('base', 'head')
+        git = [ReviewReplayFixture::GIT_ENVIRONMENT, 'git', *ReviewReplayFixture::GIT_CONFIG, '-C', source]
+        # Git ancestry checks peel annotated tags, but the fixture needs the literal commit IDs.
+        types, ok = Open3.capture2e(*git, 'cat-file', '--batch-check=%(objecttype)', stdin_data: "#{base}\n#{head}\n")
+        if ok.success? && types.lines(chomp: true) == %w[commit commit]
+          ancestor, status = Open3.capture2e(*git, 'merge-base', base, head)
+          return if status.success? && ancestor.strip == base
+        end
 
         raise ArgumentError, "Missing or unrelated commits for #{row.fetch('id')}"
+      end
+
+      # Use the staged helper's packet contract and the checkpoint runner's content and packet byte limits.
+      # Pass only the captured bytes through stdin, never a case-supplied path or executable argument.
+      def check_packets(helper, packets)
+        parser = File.join(RiskReplayInputs.skill(helper), 'lib/shaka/post_implementation/packet')
+        check = 'packet = Shaka::PostImplementationPacket.build(JSON.parse(STDIN.read)); ' \
+                'exit(JSON.generate(packet).bytesize <= 100_000)'
+        packets.each do |id, bytes|
+          if bytes.bytesize <= 1_000_000
+            _, status = Open3.capture2e(RbConfig.ruby, '-rjson', "-r#{parser}", '-e', check, stdin_data: bytes)
+            next if status.success?
+          end
+          raise ArgumentError, "Invalid checkpoint packet for #{id}"
+        end
       end
 
       def validate_ratings(row)
