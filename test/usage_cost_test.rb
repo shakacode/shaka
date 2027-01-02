@@ -408,7 +408,28 @@ class UsageNativePiCostTest < Minitest::Test
     end
   end
 
+  def test_opencode_large_incomplete_selection_keeps_every_model_column_unknown
+    records = Array.new(200) { |i| opencode_record("claude-model-#{i % 2}", 0.01) }
+    records << opencode_record('claude-model-0', nil)
+    report = Shaka::CostEstimate.new(records, inclusive_input: false).report
+    assert_metric report, 'USD estimate', 'UNKNOWN', 'UNKNOWN'
+    assert_includes report, 'OpenCode recorded cost missing or invalid'
+    refute_includes report, 'OpenCode recorded estimated USD'
+  end
+
+  def test_non_opencode_record_without_native_cost_does_not_invalidate_opencode
+    estimate = Shaka::CostEstimate.new([native_openai_record(cost: :omit), opencode_record('claude-opus-5-5', 0.05)],
+                                       inclusive_input: false)
+    assert_nil estimate.opencode_unavailable_reason
+    assert_metric estimate.report, 'USD estimate', 'UNKNOWN', '$0.050000'
+  end
+
   private
+
+  def opencode_record(model, cost)
+    { 'configuration' => ['anthropic', model, model, 'high'],
+      'usage' => { 'input_tokens' => 100, 'native_cost_usd' => cost, 'native_cost_source' => 'opencode' } }
+  end
 
   def native_openai_record(cost: 0.0003, model: 'gpt-5.6-terra')
     usage = { 'input_tokens' => 100, 'cached_input_tokens' => 0,

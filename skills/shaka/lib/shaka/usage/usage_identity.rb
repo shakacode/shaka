@@ -51,13 +51,11 @@ module Shaka
 
     # A response without a readable token counter cannot stand in for one an earlier report measured.
     def measured_responses
-      @selected_responses.filter_map { |id, record| id if measured_response?(record) }
-    end
-
-    def measured_response?(record)
-      usage = record['usage']
-      usage.is_a?(Hash) &&
-        usage.values_at(*Usage::METRIC_FIELDS.map(&:last)).any? { |value| value.is_a?(Integer) && value >= 0 }
+      fields = Usage::METRIC_FIELDS.map(&:last)
+      @selected_responses.filter_map do |id, record|
+        usage = record['usage']
+        id if usage.is_a?(Hash) && usage.values_at(*fields).any? { |value| value.is_a?(Integer) && value >= 0 }
+      end
     end
 
     def digest(value) = Digest::SHA256.hexdigest("#{@options[:host]}\0#{value}")[0, 12]

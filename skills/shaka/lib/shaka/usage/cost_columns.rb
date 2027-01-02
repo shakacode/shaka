@@ -7,16 +7,17 @@ module Shaka
     NAMED_NATIVE_SOURCES = %w[openrouter claude-code opencode].freeze
     OPENCODE_UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
     OPENCODE_CONFLICT = 'OpenCode recorded cost conflicted across copies'
+    OPENCODE_UNMEASURED = 'OpenCode recorded cost unavailable without readable token counters'
 
-    def opencode_cost_incomplete?
-      @responses.any? do |record|
+    # Single linear pass across the selection so incomplete sessions do not scan quadratically.
+    def opencode_unavailable_reason
+      reasons = @responses.filter_map do |record|
         usage = record['usage']
-        !usage.is_a?(Hash) || !valid_native_cost?(usage['native_cost_usd'])
-      end
-    end
+        next unless opencode_source?(usage)
 
-    def priced_native_response?(record)
-      priced_native?(record['usage'])
+        opencode_record_reason(usage) unless valid_native_cost?(usage['native_cost_usd'])
+      end
+      reasons.empty? ? nil : reasons.uniq.join('; ')
     end
 
     private
@@ -68,7 +69,7 @@ module Shaka
     end
 
     def priced_native?(usage)
-      return false if opencode_source?(usage) && @opencode_cost_incomplete
+      return false if opencode_source?(usage) && @opencode_unavailable_reason
 
       usage.is_a?(Hash) && valid_native_cost?(usage['native_cost_usd'])
     end
@@ -82,20 +83,15 @@ module Shaka
     end
 
     def native_unavailable_reason(usage)
-      opencode_source?(usage) ? opencode_unavailable_reason : 'Native nominal cost unavailable'
+      opencode_source?(usage) ? opencode_record_reason(usage) : 'Native nominal cost unavailable'
     end
 
-    def opencode_unavailable_reason
-      reasons = []
-      reasons << OPENCODE_CONFLICT if @responses.any? { |record| opencode_conflict?(record['usage']) }
-      reasons << OPENCODE_UNAVAILABLE if @responses.any? { |record| opencode_missing_cost?(record['usage']) }
-      reasons.empty? ? OPENCODE_UNAVAILABLE : reasons.join('; ')
-    end
+    def opencode_record_reason(usage)
+      return OPENCODE_UNAVAILABLE unless usage.is_a?(Hash)
+      return usage['opencode_unavailable_reason'] if usage['opencode_unavailable_reason'].is_a?(String)
+      return OPENCODE_CONFLICT if usage['cost_conflict'] == true
 
-    def opencode_conflict?(usage) = usage.is_a?(Hash) && usage['cost_conflict'] == true
-
-    def opencode_missing_cost?(usage)
-      !usage.is_a?(Hash) || (!opencode_conflict?(usage) && !valid_native_cost?(usage['native_cost_usd']))
+      usage['unmeasured_tokens'] == true ? OPENCODE_UNMEASURED : OPENCODE_UNAVAILABLE
     end
 
     def keep_credit_reason?(provider, model, credits, group)

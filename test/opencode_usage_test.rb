@@ -266,6 +266,7 @@ module OpencodeRecordedCostFixture
   NOTE = 'OpenCode recorded estimated USD; not an invoice.'
   UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
   CONFLICT = 'OpenCode recorded cost conflicted across copies'
+  UNMEASURED = 'OpenCode recorded cost unavailable without readable token counters'
 
   private
 
@@ -406,24 +407,28 @@ class OpencodeCostEdgeCasesTest < Minitest::Test
     end
   end
 
-  def test_cost_only_response_replaces_itself_on_pr_carry_across_commits
+  def test_counterless_response_stays_unknown_and_never_double_counts_on_pr_refresh
     Dir.mktmpdir do |directory|
-      file = write_export(directory, anthropic_document(anthropic_message('resp-1', NEW_USER, {}, cost: 0.12)))
-      first = JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json'))
-      second = JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json',
-                                 '--commit', "#{COMMIT},#{'b' * 40}"))
-      assert_cost_only_carry(first, second)
+      first = json_report_for(directory, anthropic_message('resp-1', NEW_USER, {}, cost: 0.12), name: 'first.json')
+      second = json_report_for(directory, anthropic_message('resp-1', NEW_USER, {}, cost: 0.12),
+                               name: 'second.json', commit: "#{COMMIT},#{'b' * 40}")
+      assert_equal 'UNKNOWN', first.dig('columns', 0, 'usd')
+      assert_includes first.fetch('note'), UNMEASURED
+      detail, = carry_usage(first, second)
+      assert_equal 'UNKNOWN', detail.fetch('estimate')
     end
   end
 
-  def test_cost_only_refresh_after_measured_report_does_not_double_count_usd
+  def test_counterless_refresh_after_measured_report_preserves_tokens_without_doubling_usd
     Dir.mktmpdir do |directory|
       first = json_report_for(directory, anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.12),
                               name: 'measured.json')
-      second = json_report_for(directory, anthropic_message('resp-1', NEW_USER, {}, cost: 0.12), name: 'degraded.json')
+      second = json_report_for(directory, anthropic_message('resp-1', NEW_USER, {}, cost: 0.12),
+                               name: 'degraded.json', commit: "#{COMMIT},#{'b' * 40}")
       detail, = carry_usage(first, second)
-      assert_equal '$0.12', detail.fetch('estimate')
-      assert_includes detail.fetch('body'), '| 400 | 500 | 100 |'
+      assert_equal '$0.12+ (some implementation cost not counted)', detail.fetch('estimate')
+      assert_includes detail.fetch('body'), '| 400+ | 500+ | 100+ |'
+      assert_includes detail.fetch('body'), UNMEASURED
     end
   end
 
@@ -440,9 +445,9 @@ class OpencodeCostEdgeCasesTest < Minitest::Test
 
   private
 
-  def json_report_for(directory, message, name:)
+  def json_report_for(directory, message, name:, commit: COMMIT)
     file = write_export(directory, anthropic_document(message), name:)
-    JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json'))
+    JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json', '--commit', commit))
   end
 
   def single_export_conflict_file(directory, first_cost, second_cost)
@@ -469,14 +474,6 @@ class OpencodeCostEdgeCasesTest < Minitest::Test
     later['info']['time'] = { 'created' => 1_789_660_293_000, 'completed' => 1_789_660_294_000 }
     [write_export(directory, anthropic_document(earlier1, later)),
      write_export(directory, anthropic_document(earlier2, later), name: 'second.json')]
-  end
-
-  def assert_cost_only_carry(first, second)
-    detail, stats = carry_usage(first, second)
-    rec = second.fetch('record')
-    assert_equal [1, 0, '$0.12', false], [stats['replaced'], stats['retained'], detail['estimate'], rec['complete']]
-    assert_equal [COMMIT, 'b' * 40], rec['commits']
-    assert_equal 'UNKNOWN', second.fetch('columns').first['input']
   end
 
   def carry_usage(first, second)
@@ -568,17 +565,22 @@ class OpencodeJournalCostTest < Minitest::Test
   def test_journal_handles_in_file_cost_conflict_in_either_order
     [[0.04, :missing], [:missing, 0.04]].each do |first_cost, second_cost|
       Dir.mktmpdir do |directory|
-        doc = anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: first_cost),
-                                 anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: second_cost))
-        detail = publish_and_render(directory, doc)
+        detail = publish_and_render(directory, in_file_conflict_doc(first_cost, second_cost))
         assert_equal 'UNKNOWN', detail.fetch('estimate')
         assert_includes detail.fetch('body'), CONFLICT
-        assert_includes detail.fetch('body'), '| 400 | 500 | 100 |'
+        refute_includes detail.fetch('body'), UNAVAILABLE
+        assert_includes detail.fetch('body'), '| 475 | 700 | 150 |'
       end
     end
   end
 
   private
+
+  def in_file_conflict_doc(first_cost, second_cost)
+    anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: first_cost),
+                       anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: second_cost),
+                       anthropic_message('resp-2', NEW_USER, tokens(75, 200, 50), cost: 0.08))
+  end
 
   def clean_and_mixed_exports(directory)
     first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.12)
@@ -595,12 +597,7 @@ class OpencodeJournalCostTest < Minitest::Test
 
   def publish_and_render(directory, doc, repeat: false)
     file = write_export(directory, doc)
-    journal = Shaka::UsageJournal.new(StubGitHub.new, identity: 'id')
-    records = opencode_usage(file).response_records
-    journal.publish(records, event: 'commit')
-    journal.publish(records, event: 'commit') if repeat
-    collected = journal.collect
-    Shaka::UsageDetails.new('note' => '', 'records' => collected.fetch('records')).detail
+    publish_sequence(repeat ? [file, file] : [file])
   end
 
   def opencode_usage(file)

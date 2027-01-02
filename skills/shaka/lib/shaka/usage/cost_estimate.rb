@@ -39,7 +39,7 @@ module Shaka
     def snapshot
       @threshold = false
       @cursor_threshold_models = []
-      @opencode_cost_incomplete = opencode_cost_incomplete?
+      @opencode_unavailable_reason = opencode_unavailable_reason
       reasons = []
       groups = @responses.group_by { |record| [record['configuration'], billed_mode(record)] }
       columns = groups.map { |key, group| column(key, group, reasons) }
@@ -81,7 +81,7 @@ module Shaka
       usage = record['usage']
       return unless usage.is_a?(Hash) && usage.key?('native_cost_usd')
       return [nil, 'Codex credit estimate unavailable for recorded native cost'] if mode == :credits
-      return [nil, opencode_unavailable_reason] if opencode_source?(usage) && @opencode_cost_incomplete
+      return [nil, @opencode_unavailable_reason] if opencode_source?(usage) && @opencode_unavailable_reason
 
       value = usage['native_cost_usd']
       return [nil, native_unavailable_reason(usage)] unless valid_native_cost?(value)

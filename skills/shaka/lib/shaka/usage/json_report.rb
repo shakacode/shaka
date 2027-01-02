@@ -26,10 +26,8 @@ module Shaka
       columns = json_columns(estimate, data)
       # The record keeps prices and coverage gaps, so a carried report keeps both. It leaves out the
       # response count, which its identity already lists, so repeated runs share one note.
-      record = json_identity(estimate).merge(
-        'columns' => columns, 'note' => json_note(estimate, data, with_count: false),
-        'covers_task' => @options[:all_turns] == true || @options.key?(:since_time)
-      )
+      record = record_identity.merge('columns' => columns, 'note' => json_note(estimate, data, with_count: false),
+                                     'covers_task' => @options[:all_turns] == true || @options.key?(:since_time))
       { 'note' => json_note(estimate, data), 'columns' => columns, 'record' => record }
     end
 
@@ -38,7 +36,7 @@ module Shaka
       validate_journal_selection!
       return [json_document.fetch('record')] if @selected_responses.empty?
 
-      map_response_records(cost_estimate.opencode_cost_incomplete?)
+      map_response_records(cost_estimate.opencode_unavailable_reason)
     end
 
     private
@@ -50,36 +48,31 @@ module Shaka
 
     def aggregate_selected? = @selected_responses.values.any? { |record| record['aggregate'] }
 
-    def map_response_records(unpriced_opencode)
+    def map_response_records(opencode_reason)
       original = @selected_responses
       original_responses = @responses
-      original.map { |id, response| response_record(id, journal_response(response, unpriced_opencode)) }
+      original.map { |id, response| response_record(id, journal_response(response, opencode_reason)) }
     ensure
       @selected_responses = original
       @responses = original_responses
     end
 
     # Preserve OpenCode's selection-wide all-or-nothing cost rule when emitting per-response records.
-    def journal_response(response, unpriced_opencode)
+    def journal_response(response, opencode_reason)
       usage = response['usage']
-      return response unless unpriced_opencode && usage.is_a?(Hash) && usage['native_cost_source'] == 'opencode'
+      return response unless opencode_reason && usage.is_a?(Hash) && usage['native_cost_source'] == 'opencode'
 
-      response.merge('usage' => usage.merge('native_cost_usd' => nil))
-    end
-
-    # A recorded price on a per-response record with no token counter is still distinct work,
-    # while session aggregates stay unmeasured without readable token counters.
-    def json_identity(estimate)
-      ids = @selected_responses.filter_map do |id, record|
-        id if measured_response?(record) || (!record['aggregate'] && estimate.priced_native_response?(record))
-      end
-      record_identity.merge('responses' => ids.map { |id| response_digest(id) })
+      response.merge('usage' => usage.merge('native_cost_usd' => nil,
+                                            'opencode_unavailable_reason' => opencode_reason))
     end
 
     def response_record(id, response)
       @selected_responses = { id => response }
       @responses = [response]
-      json_document.fetch('record')
+      record = json_document.fetch('record')
+      # A recorded price with no token counter is still distinct work, so it keeps its identity.
+      priced = record['columns'].any? { |column| column.values_at('usd', 'credits').any? { |cell| cell != 'UNKNOWN' } }
+      priced ? record.merge('responses' => [response_digest(id)]) : record
     end
 
     def json_note(estimate, data, with_count: true)
