@@ -352,6 +352,26 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
   end
 end
 
+class EvaluationRiskReplayLocaleTest < Minitest::Test
+  include RiskReplayCLI
+
+  def test_resume_and_score_read_utf8_policy_in_the_c_locale
+    succeeded replay('--case', 'a')
+    succeeded replay('--case', 'a', '--resume', 'LC_ALL' => 'C')
+    result = cli('risk-replay-score', '--state', @state, 'LC_ALL' => 'C')
+    succeeded result
+    assert JSON.parse(result.first).fetch('complete')
+    assert_equal 4, events.size
+    assert_equal %w[medium low], File.readlines(trace, chomp: true)
+  end
+
+  private
+
+  def seam(review)
+    super.merge('high_risk_areas' => { 'database' => ['café/**'] })
+  end
+end
+
 class EvaluationRiskReplayPreflightTest < Minitest::Test
   include RiskReplayCLI
 

@@ -150,7 +150,7 @@ module Shaka
       end
 
       def read(recover: false)
-        @plan, @budget, @slots, @digests, @next_id = JSON.parse(File.read(@journal)) if File.exist?(@journal)
+        @plan, @budget, @slots, @digests, @next_id = JSON.parse(File.binread(@journal)) if File.exist?(@journal)
         @actual = {}
         files.each { |name| load_record(name) }
         check_inventory(recover) if @digests
