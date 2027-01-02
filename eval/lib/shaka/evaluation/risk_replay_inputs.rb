@@ -5,6 +5,7 @@ require 'fileutils'
 require 'open3'
 require 'rbconfig'
 require_relative '../../../../skills/shaka/lib/shaka/configuration'
+require_relative '../../../../skills/shaka/lib/shaka/local_review/process'
 require_relative '../../../../skills/shaka/lib/shaka/post_implementation/risk'
 require_relative 'review_replay_fixture'
 
@@ -180,11 +181,12 @@ module Shaka
 
       def version(cli, directory)
         cli = ReviewReplaySandbox.codex(ENV.fetch('PATH')) if cli == 'codex'
-        output, ok = Dir.mktmpdir('shaka-review-neutral-', directory) do |dir|
-          capture(cli, '--version', chdir: dir)
+        output, _, status = Dir.mktmpdir('shaka-review-neutral-', directory) do |dir|
+          LocalReviewProcess.capture([cli, '--version'], stdin_data: nil, chdir: dir, timeout: 5,
+                                                         env: ReviewReplayFixture::GIT_ENVIRONMENT)
         end
-        ok && !output.empty? ? output.lines.first.to_s.strip : 'UNKNOWN'
-      rescue IOError
+        status&.success? && output.valid_encoding? && !output.strip.empty? ? output.strip.lines.first.strip : 'UNKNOWN'
+      rescue IOError, SystemCallError, LocalReviewProcess::CleanupError
         'UNKNOWN'
       end
 

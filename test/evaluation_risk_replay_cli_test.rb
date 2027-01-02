@@ -66,11 +66,11 @@ module RiskReplayCLI
       #!/usr/bin/env ruby
       require 'json'
       version = Dir.pwd.start_with?(File.realpath(ENV.fetch('TEST_STATE')) + '/') ? 'test CLI' : 'outside state'
+      sleep 8 if ENV['SLOW_PROBE'] && ARGV.first == '--version' && File.exist?(#{trace.dump})
       return puts(version) if ARGV.first == '--version'
       return puts(JSON.generate(loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty')) if ARGV.first == 'auth'
       File.write($0, File.read($0).sub('test CLI', 'updated CLI')) if ENV['UPDATE_CLI']
-      prompt = STDIN.read
-      rating = prompt.include?('Simulated candidate rubric') ? 'low' : 'medium'
+      rating = STDIN.read.include?('Simulated candidate rubric') ? 'low' : 'medium'
       File.open(#{trace.dump}, 'a') { |file| file.puts rating }
       report = #{report.inspect}
       report[:risk] = { rating: rating, reasons: ['example'] } unless ENV['FAIL_ARM'] == rating
@@ -241,6 +241,17 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
     assert_equal 2, events.size
   end
 
+  def test_interruption_before_the_ledger_start_never_repeats_the_call
+    inject(<<~RUBY, 'BudgetLedger')
+      def append(file, calls, event)
+        exit! 2 if event['event'] == 'start' && calls.any?
+        super
+      end
+    RUBY
+    refute_predicate replay('--case', 'a').last, :success?
+    assert_before_start
+  end
+
   def test_changed_rate_card_blocks_resume_and_joint_scoring
     succeeded replay('--case', 'a')
     change_card
@@ -278,6 +289,13 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
   end
 
   private
+
+  def assert_before_start
+    assert_equal 1, score(@state).dig('candidate', 'unresolved')
+    refused(replay('--case', 'a', '--resume'), /Missing/)
+    assert_equal ['medium'], File.readlines(trace, chomp: true)
+    assert_equal 2, events.size
+  end
 
   def change_card
     skills = File.join(@source, 'skills')
@@ -332,6 +350,14 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
     refused(cli('risk-replay-score', '--state', @state), /CLI version/)
   end
 
+  def test_timeout_after_capture_preserves_settlement
+    refused(replay('--case', 'a', 'SLOW_PROBE' => '1'), /Review incomplete/)
+    assert_equal ['medium'], File.readlines(trace, chomp: true)
+    assert_equal 2, events.size
+    check_last_digest
+    refused(replay('--case', 'a', '--resume'), /CLI version/)
+  end
+
   def test_a_filtered_cli_cannot_supply_the_version
     skip 'Root can list a search-only directory' if Process.uid.zero?
 
@@ -372,6 +398,11 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
   end
 
   private
+
+  def check_last_digest
+    path = File.join(@state, "#{events.last.fetch('id')}.json")
+    assert_equal "sha256:#{Digest::SHA256.file(path).hexdigest}", events.last.fetch('digest')
+  end
 
   def interrupt_reservation
     inject(<<~RUBY, 'Budget')
