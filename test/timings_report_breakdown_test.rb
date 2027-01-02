@@ -4,10 +4,18 @@ require_relative 'test_helper'
 require 'json'
 require 'time'
 require 'shaka/timings_report'
+require 'shaka/github/timings_comment'
+require 'shaka/publication/publication'
 require 'shaka/publication/timings_details'
 
 # Self-contained fixtures for --by agent and --by author breakdown tests.
 module TimingsReportBreakdownFixtures
+  USAGE_COLUMN = {
+    'label' => 'claude', 'provider' => 'anthropic', 'model' => 'claude-opus-5-6', 'routed' => 'UNKNOWN',
+    'effort' => 'high', 'credits' => 'UNKNOWN', 'usd' => '$1.00', 'input' => '1', 'cached_input' => '0',
+    'output' => '1', 'reasoning_output' => 'UNKNOWN', 'cache_writes' => 'UNKNOWN'
+  }.freeze
+
   private
 
   def run_report(pulls, *extra)
@@ -75,6 +83,45 @@ module TimingsReportBreakdownFixtures
      make_pull(3, '2026-11-03T13:00:00Z', [timed_step('evidence run', 5, 60_000)],
                identity: '🤖 Antigravity · Google · gemini-4-neon · high')]
   end
+
+  def rendered_linked_pull(steps)
+    url = 'https://github.com/shakacode/shaka/pull/1#issuecomment-88'
+    timeline = { 'opened' => Time.utc(2026, 11, 3, 10, 0), 'merged' => Time.utc(2026, 11, 3, 12, 0),
+                 'labels' => [], 'steps' => steps, 'agent_time' => [], 'timings_comment' => url }
+    rendered = Shaka::TimingsDetails.comment(timeline, 'UTC')
+    body = "<!-- shaka:begin -->\n#{Shaka::Publication.description(published_content, nil, nil, nil, timeline)}" \
+           '<!-- shaka:end -->'
+    [rendered, { 'number' => 1, 'url' => 'https://github.com/shakacode/shaka/pull/1',
+                 'author' => { 'login' => 'alice' }, 'createdAt' => '2026-11-03T10:00:00Z',
+                 'mergedAt' => '2026-11-03T12:00:00Z', 'isCrossRepository' => false, 'body' => body,
+                 'comments' => [decoy_comment, comment_record(url, rendered)] }]
+  end
+
+  def published_content
+    { 'identity' => { 'agent' => 'Claude Code', 'provider' => 'Anthropic', 'model' => 'claude-opus-5-6',
+                      'effort' => 'high' },
+      'summary' => 'Add breakdown.', 'deployment' => 'none', 'steps_besides_merging' => 'none',
+      'intent' => INTENT, 'verification' => VERIFICATION,
+      'provenance' => { 'task_source' => 'description', 'initial_prompt' => 'EXCLUDED', 'requested_model' => nil,
+                        'requested_effort' => nil, 'recommended_model' => 'm', 'recommended_effort' => 'medium',
+                        'active_model' => 'm', 'active_effort' => 'high' },
+      'usage' => { 'note' => 'Native usage is PARTIAL.',
+                   'records' => [USAGE_RECORD.merge('columns' => [USAGE_COLUMN])] } }
+  end
+
+  def decoy_comment
+    decoy_url = 'https://github.com/shakacode/shaka/pull/1#issuecomment-77'
+    body = Shaka::TimingsComment.body('🤖 Other · P · M · low',
+                                      Shaka::TimelineSteps.hidden([timed_step('evidence run', 1, 1000)]),
+                                      Time.utc(2026, 11, 3, 11, 0))
+    { 'url' => decoy_url, 'body' => body }
+  end
+
+  def comment_record(url, rendered)
+    body = Shaka::TimingsComment.body('🤖 Claude Code · Anthropic · claude-opus-5-6 · high',
+                                      rendered, Time.utc(2026, 11, 3, 11, 30))
+    { 'url' => url, 'body' => body }
+  end
 end
 
 # Grouping, Markdown rendering, CLI parsing, and parity with Timings comment rounds.
@@ -135,16 +182,16 @@ class TimingsReportBreakdownTest < Minitest::Test
 
   # Rounds use the same grouping as the Timings comment's Rounds table, verified by rendering both.
   def test_rounds_match_the_timings_comment_rounds_table
-    steps = two_round_steps
-    timeline = { 'opened' => Time.utc(2026, 11, 3, 10, 0), 'merged' => Time.utc(2026, 11, 3, 12, 0),
-                 'labels' => [], 'steps' => steps, 'agent_time' => [] }
-    comment_rounds = Shaka::TimingsDetails.comment(timeline, 'UTC')[/^### Rounds · (\d+)$/, 1].to_i
-    pulls = [make_pull(1, '2026-11-03T12:00:00Z', steps,
-                       identity: '🤖 Claude Code · Anthropic · m · high', author: 'alice')]
+    rendered, linked_pull = rendered_linked_pull(two_round_steps)
+    rounds = rendered[/^### Rounds · (\d+)$/, 1].to_i
+    report = json_report([linked_pull], '--by', 'agent', '--by', 'author')
+    markdown = run_report([linked_pull], '--by', 'agent', '--by', 'author')
 
-    assert_equal 2, comment_rounds
-    assert_equal comment_rounds, json_report(pulls, '--by', 'agent').dig('by_agent', 0, 'median_rounds')
-    assert_includes run_report(pulls, '--by', 'agent'), "| Claude Code | 1 | 2h 0m | #{comment_rounds} | — |"
+    assert_equal [2, ['Claude Code', 2], ['alice', 2]],
+                 [rounds, report['by_agent'][0].values_at('agent', 'median_rounds'),
+                  report['by_author'][0].values_at('author', 'median_rounds')]
+    assert_includes markdown, "| Claude Code | 1 | 2h 0m | #{rounds} | — |"
+    assert_includes markdown, "| alice | 1 | 2h 0m | #{rounds} | — |"
   end
 
   def test_omits_breakdowns_without_by_flag
@@ -227,6 +274,34 @@ class TimingsReportBreakdownEdgesTest < Minitest::Test
     assert_includes markdown, 'No merged pull request in this range carried timings.'
     refute_includes markdown, '| Coding agent |'
     refute_includes markdown, '| Author |'
+  end
+
+  def test_missing_identity_and_untimed_prs_keep_author_separate
+    pulls = [make_pull(1, '2026-11-03T12:00:00Z', [timed_step('evidence run', 5, 60_000)], author: 'alice'),
+             make_pull(2, '2026-11-03T13:00:00Z', [], author: 'alice')]
+
+    report = json_report(pulls, '--by', 'agent', '--by', 'author')
+    assert_equal([['UNKNOWN', 1]], report['by_agent'].map { it.values_at('agent', 'pull_requests') })
+    assert_equal([['alice', 1]], report['by_author'].map { it.values_at('author', 'pull_requests') })
+  end
+
+  def test_recorded_zero_agent_working_time_is_kept_in_medians
+    pulls = [0, 300_000, 1_200_000, nil].each_with_index.map do |active_ms, idx|
+      make_pull(idx + 1, "2026-11-03T1#{idx + 2}:00:00Z", [timed_step('evidence run', 5, 60_000)],
+                identity: '🤖 Codex', author: 'alice', active_ms:)
+    end
+    report = json_report(pulls, '--by', 'agent', '--by', 'author')
+    assert_equal [300_000, 300_000],
+                 [report.dig('by_agent', 0, 'median_agent_working_ms'),
+                  report.dig('by_author', 0, 'median_agent_working_ms')]
+  end
+
+  def test_zero_only_agent_working_group_renders_zero_seconds
+    pulls = [make_pull(1, '2026-11-03T12:00:00Z', [], identity: '🤖 Codex', author: 'alice', active_ms: 0)]
+    report = json_report(pulls, '--by', 'agent', '--by', 'author')
+    assert_equal [0, 0], [report.dig('by_agent', 0, 'median_agent_working_ms'),
+                          report.dig('by_author', 0, 'median_agent_working_ms')]
+    assert_includes run_report(pulls, '--by', 'agent'), '| Codex | 1 | 2h 0m | — | 0s |'
   end
 
   def test_escapes_pipe_characters_in_agent_name_for_markdown

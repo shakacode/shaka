@@ -41,7 +41,7 @@ module Shaka
         { dimension => name, 'pull_requests' => group.size,
           'median_task_to_merge_ms' => percentile(group.map { |row| row['task_to_merge_ms'] }, 0.5),
           'median_rounds' => percentile(group.filter_map { |row| row['rounds'] }, 0.5),
-          'median_agent_working_ms' => percentile(group.filter_map { |row| row['buckets']['Agent working'] }, 0.5) }
+          'median_agent_working_ms' => percentile(group.filter_map { |row| row['agent_working_ms'] }, 0.5) }
       end
 
       # Buckets ranked by their total across all pull requests: the order to look for savings in.

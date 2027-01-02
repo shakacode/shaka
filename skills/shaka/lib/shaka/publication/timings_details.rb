@@ -313,8 +313,6 @@ module Shaka
         ["### Rounds · #{rounds.size}", [*HEADER, *shown].join("\n"), omitted(rounds.size, shown.size), NOTE].compact
       end
 
-      def count(steps) = group(runs(steps)).size
-
       def lines(rounds, previous, zone)
         rounds.each_with_index.map do |round, i|
           start = round.first[:from]

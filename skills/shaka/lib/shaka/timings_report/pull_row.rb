@@ -34,9 +34,9 @@ module Shaka
         return if steps.empty? && sessions.empty?
 
         { **pull.slice('number', 'url'), **span(source, pull), **identity(source, pull),
-          'rounds' => rounds(steps), 'failed_validations' => failures(steps),
-          'failed_tests' => failed_tests(steps), 'dropped_steps' => dropped,
-          'buckets' => buckets(steps, sessions) }
+          'rounds' => rounds(steps), 'agent_working_ms' => agent_working(sessions),
+          'failed_validations' => failures(steps), 'failed_tests' => failed_tests(steps),
+          'dropped_steps' => dropped, 'buckets' => buckets(steps, sessions) }
       end
 
       def identity(source, pull)
@@ -59,8 +59,13 @@ module Shaka
       end
 
       def rounds(steps)
-        count = TimingsDetails::Rounds.count(steps)
+        count = TimingsDetails::Rounds.group(TimingsDetails::Rounds.runs(steps)).size
         count.positive? ? count : nil
+      end
+
+      # Preserves a measured zero separately from a pull request without session records.
+      def agent_working(sessions)
+        sessions.sum { |entry| entry['active_ms'] } unless sessions.empty?
       end
 
       # A person who saved the description in GitHub's editor may have left CRLF line endings.
