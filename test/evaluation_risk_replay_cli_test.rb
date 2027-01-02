@@ -326,3 +326,68 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
     budget.settle(id:, dollars:, digest: "sha256:#{Digest::SHA256.file(path).hexdigest}")
   end
 end
+
+class EvaluationRiskReplaySafetyTest < Minitest::Test
+  include RiskReplayCLI
+
+  def test_a_filtered_cli_cannot_supply_the_version
+    skip 'Root can list a search-only directory' if Process.uid.zero?
+
+    with_filtered_cli
+  end
+
+  def test_an_interruption_before_save_preserves_read_only_coverage
+    interrupt_second
+    refute_predicate replay('--case', 'a').last, :success?
+    refused(replay('--case', 'a', '--resume'), /Missing/)
+    assert_partial(score(@state))
+  end
+
+  def test_busy_state_and_exhausted_budget_cannot_start_another_call
+    args = %w[--case a --cap 0.000001]
+    refused(replay(*args), /cap_exceeded/)
+    File.open(@state) do |lock|
+      lock.flock(File::LOCK_EX)
+      refused(replay(*args, '--resume'), /busy/)
+    end
+    refused(replay(*args, '--resume'), /scope_cap/)
+    assert_equal ['medium'], File.readlines(trace, chomp: true)
+    assert_equal 2, events.size
+  end
+
+  private
+
+  def with_filtered_cli
+    first = Dir.mktmpdir('first', @home)
+    write_executable(first, 'claude',
+                     "#!/bin/sh\nif [ \"$1\" = --version ]; then echo wrong; else exec claude2 \"$@\"; fi\n")
+    File.symlink(File.join(@bin, 'claude'), File.join(@bin, 'claude2'))
+    File.chmod(0o100, first)
+    succeeded replay('--case', 'a', 'PATH' => "#{first}:#{@bin}:/usr/bin:/bin")
+    record = JSON.parse(File.read(Dir.glob(File.join(@state, '*.json')).first))
+    assert_equal 'test CLI', record.dig('comparison', 'tools', 'cli')
+  ensure
+    File.chmod(0o700, first)
+  end
+
+  def assert_partial(report)
+    refute report.fetch('complete')
+    assert_equal 1, report.dig('baseline', 'cases', 'a', 'rated')
+    assert_equal [1, 'UNKNOWN'], report.fetch('candidate').values_at('unresolved', 'dollars')
+    assert_equal 'UNKNOWN', report.dig('moves', 'a', 'rating')
+    assert_equal 3, events.size
+  end
+
+  def interrupt_second
+    file = File.join(@source, 'eval/lib/shaka/evaluation/risk_replay.rb')
+    File.write(file, <<~RUBY, mode: 'a')
+      module InterruptSecond
+        def write_record(...)
+          exit! 2 if @current_arm == :candidate
+          super
+        end
+      end
+      Shaka::Evaluation::RiskReplay.prepend(InterruptSecond)
+    RUBY
+  end
+end

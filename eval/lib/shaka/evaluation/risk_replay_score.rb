@@ -38,6 +38,7 @@ module Shaka
       def arm_score(runs, cases, paths, settings, plan)
         planned = planned_cases(runs, cases, paths, settings, plan)
         { 'runs' => runs.size, 'failed' => runs.count { |run| rating(run).nil? },
+          'unresolved' => runs.count { |run| run['unresolved'] },
           'unattempted' => planned.values.sum { |entry| entry.fetch('unattempted') }, **costs(runs),
           'configured_max_risk' => settings.fetch('max_risk'), **counts(planned.values), 'cases' => planned }
       end

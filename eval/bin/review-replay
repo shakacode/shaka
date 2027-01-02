@@ -4,6 +4,7 @@
 require 'digest'
 require 'optparse'
 require 'pathname'
+require_relative '../../skills/shaka/lib/shaka/local_review/path_guard'
 require_relative '../lib/shaka/evaluation/review_replay'
 require_relative '../lib/shaka/evaluation/risk_replay'
 
@@ -153,10 +154,12 @@ end
 
 begin
   options = parse_options
-  if options[:checkpoint_risk]
-    ENV['PATH'] = Shaka::Evaluation::ReviewReplaySandbox.absolute_path(ENV.fetch('PATH')).join(File::PATH_SEPARATOR)
-  end
   validate_options(options)
+  if options[:checkpoint_risk]
+    absolute = Shaka::Evaluation::ReviewReplaySandbox.absolute_path(ENV.fetch('PATH')).join(File::PATH_SEPARATOR)
+    ENV['PATH'] = Shaka::LocalReviewPathGuard.safe_path(absolute, candidate_root: options.fetch(:directory),
+                                                                  drop_candidate: true)
+  end
   replay = options[:checkpoint_risk] ? Shaka::Evaluation::RiskReplay : Shaka::Evaluation::ReviewReplay
   selected = rows(options)
   replay.new(options).run(selected)

@@ -125,7 +125,10 @@ or two completed ratings for the same case, arm and repeat stop scoring.
 `complete` covers the union of the supplied case selections. Check `omitted_cases`
 before treating the score as a whole-bank result. A partial run still reports
 unattempted repeats and leaves affected moves `UNKNOWN`. The scorer reads local
-results. Check the budget ledger separately before further spending.
+results. Each arm reports `unresolved` for reservations without an indexed result.
+These count as failed attempts with unknown cost and duration. They keep verified
+ratings visible and block overlapping ratings from another batch. Check the
+budget ledger separately before further spending.
 
 The scorer distinguishes the model’s judgment from Shaka’s deterministic risk gate.
 

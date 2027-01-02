@@ -187,7 +187,7 @@ module Shaka
       end
 
       def capture(*command)
-        output, status = Open3.capture2e(ReviewReplayFixture::GIT_ENVIRONMENT, *command)
+        output, _error, status = Open3.capture3(ReviewReplayFixture::GIT_ENVIRONMENT, *command)
         [output.strip, status.success?]
       rescue SystemCallError
         ['', false]

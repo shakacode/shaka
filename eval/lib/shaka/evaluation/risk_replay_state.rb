@@ -10,7 +10,9 @@ module Shaka
 
       def completed(records)
         slots = records.filter_map { |record| record.values_at('case', 'arm', 'repeat') if rating(record) }
-        raise ArgumentError, 'Duplicate completed repeat' unless slots.uniq.size == slots.size
+        pending = records.filter_map { |record| record.values_at('case', 'arm', 'repeat') if record['unresolved'] }
+        claimed = slots + pending
+        raise ArgumentError, 'Duplicate completed repeat' unless claimed.uniq.size == claimed.size
 
         slots
       end
@@ -29,6 +31,13 @@ module Shaka
         return if ReviewReplayFixture::SHA.match?(tools.fetch('helper')) && tools.fetch('cli') != 'UNKNOWN'
 
         raise ArgumentError, 'Risk replays need a clean helper revision and known CLI version'
+      end
+
+      # A reservation without a verified result has unknown cost and cannot supply a rating.
+      def unresolved(slot, plan)
+        id, arm, repeat = slot
+        { 'case' => id, 'arm' => arm, 'repeat' => repeat, 'selection' => plan.fetch('arms').fetch(arm),
+          'result' => {}, 'unresolved' => true }
       end
 
       def check_record(record, rows, plan)
@@ -56,6 +65,14 @@ module Shaka
 
     # Write in the locked state directory. Only a complete, synced file can replace the previous inventory.
     module RiskReplayFiles
+      def synchronize(mode)
+        File.open(@directory) do |lock|
+          raise IOError, 'Replay state is busy' unless lock.flock(mode | File::LOCK_NB)
+
+          yield
+        end
+      end
+
       def write_record(id, bytes)
         path = File.join(@directory, "#{id}.json")
         raise IOError, 'Duplicate replay record' if File.exist?(path)
@@ -92,14 +109,6 @@ module Shaka
         @directory = directory
         @journal = File.join(directory, 'comparison.jsonl')
         @records = {}
-      end
-
-      def synchronize(mode)
-        File.open(@directory) do |lock|
-          raise IOError, 'Replay state is busy' unless lock.flock(mode | File::LOCK_NB)
-
-          yield
-        end
       end
 
       def start(comparison, options, rows)
@@ -162,10 +171,15 @@ module Shaka
 
       def check_inventory(recover)
         slots = @records.transform_values { |record| record.values_at('case', 'arm', 'repeat') }
-        raise IOError, 'Missing or changed replay records' unless slots == @slots && @digests <= @actual
-        return if recover || @actual == @digests
+        raise IOError, 'Missing or changed replay records' unless slots <= @slots && @digests <= @actual
+        return if recover && slots == @slots
+        raise IOError, 'Missing reserved result' if recover
 
-        raise IOError, 'Unindexed replay record. Reconcile the reservation and use --resume'
+        mark_unresolved
+      end
+
+      def mark_unresolved
+        @slots.except(*@digests.keys).each { |id, slot| @records[id] = RiskReplayRecords.unresolved(slot, @plan) }
       end
 
       def load_record(name)
