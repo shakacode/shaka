@@ -115,7 +115,8 @@ use a usage report that covers the whole task.
 
 The Timings section breaks that down for the current head. Prompt to CI runs
 from the task start to the head's earliest check. CI to ready runs from that
-check until the head's required checks and configured CI reviews are green.
+check until the head's required checks and configured CI reviews are green. For a
+commit status, that is when it turned green, not when a workflow last reposted it.
 Ready to merged runs from then until the merge. After a new push, the intervals
 measure the new head. `pending` is not known yet. `not recorded` means no task
 start was recorded. `UNKNOWN` was not established, such as a ready time no update

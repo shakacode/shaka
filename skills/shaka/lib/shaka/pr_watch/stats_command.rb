@@ -58,7 +58,7 @@ module Shaka
         rows = snapshot['requiredChecks']
         raise Error, snapshot['requiredChecksUnavailable'].to_s unless rows
 
-        [rows.filter_map { |row| row['name'] if row.is_a?(Hash) }, github.check_times]
+        [rows.filter_map { |row| row['name'] if row.is_a?(Hash) }, github.check_times(snapshot.fetch('headRefOid'))]
       rescue Error => e
         warn "shaka pr stats: no ready time recorded: #{e.message.gsub(/[\r\n]+/, ' ')}"
         [[], []]

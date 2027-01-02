@@ -25,12 +25,14 @@ class ReadyTimeTest < Minitest::Test
 
     def configured_required_checks = []
     def checks = @rows
-    def check_times = @rows
+    def check_times(_head) = @rows
   end
 
   def row(name, completed = GREEN, bucket = 'pass') = { 'name' => name, 'bucket' => bucket, 'completedAt' => completed }
 
-  def attach(github, gate = GATE) = Shaka::ReadyTime.attach(TIMELINE, github, gate)
+  def attach(github, gate = GATE, timeline = TIMELINE)
+    Shaka::ReadyTime.attach(timeline, github, gate, head: 'a' * 40)
+  end
 
   def test_a_green_gate_adds_its_time
     rows = [row('validate', '2026-10-26T19:00:00Z'), row('claude-review')]
@@ -40,6 +42,14 @@ class ReadyTimeTest < Minitest::Test
   def test_a_gate_that_is_not_green_adds_nothing
     assert_equal TIMELINE, attach(FakeGitHub.new([row('validate', GREEN, 'fail'), row('claude-review')]))
     assert_equal TIMELINE, attach(FakeGitHub.new([row('validate')]))
+  end
+
+  def test_a_check_that_passed_again_after_the_merge_adds_nothing
+    rows = [row('validate', '2026-10-26T19:00:00Z'), row('claude-review')]
+    merged = ->(minute) { TIMELINE.merge('merged' => Time.utc(2026, 10, 26, 19, minute)) }
+
+    assert_equal merged.call(10), attach(FakeGitHub.new(rows), GATE, merged.call(10))
+    assert_equal Time.iso8601(GREEN), attach(FakeGitHub.new(rows), GATE, merged.call(30))['ready_at']
   end
 
   def test_green_checks_without_timestamps_record_unknown

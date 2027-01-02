@@ -66,7 +66,7 @@ class ThroughputFakeGitHub
 
   def repository = 'owner/repo'
   def number = 7
-  def check_times = @checks
+  def check_times(_head) = @checks
 
   def graphql(*)
     @graphql_calls = (@graphql_calls || 0) + 1
