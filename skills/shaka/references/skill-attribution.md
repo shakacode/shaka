@@ -24,10 +24,17 @@ other skills. Use the resolved name, public source and available revision
 }
 ```
 
-For a GitHub checkout, use `OWNER/REPO` as `source`. If `description` returns
+For a GitHub checkout, use `OWNER/REPO` as `source`. Before writing `UNKNOWN` for a source,
+resolve the installed skill folder's link, then read its checkout's `origin` or the
+repository and revision its install manifest records, such as an `install.json` above it or
+`~/.agents/.skill-lock.json`. Name that repository only after confirming it is public.
+
+If `description` returns
 `skill_revisions`, compare the advice with what you loaded. Republish for a skill
 correction only if the recorded source or revision was wrong. Keep accurate
-records even if the installed copy has changed. Shaka skips `UNKNOWN` revisions.
+records even if the installed copy has changed. For an `UNKNOWN` revision with a named
+source, Shaka publishes the installed checkout's commit, marked `(installed)`. Supply the
+revision yourself when you loaded a different one, or `WITHHELD` to hide it.
 
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as

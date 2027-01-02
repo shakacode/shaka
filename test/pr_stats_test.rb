@@ -28,7 +28,7 @@ class PrStatsTest < Minitest::Test
 
     assert_nil stats['t2']
     assert_equal MERGED.iso8601, stats['t3']
-    assert_includes github.patches.last, 'CI to ready UNKNOWN · Ready to merged UNKNOWN'
+    assert_includes github.patches.last, 'CI to ready not recorded · Ready to merged not recorded'
   end
 
   def test_unreadable_required_checks_still_record_the_merge_and_say_why

@@ -61,6 +61,28 @@ class SkillRevisionsTest < Minitest::Test
     [@first, second].each { |revision| assert_matches revision }
   end
 
+  def test_an_unknown_revision_is_read_from_the_installed_copy_of_the_named_source
+    assert_equal [], found, 'a commit only this machine has'
+    push
+    assert_equal [{ 'name' => 'council', 'source' => 'Example/skills', 'revision' => @first[0, 12] }],
+                 found('source' => 'Example/skills')
+    assert_equal [], found('source' => 'UNKNOWN')
+    assert_equal [], found('source' => 'other/skills')
+    assert_equal [], found('revision' => 'WITHHELD')
+  end
+
+  def test_an_edited_copy_or_copies_at_different_commits_leave_it_unknown
+    push
+    FileUtils.cp_r(@checkout, File.join(@home, 'tools/second'))
+    link('.claude/skills', File.join(@home, 'tools/second'))
+    assert_equal 1, found.size
+    write('council/SKILL.md', 'edited')
+    assert_equal [], found
+    commit_all
+    push
+    assert_equal [], found
+  end
+
   def test_nothing_is_checked_for_shaka_or_without_a_safe_git
     assert_unchecked record('name' => 'shaka', 'source' => 'ShakaCode/shaka')
     assert_unchecked record, git: nil
@@ -69,6 +91,6 @@ class SkillRevisionsTest < Minitest::Test
   def test_a_match_supplied_in_the_content_is_discarded
     content, = Shaka::SkillRevisions.resolve({ MATCHED => [%w[council forged]] }, git: 'git', home: @home)
 
-    assert_equal({ MATCHED => [] }, content)
+    assert_equal({ MATCHED => [], FOUND => [] }, content)
   end
 end

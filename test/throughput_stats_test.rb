@@ -94,9 +94,9 @@ class ThroughputStatsTest < Minitest::Test
     assert_includes republish(nil, NEXT, READY), 'Prompt to CI 1h 19m · CI to ready pending'
   end
 
-  def test_a_merged_pull_request_without_a_ready_time_shows_unknown
+  def test_a_merged_pull_request_without_a_ready_time_says_it_was_not_recorded
     merged = { 'task_started_at' => START, 'ci_started_at' => PUSH, 'merged' => MERGED }
-    assert_includes describe('UNKNOWN', timeline: merged), 'CI to ready UNKNOWN · Ready to merged UNKNOWN'
+    assert_includes describe('UNKNOWN', timeline: merged), 'CI to ready not recorded · Ready to merged not recorded'
   end
 
   private

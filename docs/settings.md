@@ -2005,7 +2005,7 @@ IDs, and opens the chat only in a T3 Code connected to the machine it runs on.
 `codex://threads/<thread-id>` names that local Codex chat. A share or export link
 is a different kind of URL: it publishes the conversation. Shaka does not create
 one. If sharing was denied, that denial stays in place. The local locator can still
-be published, or the field can stay `UNKNOWN` when you asked to keep the chat link
+be published, or the field shows `Withheld` when you asked to keep the chat link
 off the PR.
 
 `description` reads the calling session's public machine alias, coding host, and

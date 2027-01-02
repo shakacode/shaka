@@ -126,7 +126,8 @@ previous note's, a field that note published cannot become `UNKNOWN` unless with
 unsupported in the observed host, or retired (such as a legacy `conversation://` link);
 a new tag starts a takeover without that carry-over. Unavailable,
 withheld, and invalid are different outcomes. Diagnostics omit withheld, invalid, and
-machine-name values. The note carries the outcome for each field. `handoff` reads
+machine-name values. The note carries the outcome for each field, and its table shows
+`Not available` or `Withheld` where you supply `UNKNOWN`. `handoff` reads
 that record from the live GitHub description, including after an edit, and does not
 consult a runner's or a reviewer's environment. Other WIP fields retain their existing
 checks; a successful handoff does not establish compliance with every instruction in

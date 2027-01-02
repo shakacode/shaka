@@ -104,7 +104,7 @@ class ProvenanceHistoryTest < Minitest::Test
     publish(HEADS[2], 'requested_model' => nil, 'requested_effort' => 'high')
     publish(HEADS[3], 'requested_model' => nil, 'requested_effort' => 'high')
 
-    assert_rows([[HEADS[0], '| UNKNOWN / UNKNOWN |'], [HEADS[1], '| Not specified |'],
+    assert_rows([[HEADS[0], '| Not recorded |'], [HEADS[1], '| Not specified |'],
                  [HEADS[2], '| Not specified / high |']])
   end
 

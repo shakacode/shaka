@@ -118,8 +118,8 @@ from the task start to the head's earliest check. CI to ready runs from that
 check until the head's required checks and configured CI reviews are green.
 Ready to merged runs from then until the merge. After a new push, the intervals
 measure the new head. `pending` is not known yet. `not recorded` means no task
-start was recorded. `UNKNOWN` was not established, such as a ready time no update
-recorded before the merge. None of them means zero.
+start was recorded, or no update recorded a ready time before the merge. `not available`
+means GitHub gave no usable time. None of them means zero.
 
 ## What each stretch means
 

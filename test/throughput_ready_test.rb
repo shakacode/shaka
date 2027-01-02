@@ -66,6 +66,7 @@ class ThroughputReadyTest < Minitest::Test
   def test_a_green_gate_with_no_timestamp_renders_unknown
     rendered = describe('$4.12', timeline: push_times.merge('ready_at' => :unknown), pull: head_pull)
     assert_includes rendered, '· ready in UNKNOWN'
+    assert_includes rendered, 'CI to ready not available'
   end
 
   def test_a_fork_carries_only_same_head_readiness_until_github_supplies_a_time

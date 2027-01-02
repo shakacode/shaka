@@ -10,15 +10,35 @@ module Shaka
   class WipMetadata
     FIELDS = WipSession::FIELDS
     DISPOSITIONS = %w[available unavailable withheld invalid].freeze
+    SHOWN = { 'withheld' => 'Withheld', 'unavailable' => 'Not available', 'invalid' => 'Not available' }.freeze
     PREFIX = '<!-- shaka:wip-metadata '
     MARK = /#{Regexp.escape(PREFIX)}(.*?) -->/
     LABELS = { 'alias' => 'machine alias', 'host' => 'host', 'tag' => 'owner tag', 'thread' => 'chat link' }.freeze
     MISSING = 'WIP metadata collection evidence is missing; publish the description from the calling session.'
     UNREADABLE = 'WIP metadata collection evidence is unreadable; publish the description again.'
 
+    # The collection record under the table, and the Owner and Chat link cells that go in it.
     def self.record(owner, thread, **session)
+      # An agent may copy a shown cell back, so it is read as the UNKNOWN it stands for.
+      owner, thread = [owner, thread].map { |text| supplied(text) }
       dispositions = WipSession.new(owner, thread, session).dispositions
-      "#{line(dispositions)}\n\n#{marker(dispositions)}"
+      ["#{line(dispositions)}\n\n#{marker(dispositions)}", shown(owner, thread, dispositions)]
+    end
+
+    # The Owner and Chat link cells, saying why a value is missing instead of UNKNOWN.
+    def self.shown(owner, thread, dispositions)
+      *parts, chat = FIELDS.map do |field|
+        value = component(owner, thread, field)
+        value == 'UNKNOWN' ? SHOWN.fetch(dispositions.fetch(field), value) : value
+      end
+      parts = parts.uniq if SHOWN.value?(parts.first) && parts.uniq.one?
+      { 'owner' => parts.join(' · '), 'thread' => chat }
+    end
+
+    # Reads a shown cell back as the UNKNOWN that was supplied, which every check compares against.
+    def self.supplied(cell)
+      parts = cell.split(' · ', -1).map { |part| SHOWN.value?(part) ? 'UNKNOWN' : part }
+      parts.uniq == ['UNKNOWN'] ? 'UNKNOWN' : parts.join(' · ')
     end
 
     def self.handoff_problem(note, owner:, thread:)

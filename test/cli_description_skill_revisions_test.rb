@@ -6,14 +6,45 @@ require_relative 'cli_opening_check_fakes'
 require_relative 'support/in_process_cli'
 require 'json'
 
-# Issue #1285: `shaka description` checks revisions against the installed skills, not only the agent's account.
-class CliDescriptionSkillRevisionsTest < Minitest::Test
+# Publishes a description whose skill records are checked against a fixture home.
+module CliSkillDescriptions
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
   include SkillRevisionsSupport
 
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Skill revisions are checked against the installed skills.'
+
+  private
+
+  def stall_git
+    FakeCommand.write(@home, 'git', <<~SH, interpreter: '/bin/sh')
+      if [ "$3" = config ]; then
+        echo stalled >> "$HOME/stalls"
+        exec sleep 10
+      fi
+      PATH="${PATH#*:}" exec git "$@"
+    SH
+  end
+
+  def fake_gh
+    super.sub("'body' => ''", "'body' => 'x' * #{@existing.to_s.size}")
+  end
+
+  def describe(*records)
+    write_fake_commands(@home)
+    path = File.join(@home, 'content.json')
+    File.write(path, JSON.generate(description_content.merge('skills_used' => records)))
+    output, error, status = InProcessCli.run('description', 'owner/repo', '1', '--root', ROOT, '--content-file', path,
+                                             env: { 'PATH' => FakeCommand.path(@home), 'HOME' => @home })
+    assert_predicate status, :success?, error
+    [File.read(File.join(@home, 'published.md')), JSON.parse(output)]
+  end
+end
+
+# Issue #1285: `shaka description` checks revisions against the installed skills, not only the agent's account.
+class CliDescriptionSkillRevisionsTest < Minitest::Test
+  include CliSkillDescriptions
 
   # A preview can load this renderer under an older CLI that never calls SkillRevisions.resolve.
   def test_the_renderer_does_not_accept_matches_from_json
@@ -79,16 +110,6 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     refute result.key?('skill_revisions')
   end
 
-  def test_unknown_does_not_start_git_or_disclose_a_local_commit
-    skip 'The Git stand-in uses a POSIX shell' if Gem.win_platform?
-
-    stall_git
-    published, = describe(record('revision' => 'UNKNOWN'))
-
-    refute_path_exists File.join(@home, 'stalls')
-    refute_includes published, @first
-  end
-
   def test_a_withheld_revision_is_not_reported_as_a_mismatch
     published, result = describe(record('revision' => 'WITHHELD'))
 
@@ -111,30 +132,33 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     refute_includes published, 'Shaka matched'
     assert_includes result['skill_revisions'].first['problem'], 'different repository'
   end
+end
 
-  private
+# Issue #1797: a revision the agent did not report is read from the installed copy of the source it named.
+class CliDescriptionFoundRevisionsTest < Minitest::Test
+  include CliSkillDescriptions
 
-  def stall_git
-    FakeCommand.write(@home, 'git', <<~SH, interpreter: '/bin/sh')
-      if [ "$3" = config ]; then
-        echo stalled >> "$HOME/stalls"
-        exec sleep 10
-      fi
-      PATH="${PATH#*:}" exec git "$@"
-    SH
+  def test_an_unknown_revision_is_filled_from_the_installed_copy_and_labelled
+    push
+    published, = describe(record('revision' => 'UNKNOWN'))
+
+    assert_includes published, "| council | example/skills | #{@first[0, 12]} (installed) |"
+    assert_includes published, Shaka::SkillsUsed::INSTALLED_NOTE
   end
 
-  def fake_gh
-    super.sub("'body' => ''", "'body' => 'x' * #{@existing.to_s.size}")
+  def test_an_unpushed_commit_is_not_disclosed
+    published, = describe(record('revision' => 'UNKNOWN'))
+
+    assert_includes published, '| council | example/skills | UNKNOWN |'
+    refute_includes published, @first[0, 7]
   end
 
-  def describe(*records)
-    write_fake_commands(@home)
-    path = File.join(@home, 'content.json')
-    File.write(path, JSON.generate(description_content.merge('skills_used' => records)))
-    output, error, status = InProcessCli.run('description', 'owner/repo', '1', '--root', ROOT, '--content-file', path,
-                                             env: { 'PATH' => FakeCommand.path(@home), 'HOME' => @home })
-    assert_predicate status, :success?, error
-    [File.read(File.join(@home, 'published.md')), JSON.parse(output)]
+  def test_a_found_revision_that_would_overflow_the_description_is_left_out
+    push
+    row = record('revision' => 'UNKNOWN')
+    initial, = describe(row)
+    @existing = 'x' * (65_536 - initial.length - 10)
+
+    assert_includes describe(row).first, '| council | example/skills | UNKNOWN |'
   end
 end

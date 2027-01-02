@@ -204,7 +204,8 @@ class WipMetadataCarryOverTest < Minitest::Test
 
   def assert_private_thread(body)
     refute_includes body, UUID
-    assert_includes body, '| Chat link | UNKNOWN |'
+    assert_includes body, '| Chat link | Withheld |'
+    assert_nil Shaka::Handoff::WipNote.problem(wrapped(body))
     assert_includes body, marker('alias' => 'available', 'host' => 'available', 'tag' => 'available',
                                  'thread' => 'withheld')
   end
@@ -221,6 +222,14 @@ class WipMetadataCarryOverTest < Minitest::Test
     blank = note(republished).sub("| Chat link | #{LOCATOR} |", '| Chat link |  |')
     assert_includes Shaka::WipMetadata.handoff_problem(blank, owner: WIP['owner'], thread: nil),
                     'chat link was available but is UNKNOWN'
+  end
+
+  def test_cells_copied_from_a_published_note_read_as_unknown
+    copied = WIP.merge('owner' => 'Not available · Codex desktop · k7q2', 'thread' => 'Not available')
+    unknown = WIP.merge('owner' => 'UNKNOWN · Codex desktop · k7q2', 'thread' => 'UNKNOWN')
+
+    assert_equal render(unknown), render(copied)
+    assert_nil Shaka::Handoff::WipNote.problem(wrapped(render(copied)))
   end
 
   def test_a_takeover_under_a_new_tag_does_not_inherit_the_previous_chat_link
@@ -247,7 +256,7 @@ class AntigravityWipMetadataTest < Minitest::Test
     rendered = render(AG_WIP, environment: ag_env)
 
     assert_includes rendered, '| Owner | m5 · Antigravity · ag90 |'
-    assert_includes rendered, '| Chat link | UNKNOWN |'
+    assert_includes rendered, '| Chat link | Not available |'
     assert_includes rendered, "**Chat name in `Antigravity` on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
     assert_includes rendered, 'Collection: alias available; host available; tag available; thread unavailable.'
     refute_includes rendered, UUID
@@ -272,7 +281,7 @@ class AntigravityWipMetadataTest < Minitest::Test
   def test_same_owner_refresh_drops_legacy_or_foreign_antigravity_link_to_unknown
     ["conversation://#{UUID}", LOCATOR].each do |prior|
       republished = render(AG_WIP, environment: ag_env, previous: prior_antigravity_body(prior))
-      assert_includes republished, '| Chat link | UNKNOWN |'
+      assert_includes republished, '| Chat link | Not available |'
       assert_includes republished, "**Chat name in `Antigravity` on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
       assert_includes republished, 'thread unavailable'
       refute_includes republished, prior
@@ -283,7 +292,7 @@ class AntigravityWipMetadataTest < Minitest::Test
   def test_mixed_markers_still_drop_a_legacy_antigravity_link
     mixed_env = ag_env.merge('CODEX_THREAD_ID' => UUID)
     republished = render(AG_WIP, environment: mixed_env, previous: prior_antigravity_body("conversation://#{UUID}"))
-    assert_includes republished, '| Chat link | UNKNOWN |'
+    assert_includes republished, '| Chat link | Not available |'
     assert_includes republished, 'thread unavailable'
     refute_includes republished, UUID
     assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
@@ -309,7 +318,7 @@ class AntigravityWipMetadataTest < Minitest::Test
 
   def prior_antigravity_body(prior)
     wrapped(render(AG_WIP, environment: ag_env)
-      .sub('| Chat link | UNKNOWN |', "| Chat link | #{prior} |")
+      .sub('| Chat link | Not available |', "| Chat link | #{prior} |")
       .sub('thread unavailable', 'thread available')
       .sub('"thread":"unavailable"', '"thread":"available"'))
   end

@@ -118,8 +118,8 @@ module Shaka
       problem = self.class.owner_error(cells.fetch('owner'))
       raise Error, problem if problem
 
-      @collection = WipMetadata.record(cells.fetch('owner'), cells.fetch('thread'), **session_arguments)
-      cells
+      @collection, shown = WipMetadata.record(cells.fetch('owner'), cells.fetch('thread'), **session_arguments)
+      cells.merge(shown)
     end
 
     def refuse_keys(keys, problem, advice = '')

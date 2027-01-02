@@ -1,17 +1,18 @@
 # frozen_string_literal: true
 
-require 'digest'
-require 'find'
 require_relative '../doctor/bounded_command'
 require_relative '../error'
 require_relative '../git_origin'
 require_relative '../install/checkout_git'
 require_relative '../install/locations'
+require_relative 'installed_skill_files'
 
 module Shaka
   # One skill folder installed from a GitHub checkout. It hashes the files on disk itself instead of asking Git
   # whether they changed: Git can hide edits, and answering can run the checkout's own filters.
   class InstalledSkill
+    include InstalledSkillFiles
+
     FOLDERS = [*Install::Locations::HOSTS.values, '.gemini/config/skills'].uniq.freeze
     NAME = /\A(?!\.)[\w.-]+\z/
     COMMIT = /\A\h{7,40}\z/
@@ -19,15 +20,10 @@ module Shaka
     GITHUB = %r{\A(?:https?|ssh)://github\.com/(.+)\z}
     # The origin, and any setting that marks a partial clone, where reading history can download objects.
     CONFIG = '^(remote\.origin\.url|remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$'
-    NOT_SKILL_FILES = %r{\A\.git(/|\z)|(\A|/)\.DS_Store\z}
     # A replacement character stands for a file name Git could not give as text, so it names no file here.
     BLOB = /\A(100644|100755) blob (\h{40})\t([^\uFFFD]+)\z/
     # A local replacement would show another commit's files under a commit's name.
     AS_COMMITTED = { 'GIT_NO_REPLACE_OBJECTS' => '1' }.freeze
-    # A larger file is not read into memory, so its skill matches nothing.
-    LARGEST = 10 * 1024 * 1024
-    # On Windows NONBLOCK aliases WRONLY. On POSIX it keeps a replacement pipe from blocking open.
-    READ_FLAGS = File::RDONLY | File::BINARY | (File::ALT_SEPARATOR ? 0 : File::NONBLOCK)
 
     # Each distinct Git-backed copy the coding agents' personal skill folders hold under this name.
     def self.find(name, git:, home:, remaining:)
@@ -69,6 +65,13 @@ module Shaka
       false
     end
 
+    # The checked-out commit, when it holds exactly these files and a remote branch contains it. A commit that
+    # exists only on this machine is not returned, because nobody else could look it up.
+    def published_commit
+      commit = answer('rev-parse', '--verify', '--quiet', 'HEAD^{commit}')
+      commit if same_at?(commit) && answer('rev-list', '-n1', '--count', commit, '--not', '--remotes') == '0'
+    end
+
     private
 
     def read_repository
@@ -99,42 +102,6 @@ module Shaka
       rows = read('ls-tree', '-r', '-z', '--full-tree', tree).split("\0").map { |row| BLOB.match(row) }
       rows.all? ? rows.to_h { |row| [row[3], [row[1], row[2]]] } : {}
     end
-
-    def paths
-      files = []
-      Find.find(@path, ignore_error: false) do |file|
-        @remaining.call
-        path = file.delete_prefix("#{@path}/")
-        Find.prune if NOT_SKILL_FILES.match?(path)
-        files << path unless File.lstat(file).directory?
-        @remaining.call
-      end
-      files.sort
-    end
-
-    # Anything but a link or a regular file, such as a pipe that would never finish reading, matches nothing.
-    def blob?(file, mode, id)
-      @remaining.call
-      return false if File.symlink?(file)
-
-      @remaining.call
-      File.open(file, READ_FLAGS) do |io|
-        stat = io.stat
-        next false unless comparable?(stat, mode)
-
-        @remaining.call
-        content = io.read(stat.size + 1).to_s
-        content.bytesize == stat.size && hash?(content, id)
-      end
-    end
-
-    def comparable?(stat, mode)
-      stat.file? && stat.size <= LARGEST && (File::ALT_SEPARATOR || stat.mode.anybits?(0o100) == (mode == '100755'))
-    end
-
-    def hash?(content, id) = Digest::SHA1.hexdigest("blob #{content.bytesize}\0#{content}") == id
-
-    def full(path) = File.join(@path, path)
 
     def answer(*) = read(*).strip
 

@@ -104,9 +104,12 @@ module Shaka
       @skills_used ||= SkillsUsed.new(skill_records, matched: @content[SkillRevisions::MATCHED])
     end
 
-    # One entry per supplied record, in order, with any revision kept from the pull request.
+    # One entry per supplied record, in order, with any revision the pull request or the installed copy supplies.
     def skill_records
-      @skill_records ||= KeptSkillRevisions.resolve(@pull, SkillsUsed.new(@content['skills_used']).checked).records
+      @skill_records ||= begin
+        kept = KeptSkillRevisions.resolve(@pull, SkillsUsed.new(@content['skills_used']).checked).records
+        SkillRevisions.fill(kept, @content[SkillRevisions::FOUND])
+      end
     end
 
     def task_history
