@@ -355,6 +355,14 @@ end
 class EvaluationRiskReplayPreflightTest < Minitest::Test
   include RiskReplayCLI
 
+  def test_utf8_packet_in_the_c_locale
+    FileUtils.cp(File.join(ROOT, 'eval/risk-replay/packets/k02.json'), File.join(case_folder, 'example.json'))
+    check_utf8_preview
+    succeeded replay('--case', 'a', 'LC_ALL' => 'C')
+    assert_equal(%w[start settle] * 2, events.map { |event| event['event'] })
+    assert score(@state).fetch('complete')
+  end
+
   def test_tag_in_place_of_a_commit_stops_the_batch_before_spend
     git!(@source, '-c', 'user.name=Replay', '-c', 'user.email=replay@example.invalid', 'tag', '-a', 'base', @base,
          '-m', 'example')
@@ -371,6 +379,14 @@ class EvaluationRiskReplayPreflightTest < Minitest::Test
   end
 
   private
+
+  def check_utf8_preview
+    result = replay('--case', 'a', '--preview', 'LC_ALL' => 'C')
+    succeeded result
+    assert_includes result.first, 'fixture ready'
+    refute_path_exists trace
+    refute_path_exists File.join(@budget, 'budget.jsonl')
+  end
 
   def case_folder = File.join(@source, 'eval/risk-replay')
 

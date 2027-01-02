@@ -63,11 +63,10 @@ module Shaka
         parser = File.join(RiskReplayInputs.skill(helper), 'lib/shaka/post_implementation/packet')
         check = 'packet = Shaka::PostImplementationPacket.build(JSON.parse(STDIN.read)); ' \
                 'exit(JSON.generate(packet).bytesize <= 100_000)'
+        command = [RbConfig.ruby, '-EUTF-8', '-rjson', "-r#{parser}", '-e', check]
         packets.each do |id, bytes|
-          if bytes.bytesize <= 1_000_000
-            _, status = Open3.capture2e(RbConfig.ruby, '-rjson', "-r#{parser}", '-e', check, stdin_data: bytes)
-            next if status.success?
-          end
+          next if bytes.bytesize <= 1_000_000 && Open3.capture2e(*command, stdin_data: bytes).last.success?
+
           raise ArgumentError, "Invalid checkpoint packet for #{id}"
         end
       end
