@@ -27,8 +27,7 @@ module Shaka
     def resolve_conflict(previous, record)
       return super unless cost_only_conflict?(previous, record)
 
-      previous['usage'] = previous['usage'].merge('native_cost_usd' => nil)
-      @gaps << 'Conflicting recorded costs'
+      previous['usage'] = previous['usage'].merge('native_cost_usd' => nil, 'cost_conflict' => true)
     end
 
     def cost_only_conflict?(previous, record)
@@ -37,7 +36,7 @@ module Shaka
     end
 
     def without_cost(record)
-      record.merge('usage' => record['usage'].except('native_cost_usd'))
+      record.merge('usage' => record['usage'].except('native_cost_usd', 'cost_conflict'))
     end
   end
 

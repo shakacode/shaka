@@ -26,8 +26,10 @@ module Shaka
       columns = json_columns(estimate, data)
       # The record keeps prices and coverage gaps, so a carried report keeps both. It leaves out the
       # response count, which its identity already lists, so repeated runs share one note.
-      record = record_identity.merge('columns' => columns, 'note' => json_note(estimate, data, with_count: false),
-                                     'covers_task' => @options[:all_turns] == true || @options.key?(:since_time))
+      record = json_identity(estimate).merge(
+        'columns' => columns, 'note' => json_note(estimate, data, with_count: false),
+        'covers_task' => @options[:all_turns] == true || @options.key?(:since_time)
+      )
       { 'note' => json_note(estimate, data), 'columns' => columns, 'record' => record }
     end
 
@@ -65,13 +67,19 @@ module Shaka
       response.merge('usage' => usage.merge('native_cost_usd' => nil))
     end
 
+    # A recorded price on a per-response record with no token counter is still distinct work,
+    # while session aggregates stay unmeasured without readable token counters.
+    def json_identity(estimate)
+      ids = @selected_responses.filter_map do |id, record|
+        id if measured_response?(record) || (!record['aggregate'] && estimate.priced_native_response?(record))
+      end
+      record_identity.merge('responses' => ids.map { |id| response_digest(id) })
+    end
+
     def response_record(id, response)
       @selected_responses = { id => response }
       @responses = [response]
-      record = json_document.fetch('record')
-      # A recorded price with no token counter is still distinct work, so it keeps its identity.
-      priced = record['columns'].any? { |column| column.values_at('usd', 'credits').any? { |cell| cell != 'UNKNOWN' } }
-      priced ? record.merge('responses' => [response_digest(id)]) : record
+      json_document.fetch('record')
     end
 
     def json_note(estimate, data, with_count: true)

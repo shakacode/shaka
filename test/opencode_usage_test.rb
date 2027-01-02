@@ -265,6 +265,7 @@ module OpencodeRecordedCostFixture
 
   NOTE = 'OpenCode recorded estimated USD; not an invoice.'
   UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
+  CONFLICT = 'OpenCode recorded cost conflicted across copies'
 
   private
 
@@ -377,24 +378,84 @@ class OpencodeRecordedCostTest < Minitest::Test
       assert_includes detail.fetch('body'), NOTE
     end
   end
+end
+
+class OpencodeCostEdgeCasesTest < Minitest::Test
+  include OpencodeRecordedCostFixture
 
   def test_conflicting_recorded_costs_invalidate_usd_but_keep_matching_tokens_and_metadata
     [0.09, :missing].each do |other_cost|
       Dir.mktmpdir do |directory|
-        first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.04)
-        second = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: other_cost)
-        output = report('--host', 'opencode', '--file', write_export(directory, anthropic_document(first)),
-                        '--file', write_export(directory, anthropic_document(second), name: 'second.json'))
+        files = conflicting_cost_files(directory, other_cost)
+        output = report('--host', 'opencode', '--file', files[0], '--file', files[1])
         assert_cost_conflict_kept_tokens(output)
       end
     end
   end
 
+  def test_since_time_succeeds_across_a_cost_only_conflict_on_either_side_of_the_cutoff
+    Dir.mktmpdir do |directory|
+      files = two_response_conflict_files(directory)
+      included = since_time_report(files, '2026-09-17T15:51:32.000Z')
+      assert_metric included, 'USD estimate', 'UNKNOWN'
+      assert_includes included, CONFLICT
+      assert_metric included, 'Input', 475
+      excluded = since_time_report(files, '2026-09-17T15:51:33.000Z')
+      assert_priced_anthropic(excluded, '$0.080000')
+      assert_metric excluded, 'Input', 75
+    end
+  end
+
+  def test_cost_only_response_replaces_itself_on_pr_carry_across_commits
+    Dir.mktmpdir do |directory|
+      file = write_export(directory, anthropic_document(anthropic_message('resp-1', NEW_USER, {}, cost: 0.12)))
+      first = JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json'))
+      second = JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json',
+                                 '--commit', "#{COMMIT},#{'b' * 40}"))
+      assert_cost_only_carry(first, second)
+    end
+  end
+
   private
 
+  def since_time_report(files, cutoff)
+    report('--host', 'opencode', '--file', files[0], '--file', files[1], '--since-time', cutoff)
+  end
+
+  def conflicting_cost_files(directory, other_cost)
+    first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.04)
+    second = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: other_cost)
+    [write_export(directory, anthropic_document(first)),
+     write_export(directory, anthropic_document(second), name: 'second.json')]
+  end
+
+  def two_response_conflict_files(directory)
+    earlier1 = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.04)
+    earlier2 = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.09)
+    later = anthropic_message('resp-2', NEW_USER, tokens(75, 200, 50), cost: 0.08)
+    later['info']['time'] = { 'created' => 1_789_660_293_000, 'completed' => 1_789_660_294_000 }
+    [write_export(directory, anthropic_document(earlier1, later)),
+     write_export(directory, anthropic_document(earlier2, later), name: 'second.json')]
+  end
+
+  def assert_cost_only_carry(first, second)
+    detail, stats = carry_usage(first, second)
+    rec = second.fetch('record')
+    assert_equal [1, 0, '$0.12', false], [stats['replaced'], stats['retained'], detail['estimate'], rec['complete']]
+    assert_equal [COMMIT, 'b' * 40], rec['commits']
+    assert_equal 'UNKNOWN', second.fetch('columns').first['input']
+  end
+
+  def carry_usage(first, second)
+    body = "<!-- shaka:begin -->\n#{pr_usage_detail(first).fetch('body')}\n<!-- shaka:end -->"
+    carried, stats = Shaka::UsageRecords.carry({ 'usage' => { 'note' => '', 'records' => [second['record']] } }, body)
+    [Shaka::UsageDetails.new(carried.fetch('usage')).detail, stats]
+  end
+
   def assert_cost_conflict_kept_tokens(output)
-    assert_unpriced_anthropic(output)
-    assert_includes output, 'Conflicting recorded costs'
+    assert_metric output, 'USD estimate', 'UNKNOWN'
+    assert_includes output, CONFLICT
+    refute_includes output, NOTE
     assert_metric output, 'Configured model', 'claude-opus-5-5'
     assert_metric output, 'Input', 400
     assert_metric output, 'Cached input', 500
@@ -458,7 +519,33 @@ class OpencodeJournalCostTest < Minitest::Test
     end
   end
 
+  # Separate snapshots follow the journal's first-price invariant: an earlier clean snapshot keeps
+  # its price when a later snapshot adds an unpriced response, rendering a lower bound (`+`).
+  def test_journal_keeps_prior_priced_snapshot_as_lower_bound_across_separate_publishes
+    Dir.mktmpdir do |directory|
+      clean, mixed = clean_and_mixed_exports(directory)
+      [[clean, mixed], [mixed, clean]].each do |order|
+        detail = publish_sequence(order)
+        assert_equal '$0.12+ (some implementation cost not counted)', detail.fetch('estimate')
+        assert_includes detail.fetch('body'), '| 475 | 700 | 150 |'
+      end
+    end
+  end
+
   private
+
+  def clean_and_mixed_exports(directory)
+    first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.12)
+    second = anthropic_message('resp-2', NEW_USER, tokens(75, 200, 50), cost: :missing)
+    [write_export(directory, anthropic_document(first), name: 'clean.json'),
+     write_export(directory, anthropic_document(first, second), name: 'mixed.json')]
+  end
+
+  def publish_sequence(files)
+    journal = Shaka::UsageJournal.new(StubGitHub.new, identity: 'id')
+    files.each { |file| journal.publish(opencode_usage(file).response_records, event: 'commit') }
+    Shaka::UsageDetails.new('note' => '', 'records' => journal.collect.fetch('records')).detail
+  end
 
   def publish_and_render(directory, doc, repeat: false)
     file = write_export(directory, doc)

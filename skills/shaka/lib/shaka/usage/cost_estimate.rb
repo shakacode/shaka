@@ -81,7 +81,7 @@ module Shaka
       usage = record['usage']
       return unless usage.is_a?(Hash) && usage.key?('native_cost_usd')
       return [nil, 'Codex credit estimate unavailable for recorded native cost'] if mode == :credits
-      return [nil, CostColumns::OPENCODE_UNAVAILABLE] if opencode_source?(usage) && @opencode_cost_incomplete
+      return [nil, opencode_unavailable_reason] if opencode_source?(usage) && @opencode_cost_incomplete
 
       value = usage['native_cost_usd']
       return [nil, native_unavailable_reason(usage)] unless valid_native_cost?(value)

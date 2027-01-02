@@ -6,12 +6,17 @@ module Shaka
     # Hosts whose recorded cost is named in the report; any other recorded cost is Pi's.
     NAMED_NATIVE_SOURCES = %w[openrouter claude-code opencode].freeze
     OPENCODE_UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
+    OPENCODE_CONFLICT = 'OpenCode recorded cost conflicted across copies'
 
     def opencode_cost_incomplete?
       @responses.any? do |record|
         usage = record['usage']
         !usage.is_a?(Hash) || !valid_native_cost?(usage['native_cost_usd'])
       end
+    end
+
+    def priced_native_response?(record)
+      priced_native?(record['usage'])
     end
 
     private
@@ -77,7 +82,20 @@ module Shaka
     end
 
     def native_unavailable_reason(usage)
-      opencode_source?(usage) ? OPENCODE_UNAVAILABLE : 'Native nominal cost unavailable'
+      opencode_source?(usage) ? opencode_unavailable_reason : 'Native nominal cost unavailable'
+    end
+
+    def opencode_unavailable_reason
+      reasons = []
+      reasons << OPENCODE_CONFLICT if @responses.any? { |record| opencode_conflict?(record['usage']) }
+      reasons << OPENCODE_UNAVAILABLE if @responses.any? { |record| opencode_missing_cost?(record['usage']) }
+      reasons.empty? ? OPENCODE_UNAVAILABLE : reasons.join('; ')
+    end
+
+    def opencode_conflict?(usage) = usage.is_a?(Hash) && usage['cost_conflict'] == true
+
+    def opencode_missing_cost?(usage)
+      !usage.is_a?(Hash) || (!opencode_conflict?(usage) && !valid_native_cost?(usage['native_cost_usd']))
     end
 
     def keep_credit_reason?(provider, model, credits, group)
