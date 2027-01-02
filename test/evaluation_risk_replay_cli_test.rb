@@ -67,7 +67,7 @@ module RiskReplayCLI
       require 'json'
       abort 'Unexpected provider environment' if ENV['ANTHROPIC_BASE_URL'] || ENV['OPENAI_BASE_URL']
       version = Dir.pwd.start_with?(File.realpath(ENV.fetch('TEST_STATE')) + '/') ? 'test CLI' : 'outside state'
-      sleep 8 if ENV['SLOW_PROBE'] && ARGV.first == '--version' && File.exist?(#{trace.dump})
+      sleep 8 if ENV['SLOW_PROBE'] && ARGV.first == '--version' && File.size?(#{trace.dump}).to_i > "medium\n".size
       return puts(version) if ARGV.first == '--version'
       return puts(JSON.generate(loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty')) if ARGV.first == 'auth'
       File.write($0, File.read($0).sub('test CLI', 'updated CLI')) if ENV['UPDATE_CLI']
@@ -230,25 +230,14 @@ end
 class EvaluationRiskReplayInterruptionTest < Minitest::Test
   include RiskReplayCLI
 
-  def test_an_alternate_bank_rejects_a_changed_packet_before_another_attempt
-    refused(replay('--bank', 'v2', 'FAIL_ARM' => 'medium'), /Review incomplete/)
-    refused(cli('risk-replay-score', '--state', @state), /case file/)
-    args = ['risk-replay-score', '--state', @state, '--bank', 'v2']
-    succeeded cli(*args)
-    File.write(File.join(@source, 'eval/risk-replay/example.json'), '{}')
-    refused(cli(*args), /packet/)
-    refused(replay('--bank', 'v2', '--resume'), /original comparison/)
-    assert_equal 2, events.size
-  end
-
   def test_interruption_before_the_ledger_start_never_repeats_the_call
     inject(<<~RUBY, 'BudgetLedger')
       def append(file, calls, event)
-        exit! 2 if event['event'] == 'start' && calls.any?
+        exit! 2 if ENV['INTERRUPT'] && event['event'] == 'start' && calls.any?
         super
       end
     RUBY
-    refute_predicate replay('--case', 'a').last, :success?
+    refute_predicate replay('--case', 'a', 'INTERRUPT' => '1').last, :success?
     assert_before_start
   end
 
@@ -267,15 +256,16 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
     refute_path_exists trace
   end
 
-  def test_paths_outside_the_bank_are_refused
-    dir = File.join(@source, 'eval/risk-replay')
-    file = File.join(dir, 'v2.jsonl')
-    row = JSON.parse(File.read(file))
-    File.write(file, JSON.generate(row.merge('id' => '../bad')))
-    refused(replay('--bank', 'v2', '--preview'), /case ID/)
-    File.symlink(@rubric, File.join(dir, 'bad.json'))
-    File.write(file, JSON.generate(row.merge('packet' => 'bad.json')))
-    refused(replay('--bank', 'v2', '--preview'), /outside/)
+  def test_busy_state_and_exhausted_budget_cannot_start_another_call
+    args = %w[--case a --cap 0.000001]
+    refused(replay(*args), /cap_exceeded/)
+    File.open(@state) do |lock|
+      lock.flock(File::LOCK_EX)
+      refused(replay(*args, '--resume'), /busy/)
+    end
+    refused(replay(*args, '--resume'), /scope_cap/)
+    assert_equal ['medium'], File.readlines(trace, chomp: true)
+    assert_equal 2, events.size
   end
 
   def test_interrupt_before_inventory_update_then_reconcile_and_resume
@@ -292,9 +282,16 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
 
   def assert_before_start
     assert_equal 1, score(@state).dig('candidate', 'unresolved')
-    refused(replay('--case', 'a', '--resume'), /Missing/)
-    assert_equal ['medium'], File.readlines(trace, chomp: true)
     assert_equal 2, events.size
+    check_intent(JSON.parse(File.read(File.join(@state, 'comparison.jsonl'))).last)
+  end
+
+  def check_intent(intended)
+    succeeded replay('--case', 'a', '--resume')
+    assert_equal %w[medium low], File.readlines(trace, chomp: true)
+    assert_equal intended, events.fetch(2).fetch('id')
+    assert_equal 4, events.size
+    assert score(@state).fetch('complete')
   end
 
   def change_card
@@ -333,6 +330,50 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
   end
 end
 
+class EvaluationRiskReplayBankTest < Minitest::Test
+  include RiskReplayCLI
+
+  def test_an_alternate_bank_rejects_a_changed_packet_before_another_attempt
+    refused(replay('--bank', 'v2', 'FAIL_ARM' => 'medium'), /Review incomplete/)
+    refused(cli('risk-replay-score', '--state', @state), /case file/)
+    args = ['risk-replay-score', '--state', @state, '--bank', 'v2']
+    succeeded cli(*args)
+    File.write(File.join(@source, 'eval/risk-replay/example.json'), '{}')
+    refused(cli(*args), /packet/)
+    refused(replay('--bank', 'v2', '--resume'), /original comparison/)
+    assert_equal 2, events.size
+  end
+
+  def test_paths_outside_the_bank_are_refused
+    dir = File.join(@source, 'eval/risk-replay')
+    file = File.join(dir, 'v2.jsonl')
+    row = JSON.parse(File.read(file))
+    File.write(file, JSON.generate(row.merge('id' => '../bad')))
+    refused(replay('--bank', 'v2', '--preview'), /case ID/)
+    File.symlink(@rubric, File.join(dir, 'bad.json'))
+    File.write(file, JSON.generate(row.merge('packet' => 'bad.json')))
+    refused(replay('--bank', 'v2', '--preview'), /outside/)
+  end
+
+  def test_invalid_reference_blocks_the_bank_before_spend
+    file = File.join(@source, 'eval/risk-replay/v2.jsonl')
+    row = JSON.parse(File.read(file))
+    File.write(file, JSON.generate(row.merge('reference' => 'meduim')))
+    refused(replay('--bank', 'v2'), /reference.*a/)
+    refute_path_exists trace
+    refute_path_exists File.join(@budget, 'budget.jsonl')
+    check_corrected(file, row)
+  end
+
+  private
+
+  def check_corrected(file, row)
+    File.write(file, JSON.generate(row.merge('reference' => 'medium')))
+    succeeded replay('--bank', 'v2')
+    succeeded cli('risk-replay-score', '--state', @state, '--bank', 'v2')
+  end
+end
+
 class EvaluationRiskReplaySafetyTest < Minitest::Test
   include RiskReplayCLI
 
@@ -344,17 +385,18 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
     assert_equal 1, score(@state).dig('baseline', 'cases', 'a', 'rated')
   end
 
-  def test_version_change_during_a_call_settles_but_blocks_scoring
+  def test_version_change_during_a_call_settles_but_excludes_the_rating
     refused(replay('--case', 'a', 'UPDATE_CLI' => '1'), /Review incomplete/)
     assert_equal 2, events.size
-    refused(cli('risk-replay-score', '--state', @state), /CLI version/)
+    assert_equal 1, score(@state).dig('baseline', 'unresolved')
   end
 
   def test_timeout_after_capture_preserves_settlement
     refused(replay('--case', 'a', 'SLOW_PROBE' => '1'), /Review incomplete/)
-    assert_equal ['medium'], File.readlines(trace, chomp: true)
-    assert_equal 2, events.size
+    assert_equal %w[medium low], File.readlines(trace, chomp: true)
+    assert_equal 4, events.size
     check_last_digest
+    check_timeout_score(score(@state))
     refused(replay('--case', 'a', '--resume'), /CLI version/)
   end
 
@@ -385,19 +427,14 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
     assert_partial(score(@state))
   end
 
-  def test_busy_state_and_exhausted_budget_cannot_start_another_call
-    args = %w[--case a --cap 0.000001]
-    refused(replay(*args), /cap_exceeded/)
-    File.open(@state) do |lock|
-      lock.flock(File::LOCK_EX)
-      refused(replay(*args, '--resume'), /busy/)
-    end
-    refused(replay(*args, '--resume'), /scope_cap/)
-    assert_equal ['medium'], File.readlines(trace, chomp: true)
-    assert_equal 2, events.size
-  end
-
   private
+
+  def check_timeout_score(partial)
+    assert_equal 1, partial.dig('baseline', 'cases', 'a', 'rated')
+    assert_equal 1, partial.dig('candidate', 'unresolved')
+    assert_kind_of Numeric, partial.dig('candidate', 'dollars')
+    refute partial.fetch('complete')
+  end
 
   def check_last_digest
     path = File.join(@state, "#{events.last.fetch('id')}.json")

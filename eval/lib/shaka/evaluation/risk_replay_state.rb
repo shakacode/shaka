@@ -19,7 +19,7 @@ module Shaka
 
       def rating(record)
         result = record.fetch('result')
-        return if record['success'] == false
+        return if record['unresolved'] || record['success'] == false
         return unless result['status'] == 'completed'
 
         result.dig('risk', 'rating') if RiskReplay.rated?(result)
@@ -50,7 +50,6 @@ module Shaka
       end
 
       def check_result(record, row, plan)
-        raise ArgumentError, 'CLI version changed during review' if record.dig('result', 'cli_changed')
         return if record['success'] == false
 
         result = record.fetch('result')
@@ -84,6 +83,13 @@ module Shaka
       private
 
       def files = Dir.glob('*.json', base: @directory)
+
+      def load_record(name)
+        id = File.basename(name, '.json')
+        bytes = File.binread(File.join(@directory, name))
+        @actual[id] = "sha256:#{Digest::SHA256.hexdigest(bytes)}"
+        store_record(id, JSON.parse(bytes))
+      end
 
       def persist
         replace_file(@journal, "#{JSON.generate([@plan, @budget, @slots, @digests, @next_id])}\n")
@@ -127,11 +133,14 @@ module Shaka
 
       # An interruption cannot erase the link from this batch to an already launched call.
       def reserve(budget, case_id, arm, repeat)
-        budget.reserve(id: @next_id) do |id|
-          @slots[id] = [case_id, arm, repeat]
-          @next_id = SecureRandom.uuid
+        id = budget.reserve(id: @next_id) do |call|
+          @slots[call] = [case_id, arm, repeat]
           persist
         end
+        # Rotate only after the ledger start, always before launch. An unstarted intent keeps its ID.
+        @next_id = SecureRandom.uuid
+        persist
+        id
       end
 
       def save(id, digest)
@@ -173,21 +182,13 @@ module Shaka
       def check_inventory(recover)
         slots = @records.transform_values { |record| record.values_at('case', 'arm', 'repeat') }
         raise IOError, 'Missing or changed replay records' unless slots <= @slots && @digests <= @actual
-        return if recover && slots == @slots
-        raise IOError, 'Missing reserved result' if recover
+        return mark_unresolved unless recover
 
-        mark_unresolved
+        raise IOError, 'Missing reserved result' unless slots == @slots.except(@next_id)
       end
 
       def mark_unresolved
         @slots.except(*@digests.keys).each { |id, slot| @records[id] = RiskReplayRecords.unresolved(slot, @plan) }
-      end
-
-      def load_record(name)
-        id = File.basename(name, '.json')
-        bytes = File.binread(File.join(@directory, name))
-        @actual[id] = "sha256:#{Digest::SHA256.hexdigest(bytes)}"
-        store_record(id, JSON.parse(bytes))
       end
 
       def store_record(id, record)
@@ -196,11 +197,14 @@ module Shaka
         @plan ||= record.fetch('comparison')
         raise ArgumentError, 'The state directory mixes comparisons' unless record.fetch('comparison') == @plan
 
+        record['unresolved'] = true if record.dig('result', 'cli_changed')
         @records[id] = record
       end
 
       def resume(current, budget)
         read(recover: true)
+        raise ArgumentError, 'CLI version changed during review' if @records.values.any? { |r| r['unresolved'] }
+
         unless @digests && @budget == budget && @plan.except('invocation') == current.except('invocation')
           raise ArgumentError, 'Resume requires the original comparison and budget'
         end
@@ -212,16 +216,18 @@ module Shaka
         persist
       end
 
+      def check_settlement(call, digest)
+        return if call.values_at('kind', 'scope', 'digest') == ['pr', @budget['scope'], digest]
+
+        raise Budget::Stopped, 'Missing or mismatched replay settlement'
+      end
+
       def check_budget(directory)
         BudgetLedger.new(directory).transaction do |calls|
+          raise IOError, 'Missing reserved result' if @slots.key?(@next_id) && calls.key?(@next_id)
           raise Budget::Stopped, 'unaccounted_trial' if calls.values.any? { |call| call['dollars'].nil? }
 
-          @actual.each do |id, digest|
-            call = calls.fetch(id)
-            unless call.values_at('kind', 'scope', 'digest') == ['pr', @budget['scope'], digest]
-              raise Budget::Stopped, 'Missing or mismatched replay settlement'
-            end
-          end
+          @actual.each { |id, digest| check_settlement(calls.fetch(id), digest) }
           [nil, nil]
         end
       end

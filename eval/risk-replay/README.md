@@ -103,17 +103,17 @@ inputs, reservations and saved record digests. Resume checks these against the c
 and the shared ledger. Missing usage or a crash can leave a pending reservation.
 Any pending reservation in the shared ledger blocks resume until reconciled.
 Never delete it or switch budgets. Use the original CLI and helper versions.
-The runner checks the CLI version before and after each call. A change during a
-call blocks reuse of that batch. Check the ledger for settlement. Use a stable
+The runner checks the CLI version before and after each call. A change or failed
+probe after a call blocks resume. You can still score earlier ratings and see
+the affected call’s recorded cost. Check the ledger for settlement. Use a stable
 CLI installation. Probes run under the state directory and compare reported
 versions. They cannot identify a wrapper that changes tools per invocation.
 If the process stopped after saving a result, resume can recover it from its
-matching settlement even if the inventory update never finished. If the inventory
-lists a call without an intact result, resume stops even after settlement.
-Restore the original record if available. If the process stopped before saving
-it, the call cannot be recovered automatically. The runner records the intended
-slot under the budget lock before the ledger start. A crash between these writes
-can leave an unresolved slot with no charge. Check the ledger for actual starts.
+matching settlement even if the inventory update never finished. The runner saves
+the intended slot under the budget lock before the ledger start. Resume can
+reuse that ID only if the inventory still marks it as pre-launch and the ledger
+has no start for it. After a start, a missing result blocks resume even after
+settlement. Restore the original record if available.
 Older runs without an inventory can still be scored separately.
 Only runs that recorded the helper snapshot and rate card can be combined.
 
@@ -135,8 +135,9 @@ or two completed ratings for the same case, arm and repeat stop scoring.
 before treating the score as a whole-bank result. A partial run still reports
 unattempted repeats and leaves affected moves `UNKNOWN`. The scorer reads local
 results. Each arm reports `unresolved` for reservations without an indexed result.
-These count as failed attempts with unknown cost and duration. They keep verified
-ratings visible and block overlapping ratings from another batch. Check the
+These count as failed attempts with unknown cost and duration. A call whose CLI
+version could not be confirmed also counts as unresolved and keeps its recorded
+cost and duration. Unresolved slots block overlapping ratings from another batch. Check the
 budget ledger separately before further spending.
 
 The scorer distinguishes the model’s judgment from Shaka’s deterministic risk gate.

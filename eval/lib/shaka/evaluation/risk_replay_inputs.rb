@@ -38,9 +38,19 @@ module Shaka
         rows.each do |row|
           raise ArgumentError, 'Invalid case ID' unless /\A[a-zA-Z0-9_-]+\z/.match?(row.fetch('id'))
 
+          validate_ratings(row)
           commits = row.fetch_values('base', 'head')
           raise ArgumentError, 'Invalid case commits' unless commits.all?(ReviewReplayFixture::SHA)
         end
+      end
+
+      def validate_ratings(row)
+        unless row['reference'].nil? || PostImplementationRisk::LEVELS.include?(row['reference'])
+          raise ArgumentError, "Invalid reference for #{row.fetch('id')}"
+        end
+        return if row['published'].nil? || PostImplementationReport::RISK.include?(row['published'])
+
+        raise ArgumentError, "Invalid published rating for #{row.fetch('id')}"
       end
 
       def bank_path(bank)
