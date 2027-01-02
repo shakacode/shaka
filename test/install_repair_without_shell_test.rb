@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'official_install_support'
+require 'shaka/install/release_checkout'
 
 # On Windows `install --repair` runs its steps with no shell; the hosted product check strips Unix tools
 # from PATH and fails if sh.exe remains. Elsewhere repair runs through sh, so these run only on Windows.
@@ -48,7 +49,35 @@ class InstallRepairWithoutShellTest < Minitest::Test
     assert_equal File.realpath(RbConfig.ruby), File.read(record).strip
   end
 
+  # Pull repair stages and fast-forward merges cleanly on Windows even when the registered checkout
+  # lacks local core.autocrlf=false and the user's HOME sets core.autocrlf=true.
+  def test_pull_repair_keeps_stored_line_endings_under_home_autocrlf
+    install_for_codex
+    File.binwrite(File.join(@source, 'SKILL.md'), "pulled line\n")
+    commit_source
+    git('-C', @root, 'push', '-q', 'origin', 'main')
+    push_remote_commit("merged line\n")
+    enable_home_autocrlf
+    assert_includes repaired('USERPROFILE' => @home), 'Repairing B1'
+    assert_equal "merged line\n", File.binread(File.join(skill_link, 'SKILL.md'))
+  end
+
   private
+
+  def enable_home_autocrlf
+    File.write(File.join(@home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
+    env = { 'HOME' => @home, 'USERPROFILE' => @home }
+    assert_equal 'true', Open3.capture2(env, 'git', '-C', @root, 'config', '--get', 'core.autocrlf').first.strip
+  end
+
+  def push_remote_commit(content)
+    clone = File.join(@directory, 'other')
+    git('clone', '-q', *Shaka::Install::ReleaseCheckout.clone_config, @remote, clone)
+    File.binwrite(File.join(clone, 'skills/shaka/SKILL.md'), content)
+    git('-C', clone, 'add', '.')
+    git('-C', clone, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'remote')
+    git('-C', clone, 'push', '-q', 'origin', 'main')
+  end
 
   def install_for_codex = installed('--directory', @root, '--repository', @remote, '--agent', 'codex')
 

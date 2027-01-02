@@ -5,6 +5,7 @@ require 'rbconfig'
 require 'shellwords'
 require_relative '../executable_file'
 require_relative 'checkout_git'
+require_relative 'link_replacement'
 
 module Shaka
   module Install
@@ -78,30 +79,11 @@ module Shaka
         staged = "#{link}.shaka-repair-#{Process.pid}"
         File.symlink(target, staged)
         begin
-          replace(staged, link)
+          LinkReplacement.replace(staged, link, windows: @windows)
         ensure
           File.unlink(staged) if File.symlink?(staged)
         end
         ['', true]
-      end
-
-      def replace(staged, link)
-        File.rename(staged, link)
-      rescue SystemCallError
-        raise unless File.symlink?(link)
-
-        swap(staged, link)
-      end
-
-      # Windows refuses a rename over a link to a folder, so there the old link goes first, and comes back
-      # when the rename still fails.
-      def swap(staged, link)
-        old = File.readlink(link)
-        File.unlink(link)
-        File.rename(staged, link)
-      rescue SystemCallError
-        File.symlink(old, link) if old && !File.symlink?(link) && !File.exist?(link)
-        raise
       end
     end
   end

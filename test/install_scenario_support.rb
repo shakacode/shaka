@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require_relative 'official_install_support'
+require 'shaka/install/release_checkout'
 
 # Runs the real installer and `install --status` against a fixture remote in a temporary HOME.
 module InstallScenarioSupport
@@ -49,7 +50,7 @@ module InstallScenarioSupport
   end
 
   def clone_to(path)
-    git('clone', '-q', @remote, path)
+    git('clone', '-q', *Shaka::Install::ReleaseCheckout.clone_config, @remote, path)
     path
   end
 

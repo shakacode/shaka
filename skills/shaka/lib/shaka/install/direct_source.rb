@@ -16,12 +16,18 @@ module Shaka
         verify_modes
         verify_helper
         data = super
-        raise ArgumentError, 'Installation files differ from the checkout revision' unless data['kind'] == 'revision'
+        raise ArgumentError, mismatch_message unless data['kind'] == 'revision'
 
         { 'schema_version' => 1, 'package_id' => nil, 'version' => version, 'skills' => @names, 'source' => data }
       end
 
       private
+
+      def mismatch_message
+        return 'Installation files differ from the checkout revision' unless @mismatch
+
+        "Installation files differ from the checkout revision (#{@mismatch})"
+      end
 
       # On Windows this starts the incoming shaka.rb with this revision's argv. Windows installs
       # therefore refuse an update that moves the files it names; test/shaka_command_test.rb says so.

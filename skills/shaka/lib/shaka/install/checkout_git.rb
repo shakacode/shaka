@@ -4,6 +4,7 @@ require 'fileutils'
 require 'open3'
 require 'tmpdir'
 require_relative 'refusal'
+require_relative 'release_checkout'
 
 module Shaka
   module Install
@@ -56,7 +57,7 @@ module Shaka
       end
 
       def advance(candidate)
-        git('merge', '--quiet', '--ff-only', candidate)
+        git(*ReleaseCheckout.checkout_config, 'merge', '--quiet', '--ff-only', candidate)
       rescue ArgumentError
         write_record(@record.except('pending_revision')) if revision == @record['revision']
         raise
@@ -67,7 +68,7 @@ module Shaka
           path = File.join(File.realpath(directory), 'source')
           File.write(staging_record, "#{path}\n", perm: 0o600)
           begin
-            git('worktree', 'add', '--quiet', '--detach', path, candidate)
+            git(*ReleaseCheckout.checkout_config, 'worktree', 'add', '--quiet', '--detach', path, candidate)
             yield path
           ensure
             remove_staging(path)

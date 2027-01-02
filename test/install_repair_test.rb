@@ -2,6 +2,7 @@
 
 require_relative 'install_repair_support'
 require_relative 'support/in_process_installer'
+require 'shaka/executable_file'
 
 # `install --repair` runs the steps status names for the states it may change. Each test builds a state
 # from a local remote, repairs it, checks the result, and repairs again to prove nothing changes.
@@ -46,7 +47,11 @@ class InstallRepairTest < Minitest::Test
     orphan = local_install
     File.unlink(host_link)
     run_install(@root, '--directory', @root, '--repository', @remote)
-    assert_repaired(@root, 'C1', retired: [orphan])
+    if Shaka::ExecutableFile.windows?
+      assert_orphan_left_to_person(@root, orphan)
+    else
+      assert_repaired(@root, 'C1', retired: [orphan])
+    end
   end
 
   # The commits stay on a kept branch, which status then names as development in the checkout.
@@ -109,5 +114,16 @@ class InstallRepairTest < Minitest::Test
     record = JSON.parse(File.read(path))
     record['targets'] << { 'directory' => directory, 'names' => ['shaka'] }
     File.write(path, JSON.generate(record))
+  end
+
+  # On Windows, repair refuses C1's `mv -n` and prints it verbatim for the person to run.
+  def assert_orphan_left_to_person(root, orphan)
+    assert_equal 'C1', status(root)['state']
+    before = snapshot
+    output, process = repair(root)
+    refute_predicate process, :success?
+    assert_includes output, 'Repair cannot run this command; run it yourself: mv -n '
+    assert_path_exists File.join(orphan, '.git/shaka-install.json')
+    assert_equal before, snapshot
   end
 end

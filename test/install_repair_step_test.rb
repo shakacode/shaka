@@ -3,8 +3,14 @@
 require 'shellwords'
 require 'tmpdir'
 require_relative 'test_helper'
+require 'shaka/install/checkout'
+require 'shaka/install/direct_source'
+require 'shaka/install/link_replacement'
+require 'shaka/install/links'
+require 'shaka/install/release_checkout'
 require 'shaka/install/repair_step'
 require 'shaka/install/status_checkout'
+require 'shaka/install/tree'
 
 # A folder holding an old and a new link target, and one printed repair command run as on Windows.
 module RepairStepFixture
@@ -23,6 +29,24 @@ module RepairStepFixture
   end
 
   def step(command) = Shaka::Install::RepairStep.new(command, windows: true).call
+
+  # Makes File.symlink or File.rename fail TIMES times, as for a Windows account that may not create links.
+  def failing(name, times = Float::INFINITY, error = Errno::EPERM)
+    original = File.method(name)
+    File.define_singleton_method(name) { |*paths| (times -= 1).negative? ? original.call(*paths) : raise(error) }
+    yield
+  ensure
+    File.define_singleton_method(name, original)
+  end
+
+  def failing_sequence(name, errors)
+    queue = errors.dup
+    original = File.method(name)
+    File.define_singleton_method(name) { |*paths| queue.empty? ? original.call(*paths) : raise(queue.shift) }
+    yield
+  ensure
+    File.define_singleton_method(name, original)
+  end
 end
 
 # What the installer, a link to a folder, and other commands do, and what they leave behind when refused.
@@ -160,15 +184,200 @@ class InstallRepairStepLinkTest < Minitest::Test
 
   private
 
-  # Makes File.symlink or File.rename fail TIMES times, as for a Windows account that may not create links.
-  def failing(name, times = Float::INFINITY)
-    original = File.method(name)
-    File.define_singleton_method(name) { |*paths| (times -= 1).negative? ? original.call(*paths) : raise(Errno::EPERM) }
-    yield
-  ensure
-    File.define_singleton_method(name, original)
-  end
-
   def old_link = File.join(@directory, 'link').tap { File.symlink(@old, it) }
   def staged(link) = "#{link}.shaka-repair-#{Process.pid}"
+end
+
+# Shared LinkReplacement behavior across Links, Windows swap rollback, and POSIX atomicity.
+class InstallLinkReplacementTest < Minitest::Test
+  include RepairStepFixture
+
+  # Links#replace_link shares LinkReplacement, so take-over switches links on Windows too.
+  def test_links_replace_falls_back_when_rename_over_existing_link_fails
+    skills, old_pkg, new_pkg = link_packages
+    link = File.join(skills, 'shaka')
+    File.symlink(File.join(old_pkg, 'skills/shaka'), link)
+    linker = Shaka::Install::Links.new(skills, File.join(@directory, 'managed'), old_pkg, ['shaka'])
+
+    capture_io { with_windows(true) { failing(:rename, 1, Errno::EACCES) { linker.switch_locked(new_pkg) } } }
+    assert_equal File.join(new_pkg, 'skills/shaka'), File.readlink(link)
+  end
+
+  def test_links_replace_restores_old_link_and_cleans_staged_when_rename_keeps_failing
+    skills, old_pkg, new_pkg = link_packages
+    link = File.join(skills, 'shaka')
+    original = File.join(old_pkg, 'skills/shaka')
+    File.symlink(original, link)
+    linker = Shaka::Install::Links.new(skills, File.join(@directory, 'managed'), old_pkg, ['shaka'])
+
+    assert_raises(Errno::EACCES) do
+      with_windows(true) { failing(:rename, Float::INFINITY, Errno::EACCES) { linker.switch_locked(new_pkg) } }
+    end
+    assert_equal original, File.readlink(link)
+    assert_equal ['shaka'], Dir.children(skills)
+  end
+
+  def test_links_replace_restores_old_link_on_interrupt_during_windows_swap
+    skills, old_pkg, new_pkg = link_packages
+    link = File.join(skills, 'shaka')
+    original = File.join(old_pkg, 'skills/shaka')
+    File.symlink(original, link)
+    linker = Shaka::Install::Links.new(skills, File.join(@directory, 'managed'), old_pkg, ['shaka'])
+
+    assert_raises(Interrupt) do
+      with_windows(true) { failing_sequence(:rename, [Errno::EACCES, Interrupt]) { linker.switch_locked(new_pkg) } }
+    end
+    assert_equal original, File.readlink(link)
+    assert_equal ['shaka'], Dir.children(skills)
+  end
+
+  def test_link_replacement_keeps_posix_atomic_without_unlinking
+    link = File.join(@directory, 'link').tap { File.symlink(@old, it) }
+    staged = File.join(@directory, 'staged-posix').tap { File.symlink(@new, it) }
+    unlinked = recording_unlinks do
+      assert_raises(Errno::EACCES) do
+        failing(:rename, 1, Errno::EACCES) { Shaka::Install::LinkReplacement.replace(staged, link, windows: false) }
+      end
+    end
+    refute_includes unlinked, link
+    assert_equal @old, File.readlink(link)
+  end
+
+  def test_link_replacement_never_unlinks_a_real_directory
+    folder = File.join(@directory, 'real-folder').tap { FileUtils.mkdir_p(it) }
+    staged = File.join(@directory, 'staged-link').tap { File.symlink(@new, it) }
+
+    assert_raises(Errno::EACCES) do
+      failing(:rename, 1, Errno::EACCES) { Shaka::Install::LinkReplacement.replace(staged, folder, windows: true) }
+    end
+    assert File.directory?(folder)
+    refute File.symlink?(folder)
+  end
+
+  private
+
+  def with_windows(value)
+    original = Shaka::ExecutableFile.method(:windows?)
+    Shaka::ExecutableFile.define_singleton_method(:windows?) { value }
+    yield
+  ensure
+    Shaka::ExecutableFile.define_singleton_method(:windows?, original)
+  end
+
+  def recording_unlinks
+    paths = []
+    original = File.method(:unlink)
+    File.define_singleton_method(:unlink) { |*args| paths.concat(args) && original.call(*args) }
+    yield
+    paths
+  ensure
+    File.define_singleton_method(:unlink, original)
+  end
+
+  def link_packages
+    skills = File.join(@directory, 'host-skills').tap { FileUtils.mkdir_p(it) }
+    old_pkg, new_pkg = %w[old-pkg new-pkg].map do |name|
+      File.join(@directory, name).tap { FileUtils.mkdir_p(File.join(it, 'skills/shaka')) }
+    end
+    [skills, old_pkg, new_pkg]
+  end
+end
+
+# DirectSource mismatch diagnostics and Windows update line-ending preservation.
+class InstallWindowsLineEndingTest < Minitest::Test
+  include RepairStepFixture
+
+  # DirectSource reports concrete mismatch reasons, including CRLF conversion under core.autocrlf=true.
+  def test_direct_source_reports_crlf_blob_mismatch_under_autocrlf
+    worktree = crlf_worktree
+    tree = Shaka::Install::Tree.new(['shaka'], source_root: worktree)
+    error = assert_raises(ArgumentError) do
+      Shaka::Install::DirectSource.new(worktree, ['shaka'], tree).identity(tree.hash(worktree))
+    end
+    assert_includes error.message, 'Installation files differ from the checkout revision'
+    assert_includes error.message, 'file bytes differ from HEAD with CRLF line endings'
+    assert_includes error.message, 'skills/shaka/SKILL.md'
+  end
+
+  def test_direct_source_reports_git_hash_failure_without_claiming_byte_diff
+    repo = committed_skill_repo
+    tree = Shaka::Install::Tree.new(['shaka'], source_root: repo)
+    source = Class.new(Shaka::Install::DirectSource) do
+      private
+
+      def git_raw(*args) = args.first == 'hash-object' ? nil : super
+    end.new(repo, ['shaka'], tree)
+    error = assert_raises(ArgumentError) { source.identity(tree.hash(repo)) }
+
+    assert_includes error.message, 'could not hash skill files with Git'
+    refute_includes error.message, 'file bytes differ'
+  end
+
+  # On Windows, CheckoutGit#stage and #advance keep stored LF bytes even under core.autocrlf=true.
+  def test_windows_update_staging_and_merge_keep_lf_under_autocrlf
+    repo, candidate = repo_with_incoming_commit
+    git(repo, 'config', 'core.autocrlf', 'true')
+    checkout = Shaka::Install::Checkout.new(repo)
+    with_windows_checkout_config do
+      checkout.send(:stage, candidate) do |staged_dir|
+        assert_equal "updated\n", File.binread(File.join(staged_dir, 'skills/shaka/SKILL.md'))
+      end
+      checkout.send(:advance, candidate)
+    end
+    assert_equal "updated\n", File.binread(File.join(repo, 'skills/shaka/SKILL.md'))
+  end
+
+  private
+
+  def crlf_worktree
+    repo = committed_skill_repo
+    git(repo, 'config', 'core.autocrlf', 'true')
+    File.join(@directory, 'crlf-worktree').tap { |dir| git(repo, 'worktree', 'add', '-q', '--detach', dir, 'HEAD') }
+  end
+
+  def with_windows_checkout_config
+    original = Shaka::Install::ReleaseCheckout.method(:checkout_config)
+    config = Shaka::Install::ReleaseCheckout::WINDOWS_CHECKOUT_CONFIG
+    Shaka::Install::ReleaseCheckout.define_singleton_method(:checkout_config) { |**| config }
+    yield
+  ensure
+    Shaka::Install::ReleaseCheckout.define_singleton_method(:checkout_config, original)
+  end
+
+  def committed_skill_repo
+    repo = File.join(@directory, 'skill-repo')
+    write_skill_files(repo)
+    git(repo, 'init', '-q', '-b', 'main')
+    git(repo, '-c', 'core.autocrlf=false', 'add', '.')
+    git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'init')
+    repo
+  end
+
+  def write_skill_files(repo)
+    FileUtils.mkdir_p([File.join(repo, 'skills/shaka/scripts'), File.join(repo, 'skills/shaka/lib/shaka')])
+    File.binwrite(File.join(repo, '.gitattributes'), "skills/shaka/scripts/shaka -text\n")
+    File.binwrite(File.join(repo, 'skills/shaka/SKILL.md'), "hello\n")
+    File.binwrite(File.join(repo, 'skills/shaka/scripts/shaka'), "#!/usr/bin/env ruby\n")
+    File.chmod(0o755, File.join(repo, 'skills/shaka/scripts/shaka'))
+    File.binwrite(File.join(repo, 'skills/shaka/scripts/shaka.rb'), '')
+    File.binwrite(File.join(repo, 'skills/shaka/lib/shaka/ruby_requirement.rb'), '')
+    File.binwrite(File.join(repo, 'skills/shaka/lib/shaka/version.rb'), "module Shaka\n  VERSION = '1.0.0'\nend\n")
+  end
+
+  def repo_with_incoming_commit
+    repo = committed_skill_repo
+    git(repo, 'checkout', '-qb', 'incoming')
+    File.binwrite(File.join(repo, 'skills/shaka/SKILL.md'), "updated\n")
+    git(repo, '-c', 'core.autocrlf=false', '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+        'commit', '-qam', 'update')
+    candidate = git(repo, 'rev-parse', 'HEAD').strip
+    git(repo, 'checkout', '-q', 'main')
+    [repo, candidate]
+  end
+
+  def git(repo, *)
+    output, status = Open3.capture2e('git', '-C', repo, *)
+    assert_predicate status, :success?, output
+    output
+  end
 end
