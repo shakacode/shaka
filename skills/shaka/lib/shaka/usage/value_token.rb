@@ -12,5 +12,13 @@ module Shaka
 
       value if TOKEN.match?(value) || SLUG.match?(value)
     end
+
+    # What a report shows: a token, or several joined by `+`, such as the models of one Claude review.
+    # Pricing reads `token`, so a joined name never selects a rate.
+    def self.shown(value)
+      return token(value) unless value.is_a?(String) && value.valid_encoding? && value.include?('+')
+
+      value if value.split('+', -1).all? { |name| token(name) }
+    end
   end
 end

@@ -3,6 +3,7 @@
 require 'json'
 require 'open3'
 require 'tempfile'
+require 'time'
 require_relative '../repository_config/review_schema'
 require_relative '../usage/codex_usage'
 require_relative 'codex_commands'
@@ -40,7 +41,9 @@ module Shaka
       @options[:observed_model] = ClaudePrintResult.model_attribution(result)
       return unless @options.fetch(:capture_usage, true)
 
-      scoped = result.merge('shaka_usage_scope' => 'independent_call')
+      # Claude's result has no time of its own.
+      scoped = result.merge('shaka_usage_scope' => 'independent_call',
+                            'timestamp' => result['timestamp'] || Time.now.utc.iso8601(3))
       @options[:usage] = save_usage(JSON.generate(scoped))
     end
 

@@ -153,6 +153,6 @@ module Shaka
       from == 'UNKNOWN' ? 'UNKNOWN' : "#{from} through #{to}"
     end
 
-    def safe(value) = UsageValue.token(value) || 'UNKNOWN'
+    def safe(value) = UsageValue.shown(value) || 'UNKNOWN'
   end
 end

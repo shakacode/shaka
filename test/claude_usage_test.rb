@@ -30,7 +30,7 @@ class ClaudeUsageTest < Minitest::Test
                               'claude-opus-5[1m]' => { 'canonicalModel' => 'claude-opus-5' } } }
       output = report('--host', 'claude-code', '--file', print_result_file(directory, extra),
                       '--contribution', 'review')
-      assert_metric output, 'Routed model', 'UNKNOWN'
+      assert_metric output, 'Routed model', 'claude-haiku-4-5+claude-opus-5'
       assert_metric output, 'USD estimate', 'UNKNOWN'
     end
   end
@@ -514,5 +514,53 @@ class ClaudeUsageAdvisorTest < Minitest::Test
     output = served(advised(1, advisor))
     assert_metric output, 'USD estimate', '$0.001079', '$0.035532'
     assert_includes output, '2 responses'
+  end
+end
+
+class ClaudePrintResultTest < Minitest::Test
+  include ClaudeUsageFixture
+  include MetricAssert
+
+  # One model under two keys is still one model, so its rate applies as it does to a single entry.
+  def test_print_mode_with_two_entries_for_one_model_keeps_that_model_and_its_rate
+    Dir.mktmpdir do |directory|
+      extra = { modelUsage: { 'claude-opus-5' => { 'canonicalModel' => 'claude-opus-5' },
+                              'claude-opus-5[1m]' => { 'canonicalModel' => 'claude-opus-5' } } }
+      output = report('--host', 'claude-code', '--file', print_result_file(directory, extra))
+      assert_metric output, 'Routed model', 'claude-opus-5'
+      assert_metric output, 'USD estimate', '$0.001079'
+    end
+  end
+
+  # Break: a top-level model that the only usage entry contradicts set the rate for both.
+  def test_print_mode_does_not_price_a_model_its_usage_entry_contradicts
+    Dir.mktmpdir do |directory|
+      { 'claude-opus-5' => 'claude-opus-5+claude-sonnet-4-5', nil => 'UNKNOWN' }.each do |name, route|
+        extra = { model: 'claude-sonnet-4-5', modelUsage: { 'entry' => { 'canonicalModel' => name } } }
+        output = report('--host', 'claude-code', '--file', print_result_file(directory, extra))
+        assert_metric output, 'Routed model', route
+        assert_metric output, 'USD estimate', 'UNKNOWN'
+      end
+    end
+  end
+
+  # Break: a saved Claude review showed UNKNOWN for both ends of its interval.
+  def test_print_mode_reports_the_interval_its_duration_covers
+    Dir.mktmpdir do |directory|
+      extra = { timestamp: '2026-11-22T16:57:30.500Z', duration_ms: 90_125 }
+      output = report('--host', 'claude-code', '--file', print_result_file(directory, extra))
+      assert_includes output, 'source interval: 2026-11-22T16:56:00.375Z through 2026-11-22T16:57:30.500Z'
+    end
+  end
+
+  # Break: a refused end left the start alone, as an interval of no length in the machine's own time zone.
+  def test_print_mode_without_a_usable_end_time_keeps_the_interval_unknown
+    Dir.mktmpdir do |directory|
+      [nil, '2026-11-22T16:57:30'].each do |timestamp|
+        output = report('--host', 'claude-code', '--file',
+                        print_result_file(directory, timestamp:, duration_ms: 90_000))
+        assert_includes output, 'source interval: UNKNOWN'
+      end
+    end
   end
 end

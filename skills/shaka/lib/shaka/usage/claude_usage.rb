@@ -1,83 +1,15 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'time'
 require_relative 'claude_iterations'
+require_relative 'claude_print_models'
 require_relative 'response_count'
 
 module Shaka
   # Claude CLI `-p --output-format json` writes one result object instead of JSONL.
   module ClaudePrintResult
-    class << self
-      # A multi-entry token aggregate has no single model that can safely price it.
-      def routed_model(record)
-        return unless record.is_a?(Hash)
-
-        usage = record['modelUsage']
-        return if usage.is_a?(Hash) && usage.size > 1
-
-        present_name(record['model']) || model_usage(usage)
-      end
-
-      # Aggregate usage describes the whole review; preserve partial model evidence explicitly.
-      def model_attribution(record)
-        return unless record.is_a?(Hash)
-
-        usage = record['modelUsage']
-        direct = present_name(record['model'])
-        return aggregate_model_attribution(usage, direct) if usage.is_a?(Hash) && usage.size > 1
-
-        direct || shared_model_usage(usage)
-      end
-
-      private
-
-      def model_usage(usage)
-        return unless usage.is_a?(Hash) && usage.size == 1
-
-        entry = usage.values.first
-        present_name(entry['canonicalModel']) if entry.is_a?(Hash)
-      end
-
-      def shared_model_usage(usage)
-        models = canonical_models(usage)
-        return unless models
-
-        return if models.any?(&:nil?)
-
-        models = models.uniq.sort
-        models.one? ? models.first : "shared: #{models.join(', ')}"
-      end
-
-      def aggregate_model_attribution(usage, direct)
-        models = canonical_models(usage)
-        return incomplete_model_attribution(direct) if models.any?(&:nil?)
-
-        direct = canonical_direct_model(direct, usage)
-        models = (models + [direct]).compact.uniq.sort
-        models.one? ? models.first : "shared: #{models.join(', ')}"
-      end
-
-      def canonical_direct_model(direct, usage)
-        return direct unless direct
-
-        entry = usage[direct]
-        entry.is_a?(Hash) ? present_name(entry['canonicalModel']) || direct : direct
-      end
-
-      def incomplete_model_attribution(direct)
-        "#{direct} (other models unknown)" if direct
-      end
-
-      def canonical_models(usage)
-        return unless usage.is_a?(Hash) && !usage.empty?
-
-        usage.values.map { |entry| present_name(entry['canonicalModel']) if entry.is_a?(Hash) }
-      end
-
-      def present_name(value)
-        value if value.is_a?(String) && !value.strip.empty?
-      end
-    end
+    extend ClaudePrintModels
 
     private
 
@@ -91,12 +23,22 @@ module Shaka
 
     def print_snapshot(identity, record)
       { identity => { 'response_id' => identity, 'turn_id' => identity, 'timestamp' => record['timestamp'],
-                      'aggregate' => true,
+                      'started_at' => print_start(record), 'aggregate' => true,
                       'configuration' => ['anthropic', 'UNKNOWN', print_model(record), record['effort']],
                       'billing_mode' => speed(record['usage']), 'usage' => print_tokens(record) } }
     end
 
     def print_model(record) = ClaudePrintResult.routed_model(record)
+
+    # The result records how long the call took, and Shaka stamps its end.
+    def print_start(record)
+      ended, duration = record.values_at('timestamp', 'duration_ms')
+      return unless ended.is_a?(String) && duration.is_a?(Integer) && duration >= 0
+
+      (Time.iso8601(ended) - Rational(duration, 1000)).utc.iso8601(3)
+    rescue ArgumentError
+      nil
+    end
 
     def read(file)
       File.open(file, encoding: 'UTF-8') do |io|

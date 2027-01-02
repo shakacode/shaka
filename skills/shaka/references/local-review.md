@@ -354,8 +354,7 @@ aggregate usage reports several models. The list records model usage without ass
 model or claiming which model wrote the review. If an aggregate entry lacks a canonical name, the
 round shows the top-level model with `other models unknown`, when present; otherwise it leaves
 Model unknown so a later complete usage record can supply it. The separate `shaka usage` report
-leaves Routed model unknown whenever aggregate tokens span multiple entries, because they cannot
-be assigned to one model's rate. The ledger stays private until you publish it.
+joins a complete list with `+`. The ledger stays private until you publish it.
 
 Use the class definitions in the fixed rules printed by `shaka review-prompt`.
 Repository editorial prompts do not replace those definitions.

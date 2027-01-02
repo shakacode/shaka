@@ -37,7 +37,7 @@ Comments and reviews always show all four.
 
 | Column | Meaning |
 | --- | --- |
-| Report | Model and contribution, such as implementation or review. `×5` means five reports share that row. |
+| Report | Model and contribution, such as implementation or review. `×5` means five reports share that row. Names joined with `+` are the models one Claude review used. |
 | USD | Estimated list-price cost, Pi's recorded nominal cost, or OpenRouter's reported account charge. Read each report's pricing note; the mixed total is not an invoice. |
 | Codex credits | Estimated OpenAI Codex plan credits, separate from the USD estimate. |
 | Input | Tokens sent to the model. Hosts differ in whether cached tokens are included. |

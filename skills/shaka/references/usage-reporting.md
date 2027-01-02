@@ -202,9 +202,10 @@ usage line.
 
 For CLI reviews, save `claude -p --output-format json` output. The reader consumes
 the result object's `usage`, never its review text, and its turn is the `session_id`. An `is_error` result is unknown.
-A present top-level `model` is used; otherwise a single `modelUsage` entry can supply
-`canonicalModel`. Multiple model entries leave the route unknown. Effort is reported
-only when recorded. Shaka marks its fresh, non-resuming CLI launches as independent
+The route is the one model that the top-level `model` and every `modelUsage` entry's
+`canonicalModel` name. Different models join their names with `+`, which no rate card
+prices, and an unnamed entry leaves the route unknown. Effort is reported only when
+recorded. Shaka marks its fresh, non-resuming CLI launches as independent
 calls. For those saved results, a present `total_cost_usd` supplies the host's cost
 estimate even when the model or billing speed needed by the rate card is missing.
 Unmarked results use the rate card: a native total might include resumed-session

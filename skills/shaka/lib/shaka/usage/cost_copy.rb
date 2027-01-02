@@ -134,7 +134,7 @@ module Shaka
     end
 
     def safe(value)
-      UsageValue.token(value) || 'UNKNOWN'
+      UsageValue.shown(value) || 'UNKNOWN'
     end
   end
 end
