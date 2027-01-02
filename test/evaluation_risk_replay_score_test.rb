@@ -100,6 +100,7 @@ class EvaluationRiskReplayScoreTest < Minitest::Test
 
   def score(records, paths:, reference: 'medium',
             plan: { 'arms' => { 'baseline' => {}, 'candidate' => {} }, 'cases' => %w[k1], 'repeats' => 2 })
+    records = records.each_with_index.map { |run, index| run.merge('repeat' => index) }
     cases = plan.fetch('cases').to_h { |id| [id, ROW.merge('id' => id, 'reference' => reference)] }
     Shaka::Evaluation::RiskReplayScore.score(records:, cases:, paths: cases.transform_values { paths },
                                              settings: plan.fetch('arms').transform_values { SETTINGS }, plan:)

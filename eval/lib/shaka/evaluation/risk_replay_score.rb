@@ -23,7 +23,13 @@ module Shaka
         arms = plan.fetch('arms').keys.to_h do |arm|
           [arm, arm_score(by_arm.fetch(arm, []), cases, paths, settings.fetch(arm), plan)]
         end
-        arms.merge('moves' => RiskReplayMoves.moves(arms, plan))
+
+        arms.merge('moves' => RiskReplayMoves.moves(arms, plan), 'complete' => complete?(records, plan))
+      end
+
+      def complete?(records, plan)
+        expected = plan.fetch('cases').size * plan.fetch('arms').size * plan.fetch('repeats')
+        RiskReplayRecords.completed(records).size == expected
       end
 
       # rating_counts tallies what the reviewer said; level_counts tallies what merge would read, after the risk
@@ -60,8 +66,8 @@ module Shaka
 
       def attempt_counts(attempts, repeats)
         rated = attempts.select { |run| rating(run) }
-        [rated, { 'attempted' => attempts.size, 'unattempted' => [repeats - attempts.size, 0].max,
-                  'rated' => rated.size }]
+        attempted = attempts.map { |run| run.fetch('repeat') }.uniq.size
+        [rated, { 'attempted' => attempted, 'unattempted' => repeats - attempted, 'rated' => rated.size }]
       end
 
       # Agreement needs at least two ratings. Merge reads a rating only from a ready checkpoint, so the gate
@@ -129,10 +135,7 @@ module Shaka
         values.all?(Numeric) ? values.sum : 'UNKNOWN'
       end
 
-      def rating(run)
-        result = run['result'] || {}
-        result.dig('risk', 'rating') if result['status'] == 'completed' && RiskReplay.rated?(result)
-      end
+      def rating(run) = RiskReplayRecords.rating(run)
     end
   end
 end

@@ -10,6 +10,33 @@ require_relative 'review_replay_fixture'
 
 module Shaka
   module Evaluation
+    # Both commands use the same bank and verify the digest of the full case file.
+    module RiskReplayBank
+      module_function
+
+      def rows(options)
+        bytes = File.binread(bank_path(options[:bank]))
+        options[:case_file] = Digest::SHA256.hexdigest(bytes)
+        select_rows(bytes.each_line.map { |line| JSON.parse(line) }, options[:case])
+      end
+
+      def select_rows(rows, id)
+        raise ArgumentError, 'Duplicate risk case' unless rows.uniq { |row| row.fetch('id') }.size == rows.size
+
+        rows.select! { |row| row.fetch('id') == id } if id
+        raise ArgumentError, 'Unknown replay case' if rows.empty?
+
+        rows
+      end
+
+      def bank_path(bank)
+        return RiskReplay::CASE_FILE unless bank
+        raise ArgumentError, 'Unknown risk replay bank' unless bank.match?(/\Av\d+\z/)
+
+        File.join(RiskReplay::CASES, "#{bank}.jsonl")
+      end
+    end
+
     # The inputs a risk replay reads outside its fixtures: each arm's committed policy and the tools that rated.
     module RiskReplayInputs
       CLIS = { 'claude-code' => 'claude', 'codex' => 'codex' }.freeze
@@ -125,13 +152,15 @@ module Shaka
         revision, ok = capture('git', '-C', root, 'rev-parse', 'HEAD')
         return 'UNKNOWN' unless ok
 
-        changes, = capture('git', '-C', root, 'status', '--porcelain')
+        changes, ok = capture('git', '-C', root, 'status', '--porcelain')
+        return 'UNKNOWN' unless ok
+
         changes.empty? ? revision : "#{revision}+modified"
       end
 
       def version(cli)
         output, ok = capture(cli, '--version')
-        ok ? output.lines.first.to_s.strip : 'UNKNOWN'
+        ok && !output.empty? ? output.lines.first.to_s.strip : 'UNKNOWN'
       end
 
       def capture(*command)

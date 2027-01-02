@@ -5,6 +5,7 @@ require 'digest'
 require 'securerandom'
 require_relative 'review_replay'
 require_relative 'risk_replay_inputs'
+require_relative 'risk_replay_state'
 
 module Shaka
   module Evaluation
@@ -12,7 +13,7 @@ module Shaka
     # isolation, budget and private records. Nothing reaches GitHub, so past labels and merge state stay unchanged.
     class RiskReplay < ReviewReplay
       CASES = File.expand_path('../../../risk-replay', __dir__)
-      # The case version both the replay and the scorer read; a new version changes only this name.
+      # The default risk bank for both commands.
       CASE_FILE = File.join(CASES, 'v1.jsonl')
       # The checkpoint names its reviewer as PROVIDER/FAMILY, as `post-implementation run` takes it, with --model.
       HOSTS = { 'anthropic/claude' => 'claude-code', 'openai/codex' => 'codex' }.freeze
@@ -23,12 +24,11 @@ module Shaka
         PostImplementationReport::RISK.include?(risk&.dig('rating')) && risk != PostImplementationReport::LEGACY_RISK
       end
 
-      # Every record names its whole comparison, down to the invocation and the case file it read, so the scorer
-      # can refuse to pool two runs, count the runs a stop prevented, and refuse a case file that has changed since.
       def initialize(options)
         super
+        digest = options.fetch(:case_file) { Digest::SHA256.file(CASE_FILE).hexdigest }
         @comparison = { invocation: SecureRandom.uuid, reviewer: @reviewer, effort: options[:effort],
-                        repeats: options.fetch(:repeat, 1), case_file: Digest::SHA256.file(CASE_FILE).hexdigest,
+                        repeats: options.fetch(:repeat, 1), case_file: digest,
                         arms: options.slice(:baseline, :candidate) }
       end
 
@@ -39,10 +39,24 @@ module Shaka
         @comparison[:cases] = rows.map { |row| row.fetch('id') }
         @packets = rows.to_h { |row| [row.fetch('id'), File.binread(File.join(CASES, row.fetch('packet')))] }
         @comparison[:packets] = @packets.transform_values { |bytes| Digest::SHA256.hexdigest(bytes) }
-        with_helpers { super }
+        with_helpers { run_batch(rows) { super } }
       end
 
       private
+
+      def run_batch(rows)
+        return yield if @options[:preview]
+
+        @state = RiskReplayState.new(@directory)
+        @state.synchronize(File::LOCK_EX) do
+          @done = @state.start(@comparison, @options, rows)
+          yield unless @done.size == @packets.size * 2 * @comparison.fetch(:repeats)
+        end
+      end
+
+      def replay(row, arm)
+        super unless @done&.include?([row.fetch('id'), arm.to_s, @repeat])
+      end
 
       # Each arm's helper, chosen before any sign-in or spend and recorded with the rubric it holds. A rubric
       # comparison stages a private copy per arm; any other comparison runs the installed helper in both.
@@ -110,8 +124,14 @@ module Shaka
 
       def reviewer_values = {}
 
+      def capture_record(*)
+        record, status = super
+        [record.merge('success' => status.success? == true), status]
+      end
+
       def save_run(id, case_id, arm, record)
-        super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat))
+        digest = super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat))
+        @state.save(id, digest)
       end
 
       # The packet is reconstructed from the PR description, without later review results.

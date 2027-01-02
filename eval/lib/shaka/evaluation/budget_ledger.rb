@@ -82,13 +82,13 @@ module Shaka
       def scope?(value) = value.is_a?(String) && !value.empty?
 
       def settle(calls, event)
-        valid = event.keys.sort == SETTLE.sort && event['digest'].is_a?(String) &&
-                event['digest'].match?(DIGEST)
+        valid = event.keys.sort == SETTLE.sort && matches?(event['digest'], DIGEST)
         raise BudgetError, 'Invalid budget settlement' unless valid
 
         call = calls.fetch(event['id'])
         raise BudgetError, 'Budget reservation already settled' if call['dollars']
 
+        call['digest'] = event.fetch('digest')
         call['dollars'] = BudgetLimits.amount(event.fetch('dollars'))
       end
     end

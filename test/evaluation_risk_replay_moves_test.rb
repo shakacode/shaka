@@ -58,6 +58,12 @@ class EvaluationRiskReplayMovesTest < Minitest::Test
     assert_equal %w[UNKNOWN UNKNOWN], empty.values_at('rating_shares', 'level_shares')
   end
 
+  def test_two_completed_ratings_for_the_same_repeat_cannot_fill_a_missing_one
+    records = [rated('low'), rated('high')].map { |run| run.merge('repeat' => 0) }
+
+    assert_raises(ArgumentError) { score(records) }
+  end
+
   private
 
   # The move a two-repeat comparison reports for one case on a path no risk area raises.
@@ -67,6 +73,9 @@ class EvaluationRiskReplayMovesTest < Minitest::Test
   end
 
   def score(records, paths: ['lib/a.rb'])
+    records = records.group_by { |run| run['arm'] }.values.flat_map do |runs|
+      runs.each_with_index.map { |run, index| { 'repeat' => index }.merge(run) }
+    end
     Shaka::Evaluation::RiskReplayScore.score(records:, cases: { 'k1' => { 'id' => 'k1', 'published' => 'low' } },
                                              paths: { 'k1' => paths }, plan: PLAN,
                                              settings: PLAN.fetch('arms').transform_values { SETTINGS })

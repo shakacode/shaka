@@ -1,0 +1,219 @@
+# frozen_string_literal: true
+
+require 'digest'
+require_relative 'support/review_prompt_file_fixture'
+
+# Real CLI, projected Git fixtures, staged checkpoint helpers and native usage reader. Only Claude is simulated.
+module RiskReplayCLI
+  include ReviewPromptFileFixture
+
+  ROOT = File.expand_path('..', __dir__)
+  MODEL = 'claude-sonnet-5'
+
+  def setup
+    @home = Dir.mktmpdir
+    @source, @state, @budget, @bin = %w[source state budget bin].map { |name| Dir.mktmpdir(name, @home) }
+    @base = trusted_commit(@source, {}, true)
+    File.write(File.join(@source, 'example'), 'change')
+    commit!(@source, 'example')
+    @head = git!(@source, 'rev-parse', 'HEAD').strip
+    install
+    simulate_claude
+  end
+
+  def teardown = FileUtils.remove_entry(@home)
+
+  private
+
+  def install
+    package = Dir.mktmpdir('package', @home)
+    FileUtils.cp_r(File.join(ROOT, 'skills'), package)
+    git!(package, 'init')
+    commit!(package, 'installed helper')
+    @helper = File.join(package, 'skills/shaka/scripts/shaka')
+    File.symlink(File.join(package, 'skills'), File.join(@source, 'skills'))
+    install_replay
+  end
+
+  def install_replay
+    dir = File.join(@source, 'eval')
+    FileUtils.mkdir_p(dir)
+    %w[bin lib].each { |name| FileUtils.cp_r(File.join(ROOT, 'eval', name), dir) }
+    @rubric = File.join(@home, 'new.md')
+    File.write(@rubric, 'Simulated candidate rubric')
+    write_cases(File.join(dir, 'risk-replay'))
+  end
+
+  def write_cases(dir)
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, 'example.json'), JSON.generate(CHECKPOINT_CONTENT))
+    rows = %w[a b].map do |id|
+      JSON.generate(id:, base: @base, head: @head, packet: 'example.json', published: 'low', reference: nil)
+    end
+    File.write(File.join(dir, 'v1.jsonl'), rows.join("\n"))
+  end
+
+  def simulate_claude
+    File.symlink(RbConfig.ruby, File.join(@bin, 'ruby'))
+    File.symlink(TEST_GIT, File.join(@bin, 'git'))
+    write_executable(@bin, 'claude', script)
+  end
+
+  def script
+    <<~RUBY
+      #!/usr/bin/env ruby
+      require 'json'
+      return puts('test CLI') if ARGV.first == '--version'
+      return puts(JSON.generate(loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty')) if ARGV.first == 'auth'
+      prompt = STDIN.read
+      rating = prompt.include?('Simulated candidate rubric') ? 'low' : 'medium'
+      File.open(#{trace.dump}, 'a') { |file| file.puts rating }
+      report = #{report.inspect}
+      report[:risk] = { rating: rating, reasons: ['example'] } unless ENV['FAIL_ARM'] == rating
+      puts JSON.generate(type: 'result', result: JSON.generate(report), model: '#{MODEL}', session_id: 'simulated',
+                         usage: ENV['NO_USAGE'] ? {} : #{usage.inspect})
+    RUBY
+  end
+
+  def report
+    { head: @head, conclusion: 'Proceed', reasons: ['ok'], concerns: [], alternative: 'leave',
+      verification_adequacy: ADEQUACY }
+  end
+
+  def usage
+    { input_tokens: 1000, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0,
+      speed: 'standard', cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } }
+  end
+
+  def trace = File.join(@home, 'trace')
+
+  def cli(command, *, **env)
+    environment = { 'PATH' => "#{@bin}:/usr/bin:/bin", 'HOME' => @home, 'SHAKA_RUBY' => RbConfig.ruby }
+    Open3.capture3(environment.merge(env), RbConfig.ruby, File.join(@source, 'eval/bin', command), *)
+  end
+
+  def replay(*, state: @state, **env)
+    cli('review-replay', '--checkpoint-risk', '--helper', @helper, '--reviewer', 'anthropic/claude',
+        '--criteria', @base, '--baseline-model', MODEL, '--candidate-model', MODEL, '--effort', 'medium',
+        '--state', state, '--budget', @budget, '--pr', '1', '--cap', '15', '--candidate-rubric', @rubric, *, **env)
+  end
+
+  def score(*states)
+    output, error, status = cli('risk-replay-score', *states.flat_map { |dir| ['--state', dir] })
+    assert_predicate status, :success?, error
+    JSON.parse(output)
+  end
+
+  def events = File.readlines(File.join(@budget, 'budget.jsonl')).map { |line| JSON.parse(line) }
+
+  def succeeded(result)
+    output, error, status = result
+    assert_predicate status, :success?, "#{output} #{error} #{Dir.glob('*.json', base: @state)}"
+  end
+end
+
+class EvaluationRiskReplayCLITest < Minitest::Test
+  include RiskReplayCLI
+
+  def test_resume_retries_only_a_failed_rating_and_keeps_all_settlements
+    args = %w[--case a --repeat 2]
+    refute_predicate replay(*args, 'FAIL_ARM' => 'low').last, :success?
+    assert_equal 'UNKNOWN', score(@state).dig('moves', 'a', 'rating')
+    succeeded replay(*args, '--resume')
+    succeeded replay(*args, '--resume')
+    assert_equal %w[medium low low low medium], File.readlines(trace, chomp: true)
+    assert_recovered(score(@state))
+    assert_settled
+  end
+
+  def test_unknown_usage_blocks_even_a_resume_with_another_budget
+    refused(replay('NO_USAGE' => '1'), /usage is unknown/)
+    refused(replay('--resume'), /unaccounted_trial/)
+    refused(replay('--resume', '--budget', Dir.mktmpdir('other', @home)), /original comparison/)
+    assert_equal(['start'], events.map { |event| event['event'] })
+    assert_equal ['medium'], File.readlines(trace, chomp: true)
+  end
+
+  def test_changed_inputs_and_missing_records_cannot_trigger_another_call
+    refused(replay('FAIL_ARM' => 'medium'), /Review incomplete/)
+    refused(replay, /new state/)
+    refused(replay('--resume', '--repeat', '2'), /original comparison/)
+    check_settlement_mismatch
+    File.unlink(Dir.glob(File.join(@state, '*.json')).fetch(0))
+    refused(replay('--resume'), /Missing/)
+    assert_equal 2, events.size
+  end
+
+  def test_separate_cases_score_together
+    other = Dir.mktmpdir('batch', @home)
+    succeeded replay('--case', 'a')
+    succeeded replay('--case', 'b', state: other)
+    assert_equal %w[a b], score(@state, other).fetch('moves').keys.sort
+    refused(cli('risk-replay-score', '--state', other, '--state', other), /Duplicate/)
+    assert_incompatible(other)
+    File.write(@rubric, 'Another wording')
+    refused(replay('--case', 'a', '--resume'), /original comparison/)
+  end
+
+  private
+
+  def check_settlement_mismatch
+    ledger = File.join(@budget, 'budget.jsonl')
+    File.write(ledger, File.read(ledger).sub(/sha256:\h{64}/, "sha256:#{'0' * 64}"))
+    refused(replay('--resume'), /settlement/)
+  end
+
+  def change_version(other)
+    # Simulate an older directory with the same calls under different tool settings.
+    File.unlink(File.join(other, 'comparison.jsonl'))
+    Dir.glob('*.json', base: other).each do |name|
+      path = File.join(other, name)
+      record = JSON.parse(File.read(path))
+      record.delete('success')
+      record['comparison']['tools']['cli'] = 'other'
+      File.write(path, JSON.generate(record))
+    end
+  end
+
+  def assert_incompatible(other)
+    change_version(other)
+    assert score(other).fetch('complete')
+    refused(cli('risk-replay-score', '--state', @state, '--state', other), /Incompatible/)
+  end
+
+  def refused(result, reason)
+    _, error, status = result
+    refute_predicate status, :success?
+    assert_match reason, error
+  end
+
+  def assert_recovered(report)
+    assert report.fetch('complete')
+    assert_equal ['b'], report.fetch('omitted_cases')
+    assert_equal 'down', report.dig('moves', 'a', 'rating')
+    assert_equal [3, 1, 0], report['candidate'].values_at('runs', 'failed', 'unattempted')
+    assert_equal 2, report.dig('candidate', 'cases', 'a', 'attempted')
+    assert_in_delta report.dig('baseline', 'dollars') * 1.5, report.dig('candidate', 'dollars')
+  end
+
+  def assert_settled
+    assert_equal(%w[start settle] * 5, events.map { |event| event['event'] })
+    events.each_slice(2) do |start, settlement|
+      assert_equal start['id'], settlement['id']
+      check_record(File.join(@state, "#{start['id']}.json"), settlement)
+    end
+  end
+
+  def check_record(file, settlement)
+    assert_equal "sha256:#{Digest::SHA256.file(file).hexdigest}", settlement['digest']
+    record = JSON.parse(File.read(file))
+    assert_equal record.dig('usage', 'cache_neutral_dollars'), settlement['dollars'].to_f
+    assert_operator settlement['dollars'].to_f, :>, 0
+    assert_equal rubrics, record.dig('comparison', 'tools', 'rubrics')
+  end
+
+  def rubrics
+    original = File.expand_path('../config/post-implementation-risk.md', File.dirname(@helper))
+    { 'baseline' => Digest::SHA256.file(original).hexdigest, 'candidate' => Digest::SHA256.file(@rubric).hexdigest }
+  end
+end

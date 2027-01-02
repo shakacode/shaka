@@ -12,19 +12,24 @@ require_relative '../lib/shaka/evaluation/risk_replay_score'
 SOURCE = File.realpath('../..', __dir__)
 
 def options
-  options = {}
+  options = { states: [] }
   parser = OptionParser.new do |flags|
-    flags.banner = 'Usage: eval/bin/risk-replay-score --state DIR'
-    flags.on('--state DIR') { |value| options[:state] = value }
+    flags.banner = 'Usage: eval/bin/risk-replay-score --state DIR [--state DIR ...] [--bank VERSION]'
+    flags.on('--state DIR') { |value| options[:states] << value }
+    flags.on('--bank VERSION') { |value| options[:bank] = value }
   end
   parser.parse!
-  raise ArgumentError, parser.to_s unless ARGV.empty? && options[:state]
+  raise ArgumentError, parser.to_s unless ARGV.empty? && options[:states].any?
 
   options
 end
 
-def records(state)
-  Dir.glob(File.join(state, '*.json')).map { |path| JSON.parse(File.read(path, encoding: 'UTF-8')) }
+def batch(directory)
+  state = Shaka::Evaluation::RiskReplayState.new(directory)
+  state.synchronize(File::LOCK_SH) { state.read }
+  raise ArgumentError, 'No replay records in the state directory' unless state.plan
+
+  state
 end
 
 def changed_paths(row)
@@ -38,46 +43,52 @@ def changed_paths(row)
   output.split("\0")
 end
 
-# A state directory holds one replay invocation; records from another would be pooled under the same arm names.
-def one_comparison!(records)
-  plans = records.map { |record| record['comparison'] }.uniq
-  return plans.first if plans.one? && plans.first
+# Only the invocation and the subset of cases may vary. Check each batch against
+# the frozen inputs separately before taking the union, including never-attempted cases.
+def combine(batches, rows, digest)
+  plans = batches.map(&:plan)
+  plans.each { |plan| check_inputs(plan, rows, digest) }
+  unless plans.map { |plan| plan.except('invocation', 'cases', 'packets') }.uniq.one?
+    raise ArgumentError, 'Incompatible replay comparisons'
+  end
 
-  raise ArgumentError, 'The state directory mixes comparisons; score each comparison from its own state directory'
+  ids = plans.flat_map { |plan| plan.fetch('cases') }.uniq
+  plans.first.merge('cases' => ids)
 end
 
-# A case file or packet edited since the replay would rescore it silently against inputs it never read.
-def unchanged_inputs!(plan)
-  rows = File.foreach(Shaka::Evaluation::RiskReplay::CASE_FILE).map { |line| JSON.parse(line) }
-  planned = rows.select { |row| plan.fetch('cases').include?(row.fetch('id')) }
-  changed = recorded_inputs(plan, planned).filter_map { |name, (digest, path)| name if digest != sha256(path) }
-  raise ArgumentError, "Changed since this replay: #{changed.join(', ')}" if changed.any?
+def check_inputs(plan, rows, digest)
+  raise ArgumentError, 'Changed since this replay: case file' unless plan.fetch('case_file') == digest
 
-  planned
+  ids = plan.fetch('cases')
+  raise ArgumentError, 'Invalid case selection' unless ids.any? && ids.sort == plan.fetch('packets').keys.sort
+
+  ids.each { |id| check_packet(rows.fetch(id), plan.dig('packets', id)) }
 end
 
-def sha256(path) = Digest::SHA256.file(path).hexdigest
+def check_packet(row, digest)
+  path = File.join(Shaka::Evaluation::RiskReplay::CASES, row.fetch('packet'))
+  return if digest == Digest::SHA256.file(path).hexdigest
 
-# Each input the replay read, with the digest it recorded and the file as it stands now.
-def recorded_inputs(plan, planned)
-  planned.to_h do |row|
-    ["#{row.fetch('id')} packet",
-     [plan.dig('packets', row.fetch('id')), File.join(Shaka::Evaluation::RiskReplay::CASES, row.fetch('packet'))]]
-  end.merge('case file' => [plan['case_file'], Shaka::Evaluation::RiskReplay::CASE_FILE])
+  raise ArgumentError, "Changed since this replay: #{row.fetch('id')} packet"
 end
 
 begin
-  saved = records(options.fetch(:state))
-  raise ArgumentError, 'No replay records in the state directory' if saved.empty?
+  parsed = options
+  batches = parsed.fetch(:states).map { |directory| batch(directory) }
+  batches.each(&:pinned!) if batches.size > 1
+  ids = batches.flat_map { |state| state.records.keys }
+  raise ArgumentError, 'Duplicate replay record' unless ids.uniq.size == ids.size
 
-  plan = one_comparison!(saved)
-  cases = unchanged_inputs!(plan).to_h { |row| [row.fetch('id'), row] }
+  rows = Shaka::Evaluation::RiskReplayBank.rows(parsed).to_h { |row| [row.fetch('id'), row] }
+  plan = combine(batches, rows, parsed.fetch(:case_file))
+  cases = rows.slice(*plan.fetch('cases'))
+  saved = batches.flat_map { |state| state.checked_records(cases) }
   paths = cases.transform_values { |row| changed_paths(row) }
   # The policy the replay checked before spending, so a later Shaka cannot change how these ratings score.
   settings = plan.fetch('arms').keys.to_h { |arm| [arm, plan.fetch('policy')] }
   score = Shaka::Evaluation::RiskReplayScore.score(records: saved, cases:, paths:, settings:, plan:)
-  puts JSON.pretty_generate(score)
-rescue ArgumentError, IndexError, IOError, SystemCallError, JSON::ParserError, OptionParser::ParseError,
+  puts JSON.pretty_generate(score.merge('omitted_cases' => rows.keys - cases.keys))
+rescue ArgumentError, TypeError, IndexError, IOError, SystemCallError, JSON::ParserError, OptionParser::ParseError,
        Shaka::Error => e
   warn "Score incomplete: #{e.message}"
   exit 1
