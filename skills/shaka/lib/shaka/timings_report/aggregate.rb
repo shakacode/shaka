@@ -8,13 +8,40 @@ module Shaka
     module Aggregate
       module_function
 
+      DIMENSIONS = { 'agent' => 'by_agent', 'author' => 'by_author' }.freeze
+
       def call(rows, considered, options)
+        header(rows, considered, options).merge(
+          'buckets' => ranked(rows), 'weeks' => weeks(rows), **breakdowns(rows, options[:by]),
+          'failing_tests' => failing_tests(rows), 'slowest' => slowest(rows)
+        )
+      end
+
+      def header(rows, considered, options)
         { 'repository' => options[:repository], 'since' => options[:since].iso8601,
           'until' => options[:until]&.iso8601, 'merged_pull_requests' => considered, 'with_timings' => rows.size,
           'limit' => options[:limit], 'truncated' => MergedPulls.truncated?(considered, options),
-          'partial' => rows.count { |row| row['dropped_steps'].positive? },
-          'buckets' => ranked(rows), 'weeks' => weeks(rows), 'failing_tests' => failing_tests(rows),
-          'slowest' => slowest(rows) }
+          'partial' => rows.count { |row| row['dropped_steps'].positive? } }
+      end
+
+      def breakdowns(rows, dimensions)
+        Array(dimensions).each_with_object({}) do |dimension, out|
+          key = DIMENSIONS[dimension]
+          out[key] = grouped(rows, dimension) if key
+        end
+      end
+
+      def grouped(rows, dimension)
+        rows.group_by { |row| row[dimension] }
+            .map { |name, group| group_row(dimension, name, group) }
+            .sort_by { |entry| [-entry['pull_requests'], entry[dimension]] }
+      end
+
+      def group_row(dimension, name, group)
+        { dimension => name, 'pull_requests' => group.size,
+          'median_task_to_merge_ms' => percentile(group.map { |row| row['task_to_merge_ms'] }, 0.5),
+          'median_rounds' => percentile(group.filter_map { |row| row['rounds'] }, 0.5),
+          'median_agent_working_ms' => percentile(group.filter_map { |row| row['agent_working_ms'] }, 0.5) }
       end
 
       # Buckets ranked by their total across all pull requests: the order to look for savings in.

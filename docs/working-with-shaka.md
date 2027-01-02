@@ -682,6 +682,24 @@ where the time went, such as validation phases, local review, and the agent's ow
 model and tool time, then shows how each week compares. PRs opened from forks are
 left out, because their authors can edit those numbers.
 
+### Compare coding agents or PR authors
+
+```text
+/shaka retrospective of PR timings since 2026-11-01, broken down by coding agent
+```
+
+To compare engineers on a team instead, replace "by coding agent" with "by author"
+or ask for both.
+
+The agent adds a table to the timings report showing each coding agent (from the
+opening identity line of each PR description) or each PR author. Each row counts
+merged, same-repository PRs that carry timings, with medians for time to merge,
+rounds of checks, and agent working time. Rounds and agent working medians cover
+only PRs in the group that carry those records (`—` when none do). In the
+coding-agent table, PRs without an identity line group as `UNKNOWN`; PRs from
+forks stay out of both tables. The report prints in chat only and covers one
+repository at a time.
+
 ## Find repeated review findings across merged PRs
 
 Give Shaka the repository and the PR numbers or range you want to review.

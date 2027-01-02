@@ -2,6 +2,7 @@
 
 require_relative '../merged_pulls'
 require_relative '../publication/run_summary'
+require_relative '../publication/text'
 
 module Shaka
   module TimingsReport
@@ -11,12 +12,13 @@ module Shaka
                  '| --- | ---: | ---: | ---: | ---: |'].freeze
       WEEKS = ['| Week of | PRs | Task to merge (median) | Validation | Local review | Agent working | ' \
                'Failed validations |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: |'].freeze
+      BREAKDOWNS = { 'by_agent' => ['agent', 'Coding agent'], 'by_author' => %w[author Author] }.freeze
 
       module_function
 
       def call(report)
-        [heading(report), buckets(report['buckets']), weeks(report['weeks']), failing_tests(report['failing_tests']),
-         slowest(report['slowest'])].compact.join("\n\n")
+        [heading(report), buckets(report), weeks(report['weeks']), *breakdowns(report),
+         failing_tests(report['failing_tests']), slowest(report['slowest'])].compact.join("\n\n")
       end
 
       def heading(report)
@@ -33,15 +35,19 @@ module Shaka
 
       def truncated(report) = MergedPulls.truncation_note(report)
 
-      def buckets(buckets)
-        return 'No merged pull request in this range carried timings.' if buckets.empty?
+      def buckets(report)
+        return empty_buckets(report) if report['buckets'].empty?
 
-        rows = buckets.map do |bucket|
+        rows = report['buckets'].map do |bucket|
           cells = [bucket['name'], time(bucket['total_ms']), bucket['pull_requests'], time(bucket['median_ms']),
                    time(bucket['p90_ms'])]
           "| #{cells.join(' | ')} |"
         end
         [*BUCKETS, *rows].join("\n")
+      end
+
+      def empty_buckets(report)
+        'No merged pull request in this range carried timings.' if report['with_timings'].to_i.zero?
       end
 
       def weeks(weeks)
@@ -54,6 +60,25 @@ module Shaka
           "| #{cells.join(' | ')} |"
         end
         [*WEEKS, *rows].join("\n")
+      end
+
+      def breakdowns(report)
+        BREAKDOWNS.filter_map { |key, (field, title)| breakdown(report[key], field, title) if report.key?(key) }
+      end
+
+      def breakdown(groups, field, title)
+        return if groups.to_a.empty?
+
+        header = ["| #{title} | PRs | Task to merge (median) | Rounds (median) | Agent working (median) |",
+                  '| --- | ---: | ---: | ---: | ---: |']
+        [*header, *groups.map { |group| breakdown_row(group, field) }].join("\n")
+      end
+
+      def breakdown_row(group, field)
+        cells = [PublicationText.table_cell(group[field].to_s), group['pull_requests'],
+                 elapsed(group['median_task_to_merge_ms']), group['median_rounds'] || '—',
+                 time(group['median_agent_working_ms'])]
+        "| #{cells.join(' | ')} |"
       end
 
       FAILING = ['Test classes named by failed validation runs, most often first:', '',
