@@ -101,6 +101,8 @@ inputs, reservations and saved record digests. Resume checks these against the c
 and the shared ledger. Missing usage or a crash can leave a pending reservation.
 Any pending reservation in the shared ledger blocks resume until reconciled.
 Never delete it or switch budgets. Use the original CLI and helper versions.
+The runner checks the CLI version before and after each call. A change during a
+call blocks reuse of that batch. Check the ledger for settlement.
 If the process stopped after saving a result, resume can recover it from its
 matching settlement even if the inventory update never finished. If the inventory
 lists a call without an intact result, resume stops even after settlement.

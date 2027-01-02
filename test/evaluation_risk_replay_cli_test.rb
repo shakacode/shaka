@@ -67,6 +67,7 @@ module RiskReplayCLI
       require 'json'
       return puts('test CLI') if ARGV.first == '--version'
       return puts(JSON.generate(loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty')) if ARGV.first == 'auth'
+      File.write($0, File.read($0).sub('test CLI', 'updated CLI')) if ENV['UPDATE_CLI']
       prompt = STDIN.read
       rating = prompt.include?('Simulated candidate rubric') ? 'low' : 'medium'
       File.open(#{trace.dump}, 'a') { |file| file.puts rating }
@@ -85,6 +86,12 @@ module RiskReplayCLI
   def usage
     { input_tokens: 1000, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0,
       speed: 'standard', cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } }
+  end
+
+  # Inject one failure into the disposable runner, leaving the real checkout untouched.
+  def inject(body, target = 'RiskReplay')
+    path = File.join(@source, 'eval/lib/shaka/evaluation/risk_replay.rb')
+    File.write(path, "Shaka::Evaluation::#{target}.prepend(Module.new do\n#{body}\nend)\n", mode: 'a')
   end
 
   def trace = File.join(@home, 'trace')
@@ -160,7 +167,7 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     assert_equal %w[medium low low medium], File.readlines(trace, chomp: true)
     assert_equal %w[a b], score(@state, other).fetch('moves').keys.sort
     refused(cli('risk-replay-score', '--state', other, '--state', other), /Duplicate/)
-    assert_incompatible(other)
+    assert_incompatible
   end
 
   private
@@ -171,24 +178,13 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     refused(replay('--resume'), /settlement/)
   end
 
-  def change_version(other)
-    # Simulate an older directory with the same calls under different tool settings.
-    File.unlink(File.join(other, 'comparison.jsonl'))
-    Dir.glob('*.json', base: other).each do |name|
-      path = File.join(other, name)
-      record = JSON.parse(File.read(path))
-      record.delete('success')
-      record['comparison']['tools']['cli'] = 'other'
-      File.write(path, JSON.generate(record))
-    end
-  end
-
-  def assert_incompatible(other)
-    File.write(@rubric, 'Another wording')
-    refused(replay('--case', 'a', '--resume'), /original comparison/)
-    change_version(other)
-    assert score(other).fetch('complete')
+  def assert_incompatible
+    path = File.join(@bin, 'claude')
+    File.write(path, File.read(path).sub('test CLI', 'updated CLI'))
+    other = Dir.mktmpdir('changed', @home)
+    succeeded replay('--case', 'b', state: other)
     refused(cli('risk-replay-score', '--state', @state, '--state', other), /Incompatible/)
+    refused(replay('--case', 'a', '--resume'), /original comparison/)
   end
 
   def assert_recovered(report)
@@ -263,18 +259,12 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
   end
 
   def test_interrupt_before_inventory_update_then_reconcile_and_resume
-    path = File.join(@source, 'eval/lib/shaka/evaluation/risk_replay_state.rb')
-    File.write(path, <<~RUBY, mode: 'a')
-      module InterruptBeforeInventory
-        def save(*) = exit!(2)
-      end
-      Shaka::Evaluation::RiskReplayState.prepend(InterruptBeforeInventory) if ENV['INTERRUPT']
-    RUBY
+    inject("def save(*) = exit!(2) if ENV['INTERRUPT']", 'RiskReplayState')
     check_recovery
   end
 
   def test_interrupt_after_a_record_is_synced_then_reconcile_and_resume
-    stop_after_save
+    inject("def finish(*) = exit!(2) if ENV['INTERRUPT']")
     check_recovery
   end
 
@@ -306,17 +296,6 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
     File.rename("#{file}.backup", file)
   end
 
-  # Stop the temporary runner after updating the inventory, before settling.
-  def stop_after_save
-    path = File.join(@source, 'eval/lib/shaka/evaluation/risk_replay.rb')
-    File.write(path, <<~RUBY, mode: 'a')
-      module InterruptAfterSave
-        def finish(*) = exit!(2)
-      end
-      Shaka::Evaluation::RiskReplay.prepend(InterruptAfterSave) if ENV['INTERRUPT']
-    RUBY
-  end
-
   def reconcile
     id = events.fetch(0).fetch('id')
     path = File.join(@state, "#{id}.json")
@@ -330,6 +309,20 @@ end
 class EvaluationRiskReplaySafetyTest < Minitest::Test
   include RiskReplayCLI
 
+  def test_tool_replacement_after_settlement_stops_before_the_next_reservation
+    change_cli_after_settlement
+    refused(replay('--case', 'a'), /CLI version/)
+    assert_equal ['medium'], File.readlines(trace, chomp: true)
+    assert_equal(%w[start settle], events.map { |event| event['event'] })
+    assert_equal 1, score(@state).dig('baseline', 'cases', 'a', 'rated')
+  end
+
+  def test_version_change_during_a_call_settles_but_blocks_scoring
+    refused(replay('--case', 'a', 'UPDATE_CLI' => '1'), /Review incomplete/)
+    assert_equal 2, events.size
+    refused(cli('risk-replay-score', '--state', @state), /CLI version/)
+  end
+
   def test_a_filtered_cli_cannot_supply_the_version
     skip 'Root can list a search-only directory' if Process.uid.zero?
 
@@ -337,7 +330,12 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
   end
 
   def test_an_interruption_before_save_preserves_read_only_coverage
-    interrupt_second
+    inject <<~RUBY
+      def write_record(...)
+        exit! 2 if @current_arm == :candidate
+        super
+      end
+    RUBY
     refute_predicate replay('--case', 'a').last, :success?
     refused(replay('--case', 'a', '--resume'), /Missing/)
     assert_partial(score(@state))
@@ -356,6 +354,16 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
   end
 
   private
+
+  def change_cli_after_settlement
+    inject <<~RUBY
+      def finish(...)
+        super
+        path = #{File.join(@bin, 'claude').dump}
+        File.write(path, File.read(path).sub('test CLI', 'updated CLI'))
+      end
+    RUBY
+  end
 
   def with_filtered_cli
     first = Dir.mktmpdir('first', @home)
@@ -376,18 +384,5 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
     assert_equal [1, 'UNKNOWN'], report.fetch('candidate').values_at('unresolved', 'dollars')
     assert_equal 'UNKNOWN', report.dig('moves', 'a', 'rating')
     assert_equal 3, events.size
-  end
-
-  def interrupt_second
-    file = File.join(@source, 'eval/lib/shaka/evaluation/risk_replay.rb')
-    File.write(file, <<~RUBY, mode: 'a')
-      module InterruptSecond
-        def write_record(...)
-          exit! 2 if @current_arm == :candidate
-          super
-        end
-      end
-      Shaka::Evaluation::RiskReplay.prepend(InterruptSecond)
-    RUBY
   end
 end

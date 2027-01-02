@@ -84,16 +84,17 @@ module Shaka
       end
 
       def execute(row, arm, root, snapshot)
+        raise IOError, 'Reviewer CLI version changed' if cli_changed?
+
         @launcher = @helpers.fetch(arm)
         @current_row = row
         @current_arm = arm
         super
       end
 
-      # Run every snapshot on the Ruby running this replay.
-      def capture_environment(root, temporary)
-        super.merge(RiskReplayInputs::RUBY)
-      end
+      def cli_changed? = RiskReplayInputs.version(RiskReplayInputs::CLIS.fetch(@host)) != @comparison.dig(:tools, 'cli')
+
+      def capture_environment(root, temporary) = super.merge(RiskReplayInputs::RUBY)
 
       # Checked before any sign-in or spend, and recorded, so the scorer applies the same policy the arms ran under.
       def same_policy!
@@ -121,13 +122,14 @@ module Shaka
         end
       end
 
-      def completed?(result, row) = super && self.class.rated?(result)
+      def completed?(result, row) = !result['cli_changed'] && super && self.class.rated?(result)
 
       def reviewer_values = {}
 
       def capture_record(arguments, root, id)
         @state&.reserve(id, @current_row.fetch('id'), @current_arm.to_s, @repeat)
         record, status = super
+        record['result']['cli_changed'] = true if cli_changed?
         success = status.success? && completed?(record.fetch('result'), @current_row)
         [record.merge('success' => !!success), status]
       end
@@ -135,8 +137,7 @@ module Shaka
       def write_record(id, bytes) = @state.write_record(id, bytes)
 
       def save_run(id, case_id, arm, record)
-        data = record.merge('comparison' => @comparison, 'repeat' => @repeat)
-        @state.save(id, super(id, case_id, arm, data))
+        @state.save(id, super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat)))
       end
 
       # The packet is reconstructed from the PR description, without later review results.

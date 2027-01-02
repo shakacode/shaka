@@ -50,6 +50,7 @@ module Shaka
       end
 
       def check_result(record, row, plan)
+        raise ArgumentError, 'CLI version changed during review' if record.dig('result', 'cli_changed')
         return if record['success'] == false
 
         result = record.fetch('result')
