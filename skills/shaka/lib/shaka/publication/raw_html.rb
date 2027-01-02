@@ -259,7 +259,8 @@ module Shaka
     def refuse!(content)
       return unless content.is_a?(Hash)
 
-      walk(content.except(*SKIP_TOP, :skill_revisions_matched), 'content', nil, table_cell: false)
+      walk(content.except(*SKIP_TOP, :skill_revisions_matched, :skill_revisions_found), 'content', nil,
+           table_cell: false)
     end
 
     def refuse_text!(text, path, block: true)

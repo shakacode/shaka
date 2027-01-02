@@ -132,6 +132,7 @@ class T3CodeWebLinkTest < Minitest::Test
       assert_includes error.message, 'Publish UNKNOWN'
       assert_raises(Shaka::Error, host) { Shaka::T3Code.check_wip!({ 'thread' => web_link(UUID) }, environment) }
       assert_nil Shaka::T3Code.check_wip!({ 'thread' => 'UNKNOWN' }, environment)
+      assert_nil Shaka::T3Code.check_wip!({ 'thread' => 'Withheld' }, environment)
     end
   end
 

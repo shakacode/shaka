@@ -146,6 +146,22 @@ class CliDescriptionFoundRevisionsTest < Minitest::Test
     assert_includes published, Shaka::SkillsUsed::INSTALLED_NOTE
   end
 
+  def test_an_unnamed_source_does_not_start_git
+    skip 'The Git stand-in uses a POSIX shell' if Gem.win_platform?
+
+    stall_git
+    describe(record('source' => 'UNKNOWN', 'revision' => 'UNKNOWN'))
+
+    refute_path_exists File.join(@home, 'stalls')
+  end
+
+  def test_a_source_the_table_escapes_still_gets_its_revision
+    push
+    published, = describe(record('source' => 'example/skills/<folder>', 'revision' => 'UNKNOWN'))
+
+    assert_includes published, "| #{@first[0, 12]} (installed) |"
+  end
+
   def test_an_unpushed_commit_is_not_disclosed
     published, = describe(record('revision' => 'UNKNOWN'))
 

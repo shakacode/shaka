@@ -3,6 +3,7 @@
 require 'cgi'
 require_relative 'managed_region'
 require_relative 'provenance_history'
+require_relative 'skill_revisions'
 require_relative 'skills_used'
 require_relative 'text'
 require_relative 'timeline_steps'
@@ -21,18 +22,33 @@ module Shaka
 
     module_function
 
-    # The records' shape must already be valid; SkillsUsed checks it.
-    def resolve(pull, records)
+    # The records' shape must already be valid; SkillsUsed checks it. found lists revisions SkillRevisions read from
+    # installed copies, used only where the PR shows none.
+    def resolve(pull, records, found: nil)
+      records = records.map { |record| SkillRevisions.reported(record) }
       rows = published(pull)
-      return Result.new(records:, kept: []) if rows.empty?
-
       kept = []
       resolved = records.map do |record|
-        revision = revision_for(record, rows, records) if record['revision'] == UNKNOWN
-        revision ? record.merge('revision' => revision).tap { kept << it } : record
+        next record unless record['revision'] == UNKNOWN
+
+        revision = revision_for(record, rows, records)
+        next record.merge('revision' => revision).tap { kept << it } if revision
+
+        installed(record, found, records + table(pull))
       end
       Result.new(records: resolved, kept:)
     end
+
+    # The label stays when a later update keeps the revision, so the row never reads as the agent's account. A skill
+    # withheld in any row, here or on the PR, may hide this same commit.
+    def installed(record, found, entries)
+      match = Array(found).find { |row| row.slice('name', 'source') == record.slice('name', 'source') }
+      return record if match.nil? || entries.any? { |entry| withheld?(entry, record['name']) }
+
+      record.merge('revision' => "#{match['revision']} #{SkillsUsed::INSTALLED}")
+    end
+
+    def withheld?(entry, name) = entry['name'] == name && entry['revision'].to_s.strip == SkillRevisions::WITHHELD
 
     def note(pull, records)
       kept = resolve(pull, SkillsUsed.new(records).checked).kept
@@ -53,18 +69,20 @@ module Shaka
 
     # A fork author can edit the body, so a fork's rows are never carried, as with provenance. The generated
     # table follows the provenance marker, which skips an example of it quoted in the summary or evidence.
-    def published(pull)
-      return [] unless pull && TimelineSteps.same_repository?(pull)
+    def published(pull) = pull && TimelineSteps.same_repository?(pull) ? table(pull) : []
+
+    def table(pull)
+      return [] unless pull
 
       generated = Publishing.managed_region(pull['body']).to_s.split(ProvenanceHistory::PREFIX, 2)[1].to_s
       section = generated.split(HEADING, 2)[1].to_s
-      records(section.lstrip.lines(chomp: true).take_while { |line| line.start_with?('| ') })
+      rows(section.lstrip.lines(chomp: true).take_while { |line| line.start_with?('| ') })
     end
 
-    def records(table)
-      return [] if table.empty?
+    def rows(lines)
+      return [] if lines.empty?
 
-      header, _rule, *rows = table
+      header, _rule, *rows = lines
       columns = cells(header).map { |title| title == 'Skill' ? 'name' : title.downcase }
       rows.map { |row| columns.zip(cells(row)).to_h.slice(*COLUMNS) }
     end
@@ -75,6 +93,6 @@ module Shaka
           .map { |cell| CGI.unescapeHTML(PublicationText.table_cell_text(cell)) }
     end
 
-    private_class_method :revision_for, :uses, :published, :records, :cells
+    private_class_method :installed, :withheld?, :revision_for, :uses, :published, :table, :rows, :cells
   end
 end

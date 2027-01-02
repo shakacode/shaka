@@ -33,8 +33,8 @@ If `description` returns
 `skill_revisions`, compare the advice with what you loaded. Republish for a skill
 correction only if the recorded source or revision was wrong. Keep accurate
 records even if the installed copy has changed. For an `UNKNOWN` revision with a named
-source, Shaka publishes the installed checkout's commit, marked `(installed)`. Supply the
-revision yourself when you loaded a different one, or `WITHHELD` to hide it.
+source, Shaka publishes the installed checkout's commit, marked `(installed)`, when its files
+are unedited and pushed. Supply the revision yourself when you loaded a different one.
 
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as
@@ -50,7 +50,8 @@ evidence truth, procedural compliance, or completeness.
 When the task record is lost, load [skill recovery](skill-attribution-recovery.md)
 before starting a replacement list.
 
-Before publication, replace private names, sources, revisions, and contribution
-details with `Undisclosed private skill`, `UNKNOWN`, or a public-safe account of use.
-To remove a revision the PR already shows, supply `WITHHELD`; `UNKNOWN` keeps it.
+Before publication, replace private names, sources, and contribution details with
+`Undisclosed private skill`, `UNKNOWN`, or a public-safe account of use. Supply
+`WITHHELD` for a private revision or to remove one the PR already shows; `UNKNOWN`
+keeps that one or looks it up.
 Keep transcripts, private links, and local paths out of every public field.

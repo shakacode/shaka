@@ -47,7 +47,7 @@ module Shaka
     end
 
     def initialize(spec, path_redaction: nil, session: {})
-      @spec = spec
+      @spec = defined?(WipWords) ? WipWords.read_back(spec) : spec
       @path_redaction = path_redaction
       @session = session
     end

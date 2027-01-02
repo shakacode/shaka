@@ -225,11 +225,15 @@ class WipMetadataCarryOverTest < Minitest::Test
   end
 
   def test_cells_copied_from_a_published_note_read_as_unknown
-    copied = WIP.merge('owner' => 'Not available · Codex desktop · k7q2', 'thread' => 'Not available')
-    unknown = WIP.merge('owner' => 'UNKNOWN · Codex desktop · k7q2', 'thread' => 'UNKNOWN')
+    { 'UNKNOWN · Antigravity · k7q2' => 'Not available · Antigravity · k7q2', 'UNKNOWN' => 'Not available' }
+      .each do |supplied, shown|
+      unknown = render(WIP.merge('owner' => supplied, 'thread' => 'UNKNOWN'))
 
-    assert_equal render(unknown), render(copied)
-    assert_nil Shaka::Handoff::WipNote.problem(wrapped(render(copied)))
+      assert_includes unknown, "| Owner | #{shown} |"
+      assert_equal unknown, render(WIP.merge('owner' => shown, 'thread' => 'Not available'))
+      assert_equal supplied, Shaka::Handoff::WipNote.value(wrapped(unknown), 'owner')
+      assert_nil Shaka::Handoff::WipNote.problem(wrapped(unknown))
+    end
   end
 
   def test_a_takeover_under_a_new_tag_does_not_inherit_the_previous_chat_link

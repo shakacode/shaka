@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../wip_words'
 
 module Shaka
   # Identifies the orchestration host independently of its coding agent.
@@ -38,6 +39,7 @@ module Shaka
     def check_wip!(wip, env)
       return unless wip.is_a?(Hash) && env
 
+      wip = WipWords.read_back(wip)
       check_thread!(wip['thread'].to_s.strip, env)
       return unless active?(env)
 

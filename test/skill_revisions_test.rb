@@ -62,24 +62,31 @@ class SkillRevisionsTest < Minitest::Test
   end
 
   def test_an_unknown_revision_is_read_from_the_installed_copy_of_the_named_source
-    assert_equal [], found, 'a commit only this machine has'
     push
-    assert_equal [{ 'name' => 'council', 'source' => 'Example/skills', 'revision' => @first[0, 12] }],
-                 found('source' => 'Example/skills')
-    assert_equal [], found('source' => 'UNKNOWN')
+    expected = [{ 'name' => 'council', 'source' => 'Example/skills', 'revision' => @first[0, 12] }]
+
+    assert_equal expected, found('source' => 'Example/skills')
+    assert_equal expected, found('source' => 'Example/skills', 'revision' => 'f00 (installed)'), 'a copied label'
     assert_equal [], found('source' => 'other/skills')
     assert_equal [], found('revision' => 'WITHHELD')
   end
 
-  def test_an_edited_copy_or_copies_at_different_commits_leave_it_unknown
-    push
-    FileUtils.cp_r(@checkout, File.join(@home, 'tools/second'))
-    link('.claude/skills', File.join(@home, 'tools/second'))
-    assert_equal 1, found.size
-    write('council/SKILL.md', 'edited')
+  def test_a_commit_origin_does_not_hold_is_not_read
+    git('update-ref', 'refs/remotes/private/main', 'HEAD')
+
     assert_equal [], found
-    commit_all
+  end
+
+  def test_a_second_copy_that_may_be_the_one_used_leaves_it_unknown
     push
+    second = File.join(@home, 'tools/second')
+    FileUtils.cp_r(@checkout, second)
+    link('.claude/skills', second)
+    assert_equal 1, found.size
+
+    File.write(File.join(second, 'council/SKILL.md'), 'edited')
+    assert_equal [], found
+    FileUtils.rm_rf(File.join(second, '.git'))
     assert_equal [], found
   end
 

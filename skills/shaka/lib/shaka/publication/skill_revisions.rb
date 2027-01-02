@@ -15,6 +15,8 @@ module Shaka
     WITHHELD = 'WITHHELD'
     SHOWN = 12
     SOURCE = 'the installed skill comes from a different repository than source names'
+    UNREADABLE = 'Shaka could not tell which commit the installed copy came from, for example because it has local ' \
+                 'edits, an unpushed commit, or a second version'
     DIFFERS = 'the installed files do not match that revision, for example because line endings were ' \
               'converted, or Shaka could not read it'
     # A revision read from the installed copy for a use the agent reported without one.
@@ -27,14 +29,9 @@ module Shaka
       new(git:, home:).resolve(content)
     end
 
-    # The label stays with the revision when a later update keeps it, so the row never reads as the agent's account.
-    def self.fill(records, found)
-      records.map do |record|
-        match = Array(found).find { |row| row.slice('name', 'source') == record.slice('name', 'source') }
-        next record unless match && record['revision'] == UNKNOWN
-
-        record.merge('revision' => "#{match['revision']} #{SkillsUsed::INSTALLED}")
-      end
+    # Only Shaka writes the installed label, so a copied one reads as the unreported revision it marks.
+    def self.reported(record)
+      record['revision'].to_s.end_with?(" #{SkillsUsed::INSTALLED}") ? record.merge('revision' => UNKNOWN) : record
     end
 
     def self.within_limit(content, github, pull)
@@ -86,8 +83,14 @@ module Shaka
 
     # One check covers a skill reported for several phases.
     def identities(records)
-      Array(records).reject { |record| record['revision'] == WITHHELD || SkillsUsed.shaka?(record) }
+      Array(records).map { |record| self.class.reported(record) }.reject { |record| unchecked?(record) }
                     .map { |record| record.slice('name', 'source', 'revision') }.uniq
+    end
+
+    # Without a source there is nothing to look up, and WITHHELD hides a revision on purpose.
+    def unchecked?(record)
+      record['revision'] == WITHHELD || SkillsUsed.shaka?(record) ||
+        (record['revision'] == UNKNOWN && !InstalledSkill::SOURCE.match?(record['source'].to_s))
     end
 
     # A [name, source, revision] match, a note for the agent, or nil when no installed copy can be read.
@@ -104,11 +107,21 @@ module Shaka
       note(record, DIFFERS)
     end
 
-    # Copies at different commits leave the revision unknown, because either could be the one that was used.
+    # A copy Shaka cannot date, or two at different commits, leave the revision unknown: either could be the one used.
     def found(record, remaining)
-      copies = InstalledSkill.find(record['name'], git: @git, home: @home, remaining:)
-      commits = copies.select { |copy| copy.from?(record['source']) }.map(&:published_commit).uniq
-      Found.new(record['name'], record['source'], commits.first[0, SHOWN]) if commits.one? && commits.first
+      copies = possible_copies(record, remaining)
+      return if copies.empty?
+
+      commit, *others = copies.map(&:published_commit).uniq
+      return note(record, UNREADABLE) unless commit && others.empty?
+
+      Found.new(record['name'], record['source'], commit[0, SHOWN])
+    end
+
+    # The copies under this name, without those a checkout shows came from another repository.
+    def possible_copies(record, remaining)
+      InstalledSkill.copies(record['name'], git: @git, home: @home, remaining:)
+                    .reject { |copy| copy.repository && !copy.from?(record['source']) }
     end
 
     def note(record, problem) = record.merge('problem' => problem)

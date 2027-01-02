@@ -1974,7 +1974,7 @@ the schema default.
 - **Workspace** is the checkout path. It can reveal local directory names. With
   `false`, the description shows `REDACTED` in its place.
 - **Chat link** is the chat locator. It stays in WIP Details whatever this
-  setting says, and reads `UNKNOWN` when the host has no supported OS locator. A Claude Code
+  setting says, and reads `Not available` when the host has no supported OS locator. A Claude Code
   session link (`claude://claude.ai/epitaxy/local_` and a UUID) or Codex thread
   link (`codex://threads/` and a lowercase UUID) also leads the Shaka details fold
   as a copyable **Chat link** block. A [T3 Code](coding-agents.md#t3-code) thread link
@@ -2015,7 +2015,7 @@ whose thread ID is not the calling thread's, including an inner Codex link. Othe
 hosts can't publish a T3 Code link. The command can't
 check the environment ID, which T3 Code gives only to the agent. `UNKNOWN` is accepted
 unless the same owner already published the calling thread's link. An invalid alias, a
-machine's own name, and a thread id that is not a lowercase UUID stay `UNKNOWN`,
+machine's own name, and a thread id that is not a lowercase UUID show `Not available`,
 and the message omits those values. The note records each
 field as available, unavailable, withheld, or invalid, so a later handoff does not
 need the original session. Links from other hosts can have different access rules. Tell

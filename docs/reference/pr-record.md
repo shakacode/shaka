@@ -220,8 +220,8 @@ folder path, or establish which copy the agent loaded earlier.
 All rows stay in the table, including those skipped when time runs out.
 
 When the agent names a skill's source but reports its revision as `UNKNOWN`, Shaka looks it
-up in your installed copy and marks it `(installed)`. It does so only when the copy comes
-from that source, its files match the checked-out commit, and that commit has been pushed.
+up in your installed copy and marks it `(installed)`. It does so only when every copy it
+finds from that source holds the same pushed commit, without local edits.
 The mark is a reminder that the copy may have changed since the agent used the skill.
 
 If a later update reports `UNKNOWN` for a revision the PR already shows, Shaka keeps

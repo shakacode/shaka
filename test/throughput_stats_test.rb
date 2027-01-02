@@ -26,7 +26,7 @@ class ThroughputStatsTest < Minitest::Test
     short = { 'task_started_at' => START, 'ci_started_at' => START + 30 }
     assert_includes describe('UNKNOWN', timeline: short), 'Prompt to CI <1m'
     assert_includes describe('UNKNOWN', timeline: { 'task_started_at' => PUSH, 'ci_started_at' => START }),
-                    'Prompt to CI UNKNOWN'
+                    'Prompt to CI not available'
     assert_includes describe('UNKNOWN', timeline: { 'task_started_at' => START }), 'Prompt to CI pending'
   end
 

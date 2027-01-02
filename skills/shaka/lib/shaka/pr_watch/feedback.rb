@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../handoff/wip_note'
+require_relative '../wip_words'
 
 module Shaka
   class PrWatch
@@ -11,7 +12,8 @@ module Shaka
       def configure_feedback(settings)
         @baseline = settings[:baseline]
         @comments_only = settings[:comments_only]
-        @owner = settings[:owner]
+        # The agent passes the published Owner cell, which the note is read back from too.
+        @owner = settings[:owner] && WipWords.supplied(settings[:owner])
       end
 
       def observe_feedback

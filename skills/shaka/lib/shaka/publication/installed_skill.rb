@@ -26,11 +26,14 @@ module Shaka
     AS_COMMITTED = { 'GIT_NO_REPLACE_OBJECTS' => '1' }.freeze
 
     # Each distinct Git-backed copy the coding agents' personal skill folders hold under this name.
-    def self.find(name, git:, home:, remaining:)
+    def self.find(...) = copies(...).select(&:repository)
+
+    # Those and the copies no GitHub checkout holds.
+    def self.copies(name, git:, home:, remaining:)
       return [] unless name.is_a?(String) && NAME.match?(name)
 
       FOLDERS.filter_map { |folder| real_path(File.join(home, folder, name), remaining) }.uniq
-             .map { |path| new(path, git:, remaining:) }.select(&:repository)
+             .map { |path| new(path, git:, remaining:) }
     end
 
     def self.real_path(path, remaining)
@@ -65,11 +68,13 @@ module Shaka
       false
     end
 
-    # The checked-out commit, when it holds exactly these files and a remote branch contains it. A commit that
-    # exists only on this machine is not returned, because nobody else could look it up.
+    # The checked-out commit, when it holds exactly these files and a branch fetched from origin contains it. Another
+    # commit is not returned: nobody could look it up in the repository the revision is published for.
     def published_commit
+      return unless repository
+
       commit = answer('rev-parse', '--verify', '--quiet', 'HEAD^{commit}')
-      commit if same_at?(commit) && answer('rev-list', '-n1', '--count', commit, '--not', '--remotes') == '0'
+      commit if same_at?(commit) && answer('rev-list', '-n1', '--count', commit, '--not', '--remotes=origin') == '0'
     end
 
     private

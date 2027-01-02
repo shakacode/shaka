@@ -82,9 +82,9 @@ module Shaka
 
     def prompt(state)
       return (state[UNEXPLAINED] ? 'UNKNOWN' : 'not recorded') unless task_started?(state)
-      return state['t3'].nil? ? 'pending' : 'UNKNOWN' if state['t1'].nil?
+      return state['t3'].nil? ? 'pending' : UNAVAILABLE if state['t1'].nil?
 
-      interval(state['t0'], state['t1'])
+      shown_interval(state['t0'], state['t1'])
     end
 
     # Once merged, a ready time nobody recorded can no longer arrive.
