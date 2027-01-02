@@ -8,6 +8,8 @@ module Shaka
     class UsageSourceCheck
       include Check
 
+      CURSOR_HOOK_GUIDE = 'https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#cursor-stop-hook'
+
       def initialize(host:, system:)
         @host = host
         @system = system
@@ -62,7 +64,7 @@ module Shaka
       end
 
       def missing(reason)
-        failure(reason, 'Install the Cursor stop hook from the getting-started guide, start a new ' \
+        failure(reason, "Install the Cursor stop hook (#{CURSOR_HOOK_GUIDE}), start a new " \
                         'Agent chat, and confirm `shaka usage` can open a stop-hook file for this ' \
                         'conversation.')
       end
@@ -79,8 +81,8 @@ module Shaka
       def pending(reason)
         check('Usage source', 'degraded', "#{reason}; Cursor stop-hook usage is not readable yet",
               guidance: 'Expected until the first Cursor stop event for this chat. Refresh ' \
-                        '`shaka usage` after stop. Install the hook from the getting-started ' \
-                        'guide only if doctor still fails.')
+                        "`shaka usage` after stop. Install the hook (#{CURSOR_HOOK_GUIDE}) " \
+                        'only if doctor still fails.')
       end
 
       def incomplete(reason)

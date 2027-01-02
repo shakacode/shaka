@@ -9,7 +9,7 @@ for each agent you use. Each project keeps its own settings.
 | Antigravity | `/shaka` | Desktop app, IDE, or `agy` CLI; see [Antigravity setup](#antigravity) |
 | Codex | `$shaka` | Desktop app or CLI |
 | Claude Code | `/shaka` | Desktop app or CLI; on the web, see [cloud sessions](cloud-sessions.md#claude-code-on-the-web) |
-| Cursor | `/shaka` | Start a new Agent chat after installation |
+| Cursor | `/shaka` | Start a new Agent chat after installation; see [Cursor setup](#cursor) |
 | GitHub Copilot | `/shaka` | Copilot CLI or VS Code Agent chat; see [Copilot setup](#github-copilot) |
 | OpenCode | `/shaka` | Use the installed skill in a session; an optional launcher is available |
 | Pi | Load the installed Shaka skill | Uses Pi's existing permissions |
@@ -257,7 +257,65 @@ inside `handoff` is listed as owed work, as it is when the agent runs `handoff`
 itself. On other branches the hook makes no GitHub calls. Cloud sessions don't
 read `~/.claude/settings.json`, so the hook covers only local Claude Code chats.
 
-## Cursor usage-hook handoffs
+## Cursor
+
+Ask Cursor to install Shaka, then start a new Agent chat:
+
+```text
+Install Shaka from https://github.com/shakacode/shaka for Cursor
+```
+
+The installer links Shaka into `~/.cursor/skills`.
+
+### Cursor stop hook
+
+Cursor does not save token counts where Shaka can read them directly, so
+`/shaka doctor` fails the **Usage source** check until you install Shaka's stop
+hook. After each stop event, the hook saves aggregate token and model fields
+under `~/.cursor/shaka-usage` without storing prompt text, and fills the PR
+description's Cursor usage row once a turn finishes. See
+[usage and cost](reference/usage-and-cost.md) for what Cursor reports.
+
+Ask Cursor:
+
+```text
+Set up Shaka's Cursor stop hook in ~/.cursor/hooks.json, replacing any older Shaka stop hook while keeping unrelated hooks
+```
+
+Or add this entry to `~/.cursor/hooks.json`, keeping your other hooks:
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      {
+        "command": "skills/shaka/scripts/cursor-usage-hook"
+      }
+    ]
+  }
+}
+```
+
+On Windows, use `"command": "skills/shaka/scripts/cursor-usage-hook.cmd"`
+instead. Cursor cannot run the extensionless Unix launcher on Windows, and the
+`.cmd` launcher finds `ruby.exe` from your user or machine `PATH`.
+
+If `~/.cursor/hooks.json` already has a `stop` entry that runs `ruby` or
+`ruby.exe` directly on `skills/shaka/scripts/cursor-usage-hook`, replace that
+entry with the platform launcher above (`skills/shaka/scripts/cursor-usage-hook`
+on macOS or Linux, or `skills/shaka/scripts/cursor-usage-hook.cmd` on Windows)
+instead of keeping both. `skills/shaka/scripts/cursor-usage-hook` is now a Unix
+shell launcher, so passing it to `ruby` or `ruby.exe` fails and `/shaka doctor`
+reports the hook as missing. If you intentionally invoke Ruby directly on
+Windows, point `ruby.exe` at `skills/shaka/scripts/cursor_usage_hook.rb`.
+
+Start a new Agent chat after editing `~/.cursor/hooks.json`. User-level hooks
+run from `~/.cursor`, so the relative path reaches the installed skill. Until
+the first stop event finishes in a new chat, `/shaka doctor` reports
+**Usage source** as `DEGRADED` rather than `FAILED`.
+
+### Cursor usage-hook handoffs
 
 If the outgoing chat uses Shaka’s `cursor-usage-hook` in Grok Build desktop (formerly
 Cursor), verify on its machine that the chat will stay stopped, all its hook runs have

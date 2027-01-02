@@ -1,6 +1,35 @@
-#!/usr/bin/env ruby
-# frozen_string_literal: true
+#!/bin/sh
+# Starts Cursor's usage stop hook with Shaka's own Ruby, whatever Ruby the current project
+# or GUI host PATH selects. Matches skills/shaka/scripts/shaka: SHAKA_RUBY wins, then an
+# installed checkout or package uses the Ruby recorded by bin/install, and a source checkout
+# uses `ruby` from PATH. Ruby starts without RUBYLIB, RUBYOPT, or installed gems, and preloads
+# the version check, which older Rubies can parse before Ruby 3.4 code loads.
 
-require_relative '../lib/shaka/usage/cursor_usage'
+readlink=/usr/bin/readlink
+[ -x "$readlink" ] || readlink=/bin/readlink
+script=$0
+while [ -L "$script" ]; do
+  target=$("$readlink" "$script")
+  case $target in
+    /*) script=$target ;;
+    *)
+      case $script in
+        */*) script=${script%/*}/$target ;;
+        *) script=$target ;;
+      esac
+      ;;
+  esac
+done
+case $script in
+  */*) scripts=${script%/*} ;;
+  *) scripts=. ;;
+esac
+# Ruby looks up a relative -r path in its load path, so this must be absolute.
+scripts=$(CDPATH='' cd -- "$scripts" && pwd)
 
-exit Shaka::CursorUsage.persist($stdin.binmode.read)
+. "$scripts/ruby-bootstrap.sh"
+
+unset RUBYLIB
+exec "${ruby:-ruby}" --disable-gems --disable-rubyopt \
+  -r "$scripts/../lib/shaka/ruby_requirement.rb" \
+  "$scripts/cursor_usage_hook.rb" "$@"

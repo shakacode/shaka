@@ -191,6 +191,10 @@ class EvidenceRelevantCodeListTest < Minitest::Test
     assert_includes files, 'config/review-reassessment-prompt.md'
   end
 
+  def test_shared_launcher_bootstrap_counts_as_relevant
+    assert_includes Shaka::Evidence::RelevantCode.files, 'scripts/ruby-bootstrap.sh'
+  end
+
   # A new require from evidence or review code fails here until it is listed or classified,
   # so the fixed list cannot quietly let a result from changed review code bind.
   def test_every_file_evidence_and_review_code_requires_is_relevant_or_classified

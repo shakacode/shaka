@@ -21,7 +21,7 @@ class WindowsCursor < WindowsSession
   private
 
   def bom_payload
-    hook = File.join(root, 'skills/shaka/scripts/cursor-usage-hook')
+    hook = File.join(root, 'skills/shaka/scripts/cursor_usage_hook.rb')
     record_payload([RbConfig.ruby, '--disable-gems', hook], bom_bytes, nil)
   end
 
@@ -41,7 +41,7 @@ class WindowsCursor < WindowsSession
   def recognize_launcher
     require_subject 'shaka/doctor/cursor_stop_hook'
     cmd = 'skills/shaka/scripts/cursor-usage-hook.cmd'
-    quoted = '"C:\\Ruby34-x64\\bin\\ruby.exe" "skills\\shaka\\scripts\\cursor-usage-hook"'
+    quoted = '"C:\\Ruby34-x64\\bin\\ruby.exe" "skills\\shaka\\scripts\\cursor_usage_hook.rb"'
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'hooks.json')
       expect_installed(path, cmd, 'doctor ignores cursor-usage-hook.cmd')

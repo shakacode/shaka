@@ -217,8 +217,8 @@ Install into `~/.cursor/skills` and have the user start a new Agent chat to
 confirm discovery.
 The recorded trial did not discover the skill through `~/.agents/skills`.
 
-To save token usage, add this entry to the `stop` array in `~/.cursor/hooks.json`,
-preserving existing hooks:
+To save token usage, update the `stop` array in `~/.cursor/hooks.json`: replace any
+older Shaka `cursor-usage-hook` entry (or add it when absent), preserving unrelated hooks:
 
 ```json
 {

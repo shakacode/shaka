@@ -34,8 +34,22 @@ class CursorStopHookTest < Minitest::Test
     with_hooks('stop' => [{ 'command' => 'skills/shaka/scripts/cursor-usage-hook.cmd' }]) do |path|
       assert installed?(path)
     end
-    quoted = { 'stop' => [{ 'command' => '"C:\Ruby34-x64\bin\ruby.exe" "skills\shaka\scripts\cursor-usage-hook"' }] }
-    with_hooks(quoted) { |path| assert installed?(path) }
+    quoted = '"C:\Ruby34-x64\bin\ruby.exe" "skills\shaka\scripts\cursor_usage_hook.rb"'
+    with_hooks('stop' => [{ 'command' => quoted }]) { |path| assert installed?(path) }
+  end
+
+  def test_ruby_targeting_the_sh_wrapper_or_bare_rb_is_not_installed
+    sh_via_ruby = '"C:\Ruby34-x64\bin\ruby.exe" "skills\shaka\scripts\cursor-usage-hook"'
+    with_hooks('stop' => [{ 'command' => sh_via_ruby }]) { |path| refute installed?(path) }
+    bare_rb = 'skills/shaka/scripts/cursor_usage_hook.rb'
+    with_hooks('stop' => [{ 'command' => bare_rb }]) { |path| refute installed?(path) }
+  end
+
+  def test_legacy_ruby_hook_alongside_working_launcher_is_not_installed
+    legacy = { 'command' => '"C:\Ruby34-x64\bin\ruby.exe" "skills\shaka\scripts\cursor-usage-hook"' }
+    unrelated = { 'command' => 'my-other-hook' }
+    with_hooks('stop' => [legacy, HOOK, unrelated]) { |path| refute installed?(path) }
+    with_hooks('stop' => [HOOK, unrelated]) { |path| assert installed?(path) }
   end
 
   def test_a_command_that_only_mentions_the_hook_name_is_not_installed

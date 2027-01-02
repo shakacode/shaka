@@ -85,6 +85,8 @@ module AntigravityPluginTestSupport
   def install_real_launcher(root)
     FileUtils.cp(File.join(REPO_ROOT, 'plugin.json'), root)
     FileUtils.cp(File.join(REPO_ROOT, 'skills/shaka/scripts/shaka'), File.join(root, 'skills/shaka/scripts/shaka'))
+    FileUtils.cp(File.join(REPO_ROOT, 'skills/shaka/scripts/ruby-bootstrap.sh'),
+                 File.join(root, 'skills/shaka/scripts/ruby-bootstrap.sh'))
     entry = "require_relative '../lib/shaka/install/command'\n" \
             "exit Shaka::Install::Command.new(File.expand_path('../../..', __dir__)).run(ARGV.drop(1))\n"
     File.write(File.join(root, 'skills/shaka/scripts/shaka.rb'), entry)
