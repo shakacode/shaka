@@ -606,6 +606,61 @@ class OpencodeJournalCostTest < Minitest::Test
   end
 end
 
+class OpencodeCounterConflictCostTest < Minitest::Test
+  include OpencodeRecordedCostFixture
+
+  def test_token_conflict_with_sibling_keeps_all_usd_unknown_and_refuses_since_time
+    copies = [[tokens(100, 0, 20), 0.05], [tokens(200, 0, 20), :missing]]
+    [copies, copies.reverse].each do |(first_tokens, first_cost), (second_tokens, second_cost)|
+      Dir.mktmpdir do |directory|
+        file = write_export(directory, conflict_sibling_doc(first_tokens, first_cost, second_tokens, second_cost))
+        assert_markdown_and_json_unknown(file)
+        assert_journal_unknown(file)
+        assert_since_time_refused(file)
+      end
+    end
+  end
+
+  private
+
+  def conflict_sibling_doc(first_tokens, first_cost, second_tokens, second_cost)
+    clean = anthropic_message('resp-a', NEW_USER, tokens(400, 500, 100), cost: 0.12)
+    b1 = anthropic_message('resp-b', NEW_USER, first_tokens, model: 'claude-sonnet-5-5', cost: first_cost)
+    b2 = anthropic_message('resp-b', NEW_USER, second_tokens, model: 'claude-sonnet-5-5', cost: second_cost)
+    anthropic_document(clean, b1, b2)
+  end
+
+  def assert_markdown_and_json_unknown(file)
+    markdown = report('--host', 'opencode', '--file', file)
+    assert_metric markdown, 'USD estimate', 'UNKNOWN', 'UNKNOWN'
+    assert_metric markdown, 'Input', '400', 'UNKNOWN'
+    assert_includes markdown, 'Conflicting response copies'
+    assert_includes markdown, CONFLICT
+    refute_includes markdown, NOTE
+    data = JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json'))
+    assert_equal(%w[UNKNOWN UNKNOWN], data.fetch('columns').map { |column| column.fetch('usd') })
+  end
+
+  def assert_journal_unknown(file)
+    journal = Shaka::UsageJournal.new(OpencodeJournalCostTest::StubGitHub.new, identity: 'id')
+    usage = Shaka::Usage.new(host: 'opencode', files: [file], turns: [], all_turns: false,
+                             commit: COMMIT, contribution: 'implementation')
+    journal.publish(usage.response_records, event: 'commit')
+    detail = Shaka::UsageDetails.new('note' => '', 'records' => journal.collect.fetch('records')).detail
+    assert_equal 'UNKNOWN', detail.fetch('estimate')
+    assert_includes detail.fetch('body'), CONFLICT
+    refute_includes detail.fetch('body'), NOTE
+  end
+
+  def assert_since_time_refused(file)
+    _out, error, status = Open3.capture3(CLEAR, *COMMAND, 'usage', '--host', 'opencode', '--file', file,
+                                         '--commit', COMMIT, '--contribution', 'implementation',
+                                         '--since-time', '2026-09-17T15:51:32.000Z')
+    refute_predicate status, :success?
+    assert_includes error, '--since-time cannot scope incomplete native sources.'
+  end
+end
+
 module OpencodeV2UsageFixture
   include OpencodeUsageFixture
 

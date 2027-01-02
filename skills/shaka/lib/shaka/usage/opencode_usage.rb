@@ -41,9 +41,12 @@ module Shaka
     end
 
     def resolve_conflict(previous, record)
-      return super unless cost_only_conflict?(previous, record)
-
-      previous['usage'] = previous['usage'].merge('native_cost_usd' => nil, 'cost_conflict' => true)
+      if cost_only_conflict?(previous, record)
+        previous['usage'] = previous['usage'].merge('native_cost_usd' => nil, 'cost_conflict' => true)
+      else
+        super
+        previous['usage'] = { 'native_cost_usd' => nil, 'native_cost_source' => 'opencode', 'cost_conflict' => true }
+      end
     end
 
     def cost_only_conflict?(previous, record)

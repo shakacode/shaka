@@ -114,7 +114,7 @@ charge uncached input, cache reads, and cache writes separately. A one-hour
 cache write costs more than a five-minute write. Supported fast-mode
 responses use their published fast-mode rates. Standard-speed responses use
 standard rates. Fast-mode responses without a published rate remain unpriced. Pi uses its recorded nominal USD instead of repricing it.
-OpenCode uses the sum of its per-message recorded estimated USD when every selected response carries a numeric cost; otherwise USD remains UNKNOWN.
+OpenCode uses the sum of its per-message recorded estimated USD when every selected response carries readable token counters and a numeric cost; otherwise USD remains UNKNOWN.
 Antigravity estimates for Gemini models use Google's Gemini API list prices, which
 charge uncached input, cache reads, and output separately; output includes thinking.
 When Google has announced a price change, each response uses the price on its date.
