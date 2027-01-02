@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require 'shellwords'
-require 'shaka/install/release_checkout'
 require_relative 'official_install_support'
+require 'shaka/install/release_checkout'
 
 # Runs the real installer and `install --status` against a fixture remote in a temporary HOME.
 module InstallScenarioSupport

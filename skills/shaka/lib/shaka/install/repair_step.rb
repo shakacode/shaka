@@ -79,7 +79,7 @@ module Shaka
         staged = "#{link}.shaka-repair-#{Process.pid}"
         File.symlink(target, staged)
         begin
-          LinkReplacement.replace(staged, link)
+          LinkReplacement.replace(staged, link, windows: @windows)
         ensure
           File.unlink(staged) if File.symlink?(staged)
         end

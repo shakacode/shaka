@@ -1,17 +1,19 @@
 # frozen_string_literal: true
 
+require_relative '../executable_file'
+
 module Shaka
   module Install
-    # Replaces a symlink with a staged one. Tries atomic File.rename first; Windows refuses a
-    # rename over a link to a folder, so falls back to removing the old link and restoring it if
-    # the rename still fails.
+    # Replaces a symlink with a staged one. Tries atomic File.rename first; on Windows, where
+    # renaming over a link to a folder fails, falls back to removing the old link and restoring
+    # it if the rename still fails.
     module LinkReplacement
       module_function
 
-      def replace(staged, link)
+      def replace(staged, link, windows: ExecutableFile.windows?)
         File.rename(staged, link)
       rescue SystemCallError
-        raise unless File.symlink?(link)
+        raise unless windows && File.symlink?(link)
 
         swap(staged, link)
       end

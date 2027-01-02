@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require 'shaka/executable_file'
 require_relative 'install_repair_support'
 require_relative 'support/in_process_installer'
+require 'shaka/executable_file'
 
 # `install --repair` runs the steps status names for the states it may change. Each test builds a state
 # from a local remote, repairs it, checks the result, and repairs again to prove nothing changes.

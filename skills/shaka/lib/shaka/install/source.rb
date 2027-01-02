@@ -2,14 +2,16 @@
 
 require 'open3'
 require 'uri'
-require_relative '../executable_file'
 require_relative 'checkout_git'
+require_relative 'revision_check'
 require_relative 'version'
 
 module Shaka
   module Install
     # Records where copied skills came from; see install/README.md.
     class Source
+      include RevisionCheck
+
       def initialize(root, names, tree)
         @root = root
         @names = names
@@ -23,21 +25,14 @@ module Shaka
 
       def identity(hash)
         revision = git('rev-parse', '--verify', 'HEAD') if git('rev-parse', '--show-toplevel') == @root
-        exact = exact_revision?(revision)
+        @mismatch = revision_mismatch(revision)
+        exact = @mismatch.nil?
         { 'kind' => exact ? 'revision' : 'development', 'repository' => remote,
           'revision' => exact ? revision : nil, 'base_revision' => exact ? nil : revision,
           'content_sha256' => hash }
       end
 
       private
-
-      def exact_revision?(revision)
-        return false unless revision
-
-        tracked = revision_files
-        tracked && tracked.keys.sort == selected_files.sort && tracked_directories?(tracked) &&
-          clean? && matching_blobs?(tracked)
-      end
 
       def git(*) = git_raw(*)&.strip
 
@@ -66,46 +61,8 @@ module Shaka
         paths.map { |path| path.delete_prefix("#{@root}/") }
       end
 
-      def tracked_directories?(tracked)
-        return false unless @names.all? { |name| tracked.keys.any? { |path| path.start_with?("skills/#{name}/") } }
-
-        selected_directories.all? do |directory|
-          relative = directory.delete_prefix("#{@root}/")
-          tracked.keys.any? { |path| path.start_with?("#{relative}/") }
-        end
-      end
-
       def selected_directories
         @names.flat_map { |name| @tree.entries(@root, name).select { |path| File.directory?(path) } }
-      end
-
-      def matching_blobs?(tracked)
-        return false unless matching_modes?(tracked)
-
-        tracked.each_slice(100).all? { |batch| matching_blob_batch?(batch) }
-      end
-
-      # Windows reports no execute bit for an extensionless file, so there only the blob and the
-      # writable check can tell a changed file from the revision. Only the execute bit is waived, not a
-      # symlink or submodule entry that Git wrote out as a plain file.
-      def matching_modes?(tracked, windows: ExecutableFile.windows?)
-        tracked.all? do |path, (mode, _object)|
-          actual = File.join(@root, path)
-          file_mode = File.stat(actual).mode
-          expected_mode = file_mode.anybits?(0o100) ? '100755' : '100644'
-          file_mode.nobits?(0o002) && (mode == expected_mode || (windows && %w[100644 100755].include?(mode)))
-        end
-      end
-
-      def matching_blob_batch?(batch)
-        paths = batch.map { |path,| File.join(@root, path) }
-        hashes = git_raw('hash-object', '--no-filters', '--', *paths)&.lines&.map(&:strip)
-        hashes == batch.map { |_path, (_mode, object)| object }
-      end
-
-      def clean?
-        git('status', '--porcelain', '--untracked-files=all', '--',
-            *@names.map { |name| "skills/#{name}" }) == ''
       end
 
       def remote

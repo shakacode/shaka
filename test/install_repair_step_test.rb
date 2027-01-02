@@ -171,7 +171,7 @@ class InstallRepairStepLinkTest < Minitest::Test
     File.symlink(File.join(old_pkg, 'skills/shaka'), link)
     linker = Shaka::Install::Links.new(skills, File.join(@directory, 'managed'), old_pkg, ['shaka'])
 
-    capture_io { failing(:rename, 1, Errno::EACCES) { linker.switch_locked(new_pkg) } }
+    capture_io { with_windows(true) { failing(:rename, 1, Errno::EACCES) { linker.switch_locked(new_pkg) } } }
     assert_equal File.join(new_pkg, 'skills/shaka'), File.readlink(link)
   end
 
@@ -182,9 +182,23 @@ class InstallRepairStepLinkTest < Minitest::Test
     File.symlink(original, link)
     linker = Shaka::Install::Links.new(skills, File.join(@directory, 'managed'), old_pkg, ['shaka'])
 
-    assert_raises(Errno::EACCES) { failing(:rename, Float::INFINITY, Errno::EACCES) { linker.switch_locked(new_pkg) } }
+    assert_raises(Errno::EACCES) do
+      with_windows(true) { failing(:rename, Float::INFINITY, Errno::EACCES) { linker.switch_locked(new_pkg) } }
+    end
     assert_equal original, File.readlink(link)
     assert_equal ['shaka'], Dir.children(skills)
+  end
+
+  def test_link_replacement_keeps_posix_atomic_without_unlinking
+    link = old_link
+    staged = File.join(@directory, 'staged-posix').tap { File.symlink(@new, it) }
+    unlinked = recording_unlinks do
+      assert_raises(Errno::EACCES) do
+        failing(:rename, 1, Errno::EACCES) { Shaka::Install::LinkReplacement.replace(staged, link, windows: false) }
+      end
+    end
+    refute_includes unlinked, link
+    assert_equal @old, File.readlink(link)
   end
 
   def test_link_replacement_never_unlinks_a_real_directory
@@ -192,7 +206,7 @@ class InstallRepairStepLinkTest < Minitest::Test
     staged = File.join(@directory, 'staged-link').tap { File.symlink(@new, it) }
 
     assert_raises(Errno::EACCES) do
-      failing(:rename, 1, Errno::EACCES) { Shaka::Install::LinkReplacement.replace(staged, folder) }
+      failing(:rename, 1, Errno::EACCES) { Shaka::Install::LinkReplacement.replace(staged, folder, windows: true) }
     end
     assert File.directory?(folder)
     refute File.symlink?(folder)
@@ -207,6 +221,24 @@ class InstallRepairStepLinkTest < Minitest::Test
     yield
   ensure
     File.define_singleton_method(name, original)
+  end
+
+  def with_windows(value)
+    original = Shaka::ExecutableFile.method(:windows?)
+    Shaka::ExecutableFile.define_singleton_method(:windows?) { value }
+    yield
+  ensure
+    Shaka::ExecutableFile.define_singleton_method(:windows?, original)
+  end
+
+  def recording_unlinks
+    paths = []
+    original = File.method(:unlink)
+    File.define_singleton_method(:unlink) { |*args| paths.concat(args) && original.call(*args) }
+    yield
+    paths
+  ensure
+    File.define_singleton_method(:unlink, original)
   end
 
   def link_packages
@@ -284,6 +316,7 @@ class InstallWindowsLineEndingTest < Minitest::Test
     File.binwrite(File.join(repo, 'skills/shaka/scripts/shaka'), "#!/usr/bin/env ruby\n")
     File.chmod(0o755, File.join(repo, 'skills/shaka/scripts/shaka'))
     File.binwrite(File.join(repo, 'skills/shaka/scripts/shaka.rb'), '')
+    File.binwrite(File.join(repo, 'skills/shaka/lib/shaka/ruby_requirement.rb'), '')
     File.binwrite(File.join(repo, 'skills/shaka/lib/shaka/version.rb'), "module Shaka\n  VERSION = '1.0.0'\nend\n")
   end
 
