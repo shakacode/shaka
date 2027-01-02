@@ -110,7 +110,7 @@ module Shaka
     class RiskReplayState
       include RiskReplayFiles
 
-      attr_reader :plan, :records
+      attr_reader :plan, :records, :budget
 
       def initialize(directory)
         @directory = directory

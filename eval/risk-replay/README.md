@@ -134,7 +134,8 @@ eval/bin/risk-replay-score --state BATCH_A --state BATCH_B
 ```
 
 The scorer checks the bank and each selected packet. Batches must agree on
-tools, rubrics, rate card, reviewer, effort, arms, policy and repeat count. Duplicate records
+the saved budget directory, PR number, cap, tools, rubrics, rate card, reviewer,
+effort, arms, policy and repeat count. Scoring needs no access to the budget directory. Duplicate records
 or two completed ratings for the same case, arm and repeat stop scoring.
 
 `complete` covers the union of the supplied case selections. Check `omitted_cases`

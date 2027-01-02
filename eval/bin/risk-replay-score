@@ -56,6 +56,14 @@ def combine(batches, rows, digest)
   plans.first.merge('cases' => ids)
 end
 
+def check_batches(batches)
+  batches.each { |state| Shaka::Evaluation::RiskReplayRecords.pinned!(state.plan) }
+  budgets = batches.map(&:budget).uniq
+  return if budgets.size == 1 && budgets.first.is_a?(Hash) && %w[budget scope cap].all? { |key| budgets.first[key] }
+
+  raise ArgumentError, 'Joint scoring requires the same budget directory, PR and cap'
+end
+
 def check_inputs(plan, rows, digest)
   raise ArgumentError, 'Changed since this replay: case file' unless plan.fetch('case_file') == digest
 
@@ -75,7 +83,7 @@ end
 begin
   parsed = options
   batches = parsed.fetch(:states).map { |directory| batch(directory) }
-  batches.each { |state| Shaka::Evaluation::RiskReplayRecords.pinned!(state.plan) } if batches.size > 1
+  check_batches(batches) if batches.size > 1
   ids = batches.flat_map { |state| state.records.keys }
   raise ArgumentError, 'Duplicate replay record' unless ids.uniq.size == ids.size
 
