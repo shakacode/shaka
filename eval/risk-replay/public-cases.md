@@ -82,12 +82,12 @@ the holdout across the sample without using ratings. Related PRs can cross the s
 Report #1815 separately because it changes the replay itself. Never tune on that
 example or on the holdout.
 
-For a later, separately approved run, I propose this rule. Fix both arms, repeat count
-and cost ceiling first. Stop on an incomplete comparison or exhausted budget and
-report missing results as unknown. Before opening the holdout, have maintainers
-check every downward move and every new pass at either threshold. Stop if any
-would skip necessary review or remains unresolved. Apply the same rule once on
-the holdout. A failure there needs fresh evaluation cases before another attempt.
-Report changes in ratings and gate passes separately. No share of High ratings
-counts as success. A clean result here leaves other repositories and changes
-to automatic merging unevaluated.
+For a later, separately approved run, fix both arms, repeat count and cost ceiling
+first. Stop on incomplete results or exhausted budget and report missing results
+as unknown. I propose that maintainers check every downward move and every case
+where `candidate_passes` exceeds `baseline_passes` at either threshold. Going from
+one pass in three to three in three needs review even when `newly_passes` says no.
+Stop before the holdout if any change would skip necessary review or remains
+unresolved. Apply the rule once on the holdout. A failure there needs fresh cases
+before another attempt. Report ratings and gate passes separately. No share of High
+ratings counts as success. This sample cannot establish safety in other repositories.
