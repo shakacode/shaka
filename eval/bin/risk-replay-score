@@ -58,8 +58,7 @@ end
 
 def check_batches(batches)
   batches.each { |state| Shaka::Evaluation::RiskReplayRecords.pinned!(state.plan) }
-  budgets = batches.map(&:budget).uniq
-  return if budgets.size == 1 && budgets.first.is_a?(Hash) && %w[budget scope cap].all? { |key| budgets.first[key] }
+  return if batches.map(&:budget_id).uniq.one?
 
   raise ArgumentError, 'Joint scoring requires the same budget directory, PR and cap'
 end

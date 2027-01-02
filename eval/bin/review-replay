@@ -99,22 +99,17 @@ end
 
 def validate_budget(options)
   options[:scope] = options[:pr]
-  options[:limits] = { 'monthly' => 200, 'nightly' => 5, 'pr' => 15 }
-  validate_budget_scope(options)
+  raise ArgumentError, 'Supply the reviewer-change PR number and a positive --cap' unless budget_scope?(options)
 
   directory = File.realpath(options.fetch(:budget) { raise ArgumentError, 'Supply the shared --budget directory' })
   raise ArgumentError, 'Use a private budget directory outside Git checkouts' unless private_directory?(directory)
 
   options[:budget] = directory
+  options[:limits] = { 'monthly' => 200, 'nightly' => 5, 'pr' => 15 }
 end
 
-# Reject an invalid cap before a risk replay pins it in the state directory.
-def validate_budget_scope(options)
-  cap = Shaka::Evaluation::BudgetLimits.amount(options[:cap]) if options[:cap]
-  unless options[:pr]&.match?(/\A[1-9]\d*\z/) && cap&.positive?
-    raise ArgumentError, 'Supply the reviewer-change PR number and a positive --cap'
-  end
-  raise ArgumentError, 'Requested cap exceeds configured maximum' if cap > options[:limits].fetch('pr')
+def budget_scope?(options)
+  options[:pr]&.match?(/\A[1-9]\d*\z/) && options[:cap] && Shaka::Evaluation::BudgetLimits.amount(options[:cap]).positive?
 end
 
 def validate_arms(arms)

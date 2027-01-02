@@ -95,6 +95,10 @@ and cap across batches. Two arms take `2 × cases × repeats` calls before retri
 Batching cannot extend the $15 per PR or $200 monthly limit. One last call can
 cross the cap.
 
+If validation rejects a new run before its first reservation, correct the command
+and start again in the same directory. The first reservation writes `comparison.jsonl`
+before the ledger records a start.
+
 The first call without a rating stops the run. After checking the cause, add
 `--resume` to the same command without `--preview`. The runner skips each completed
 case, arm and repeat, including an explicit `unknown` rating. It retries a settled

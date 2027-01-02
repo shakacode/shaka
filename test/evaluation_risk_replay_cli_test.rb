@@ -104,10 +104,10 @@ module RiskReplayCLI
     Open3.capture3(environment.merge(env), RbConfig.ruby, File.join(@source, 'eval/bin', command), *, chdir: @source)
   end
 
-  def replay(*, state: @state, **env)
+  def replay(*, state: @state, comparison: ['--candidate-rubric', @rubric], **env)
     cli('review-replay', '--checkpoint-risk', '--helper', @helper, '--reviewer', 'anthropic/claude',
         '--criteria', @base, '--baseline-model', MODEL, '--candidate-model', MODEL, '--effort', 'medium',
-        '--state', state, '--budget', @budget, '--pr', '1', '--cap', '15', '--candidate-rubric', @rubric, *,
+        '--state', state, '--budget', @budget, '--pr', '1', '--cap', '15', *comparison, *,
         'TEST_STATE' => state, 'ANTHROPIC_BASE_URL' => 'dummy', 'OPENAI_BASE_URL' => 'dummy', **env)
   end
 
@@ -355,18 +355,21 @@ end
 class EvaluationRiskReplayBudgetTest < Minitest::Test
   include RiskReplayCLI
 
-  def test_invalid_cap_can_be_corrected_without_changing_state_directories
+  def test_rejected_arguments_can_be_corrected_without_changing_state_directories
     refused(replay('--case', 'a', '--cap', '16'), /exceeds configured maximum/)
+    refused(replay('--case', 'a', comparison: ['--candidate-criteria', @head]), /same repository settings/)
     refute_path_exists File.join(@state, 'comparison.jsonl')
     refute_path_exists File.join(@budget, 'budget.jsonl')
     refute_path_exists trace
     succeeded replay('--case', 'a')
+    succeeded replay('--case', 'a', '--resume', '--cap', '15.00')
+    assert_equal 4, events.size
   end
 
   def test_joint_scoring_requires_the_same_budget_even_offline
     succeeded replay('--case', 'a')
     other = Dir.mktmpdir('batch', @home)
-    succeeded replay('--case', 'b', state: other)
+    succeeded replay('--case', 'b', '--cap', '15.00', state: other)
     mismatches = [%w[--pr 2], %w[--cap 10], ['--budget', Dir.mktmpdir('ledger', @home)]].map do |args|
       separate_batch(args)
     end

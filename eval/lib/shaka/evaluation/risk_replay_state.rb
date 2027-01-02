@@ -73,6 +73,15 @@ module Shaka
         end
       end
 
+      def read(recover: false)
+        @plan, @budget, @slots, @digests, @next_id = JSON.parse(File.binread(@journal)) if File.exist?(@journal)
+        @actual = {}
+        files.each { |name| load_record(name) }
+        check_inventory(recover) if @digests
+
+        self
+      end
+
       def write_record(id, bytes)
         path = File.join(@directory, "#{id}.json")
         raise IOError, 'Duplicate replay record' if File.exist?(path)
@@ -110,7 +119,12 @@ module Shaka
     class RiskReplayState
       include RiskReplayFiles
 
-      attr_reader :plan, :records, :budget
+      attr_reader :plan, :records
+
+      def budget_id(budget = @budget)
+        directory, scope, cap = Hash(budget).fetch_values('budget', 'scope', 'cap')
+        [directory, scope, BudgetLimits.amount(cap)]
+      end
 
       def initialize(directory)
         @directory = directory
@@ -149,15 +163,6 @@ module Shaka
         digest
       end
 
-      def read(recover: false)
-        @plan, @budget, @slots, @digests, @next_id = JSON.parse(File.binread(@journal)) if File.exist?(@journal)
-        @actual = {}
-        files.each { |name| load_record(name) }
-        check_inventory(recover) if @digests
-
-        self
-      end
-
       def checked_records(rows)
         raise ArgumentError, 'Invalid arms' unless @plan.fetch('arms').keys.sort == %w[baseline candidate]
         raise ArgumentError, 'Invalid repeats' unless (1..5).to_a.include?(@plan.fetch('repeats'))
@@ -168,6 +173,7 @@ module Shaka
 
       private
 
+      # The first reservation persists the plan and slot together, before the ledger start.
       def create(current, budget)
         raise ArgumentError, 'Use a new state directory or --resume' if File.exist?(@journal) || files.any?
 
@@ -176,7 +182,6 @@ module Shaka
         @next_id = SecureRandom.uuid
         @slots = {}
         @digests = {}
-        persist
       end
 
       def check_inventory(recover)
@@ -205,7 +210,7 @@ module Shaka
         read(recover: true)
         raise ArgumentError, 'CLI version changed during review' if @records.values.any? { |r| r['unresolved'] }
 
-        unless @digests && @budget == budget && @plan.except('invocation') == current.except('invocation')
+        unless @digests && budget_id == budget_id(budget) && @plan.except('invocation') == current.except('invocation')
           raise ArgumentError, 'Resume requires the original comparison and budget'
         end
 
