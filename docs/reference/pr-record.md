@@ -217,8 +217,13 @@ two-second budget. The line under the table lists locally resolved revisions who
 files matched at least one installed copy. It names the checkout’s configured
 origin. Shaka doesn’t check whether GitHub hosts the commit, verify a reported
 folder path, or establish which copy the agent loaded earlier.
-Shaka skips `UNKNOWN` revisions. All rows stay in the table, including those
-skipped when time runs out.
+All rows stay in the table, including those skipped when time runs out.
+
+When the agent names a skill's source but reports its revision as `UNKNOWN`, Shaka looks it
+up in your installed copy and marks it `(installed)`. It does so only when every copy it
+finds from that source holds the same commit, without local edits, and GitHub shows that
+commit on the source's default branch. Otherwise the agent is told why.
+The mark is a reminder that the copy may have changed since the agent used the skill.
 
 If a later update reports `UNKNOWN` for a revision the PR already shows, Shaka keeps
 the published revision when the skill, source, and phase match. If either list has that

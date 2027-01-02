@@ -6,6 +6,7 @@ require 'shaka/publication/publication'
 # A home whose coding agents load the council skill through links into a Git checkout.
 module SkillRevisionsSupport
   MATCHED = Shaka::SkillRevisions::MATCHED
+  FOUND = Shaka::SkillRevisions::FOUND
 
   def setup
     @home = File.realpath(Dir.mktmpdir)

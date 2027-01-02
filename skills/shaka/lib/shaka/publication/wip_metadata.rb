@@ -10,6 +10,8 @@ module Shaka
   class WipMetadata
     FIELDS = WipSession::FIELDS
     DISPOSITIONS = %w[available unavailable withheld invalid].freeze
+    # Why a field reads UNKNOWN. The cell keeps that word, because every check and older install compares it.
+    REASONS = { 'withheld' => 'withheld', 'unavailable' => 'not available', 'invalid' => 'not publishable' }.freeze
     PREFIX = '<!-- shaka:wip-metadata '
     MARK = /#{Regexp.escape(PREFIX)}(.*?) -->/
     LABELS = { 'alias' => 'machine alias', 'host' => 'host', 'tag' => 'owner tag', 'thread' => 'chat link' }.freeze
@@ -18,7 +20,7 @@ module Shaka
 
     def self.record(owner, thread, **session)
       dispositions = WipSession.new(owner, thread, session).dispositions
-      "#{line(dispositions)}\n\n#{marker(dispositions)}"
+      [line(dispositions), marker(dispositions)].compact.join("\n\n")
     end
 
     def self.handoff_problem(note, owner:, thread:)
@@ -33,7 +35,11 @@ module Shaka
     def self.marker(dispositions) = "#{PREFIX}#{JSON.generate(dispositions)} -->"
 
     def self.line(dispositions)
-      "Collection: #{FIELDS.map { |field| "#{field} #{dispositions.fetch(field)}" }.join('; ')}."
+      missing = FIELDS.filter_map do |field|
+        reason = REASONS[dispositions.fetch(field)]
+        "#{LABELS.fetch(field)} #{reason}" if reason
+      end
+      "UNKNOWN above: #{missing.join('; ')}." if missing.any?
     end
 
     def self.packet_from(note)

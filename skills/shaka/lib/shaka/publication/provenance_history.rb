@@ -136,7 +136,8 @@ module Shaka
 
     def table(entries)
       rows = entries.map do |entry|
-        "| `#{entry['head'][0, 7]}` | #{entry['workflow']} | #{ROUTES.map { |route| entry[route] }.join(' | ')} |"
+        routes = ROUTES.map { |route| ExecutionProvenance.shown(entry[route]) }
+        "| `#{entry['head'][0, 7]}` | #{entry['workflow']} | #{routes.join(' | ')} |"
       end
       ['| Head | Shaka skill version | User-requested model / effort | ' \
        'Recommended model / effort | Active model / effort |',

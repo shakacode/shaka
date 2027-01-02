@@ -17,7 +17,14 @@ module Shaka
     TASK_PATHS = { 'issue' => 'issues', 'pull_request' => 'pull' }.freeze
     REQUESTED_FIELDS = %w[requested_model requested_effort].freeze
     NOT_SPECIFIED = 'Not specified'
+    NOT_RECORDED = 'Not recorded'
     SAFE_VALUE = /\A(?:UNKNOWN|[A-Za-z0-9][A-Za-z0-9._:-]{0,79})\z/
+
+    # A recorded route as readers see it. The history marker and every comparison keep UNKNOWN.
+    def self.shown(route)
+      parts = route.split(' / ', -1).map { |part| part == 'UNKNOWN' ? NOT_RECORDED : part }
+      parts.uniq == [NOT_RECORDED] ? NOT_RECORDED : parts.join(' / ')
+    end
 
     def initialize(spec, workflow_version: nil, pull: nil)
       @spec = spec
@@ -60,10 +67,10 @@ module Shaka
       [
         ['Task source', task(values.fetch('task_source'))],
         ['Shaka skill version', @workflow_version.markdown],
-        (['User-requested model / effort', route(values, 'requested')] unless
+        (['User-requested model / effort', shown(values, 'requested')] unless
           REQUESTED_FIELDS.all? { |field| values.fetch(field).nil? }),
-        ['Recommended model / effort', route(values, 'recommended')],
-        ['Active model / effort', route(values, 'active')]
+        ['Recommended model / effort', shown(values, 'recommended')],
+        ['Active model / effort', shown(values, 'active')]
       ].compact
     end
 
@@ -121,6 +128,8 @@ module Shaka
     end
 
     def valid?(value) = value.is_a?(String) && value.match?(SAFE_VALUE)
+
+    def shown(values, name) = self.class.shown(route(values, name))
 
     def route(values, name)
       parts = %w[model effort].map { |setting| values.fetch("#{name}_#{setting}") }

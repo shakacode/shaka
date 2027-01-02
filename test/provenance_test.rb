@@ -61,7 +61,8 @@ class ExecutionProvenanceTest < Minitest::Test
       spec = PUBLIC_PROVENANCE.merge('requested_model' => model, 'requested_effort' => effort)
       provenance = Shaka::ExecutionProvenance.new(spec)
       assert_equal expected, provenance.entry.fetch('requested')
-      assert_includes provenance.detail.fetch('body'), "| User-requested model / effort | #{expected} |"
+      shown = expected == 'UNKNOWN / UNKNOWN' ? 'Not recorded' : expected.sub('UNKNOWN', 'Not recorded')
+      assert_includes provenance.detail.fetch('body'), "| User-requested model / effort | #{shown} |"
     end
   end
 

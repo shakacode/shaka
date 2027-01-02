@@ -99,7 +99,7 @@ class PublicationRegressionTest < Minitest::Test
     timeline = { 'opened' => Time.utc(2026, 10, 18, 8), 'merged' => Time.utc(2026, 10, 18, 9), 'labels' => [] }
     rendered = Shaka::Publication.description(description_content, nil, nil, nil, timeline)
     assert_operator rendered.index('<summary>Usage'), :<, rendered.index('<summary>Timings · 1h 0m between checkpoints')
-    intervals = '**This head:** Prompt to CI not recorded · CI to ready UNKNOWN · Ready to merged UNKNOWN'
+    intervals = '**This head:** Prompt to CI not recorded · CI to ready not recorded · Ready to merged not recorded'
     assert_includes rendered, "#{intervals}\n\n**Totals:** 1h 0m"
     refute_includes Shaka::Publication.description(description_content), '<summary>Timings'
   end
@@ -496,7 +496,7 @@ class PublicationWipDetailsTest < Minitest::Test
     lines = note.lines.map(&:chomp)
     assert_equal ['| Field | Value |', '| --- | --- |'], lines.first(2)
     assert_equal Shaka::WipDetails::FIELDS.values, wip_labels(lines)
-    assert_includes note, 'Collection: alias available; host available; tag available; thread unavailable.'
+    assert_includes note, 'UNKNOWN above: chat link not available.'
     assert_includes lines, '| Chat link | UNKNOWN |'
     assert_includes lines, '| Workspace | Withheld: settings not read; rerun description with --ref |'
     assert_includes lines, '| Stopped because | paused |'

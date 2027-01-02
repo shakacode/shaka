@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'cgi'
+require_relative 'installed_skill'
 require_relative 'managed_region'
 require_relative 'provenance_history'
 require_relative 'skills_used'
@@ -12,6 +13,7 @@ module Shaka
   # the list at every publication, and a summarized chat had erased revisions published earlier (issue #1797).
   module KeptSkillRevisions
     UNKNOWN = 'UNKNOWN'
+    WITHHELD = 'WITHHELD'
     USE = %w[name source phase].freeze
     COLUMNS = %w[name source revision phase].freeze
     HEADING = "<summary>#{SkillsUsed::SUMMARY}</summary>".freeze
@@ -21,17 +23,47 @@ module Shaka
 
     module_function
 
-    # The records' shape must already be valid; SkillsUsed checks it.
-    def resolve(pull, records)
+    # The records' shape must already be valid; SkillsUsed checks it. found lists what InstalledRevisions read.
+    def resolve(pull, records, found: nil)
+      records = records.map { |record| SkillsUsed.reported(record) }
       rows = published(pull)
-      return Result.new(records:, kept: []) if rows.empty?
-
+      open = unresolved(pull, records)
       kept = []
       resolved = records.map do |record|
         revision = revision_for(record, rows, records) if record['revision'] == UNKNOWN
-        revision ? record.merge('revision' => revision).tap { kept << it } : record
+        next record.merge('revision' => revision).tap { kept << it } if revision
+
+        open.include?(record) ? installed(record, found) : record
       end
       Result.new(records: resolved, kept:)
+    end
+
+    # The uses an installed copy may fill: no revision reported or kept, a named repository, no other revision
+    # published for the same use, and the skill not withheld in any row, here or on the PR.
+    def unresolved(pull, records)
+      records = records.map { |record| SkillsUsed.reported(record) }
+      entries = table(pull)
+      rows = published(pull)
+      records.select do |record|
+        unreported?(record) && !revision_for(record, rows, records) &&
+          !withheld?(record, records + entries) && !shown?(record, entries)
+      end
+    end
+
+    def unreported?(record)
+      record['revision'] == UNKNOWN && !SkillsUsed.shaka?(record) && InstalledSkill::SOURCE.match?(record['source'])
+    end
+
+    def withheld?(record, entries)
+      entries.any? { |entry| entry['name'].casecmp?(record['name']) && entry['revision'].to_s.strip == WITHHELD }
+    end
+
+    # A repeated use keeps no revision, and a newer installed commit must not take the place of the one published.
+    def shown?(record, entries) = uses(entries, record).any? { |entry| entry['revision'].to_s.strip != UNKNOWN }
+
+    def installed(record, found)
+      match = Array(found).find { |row| row.slice('name', 'source') == record.slice('name', 'source') }
+      match ? record.merge('revision' => "#{match['revision']} #{SkillsUsed::INSTALLED}") : record
     end
 
     def note(pull, records)
@@ -53,18 +85,20 @@ module Shaka
 
     # A fork author can edit the body, so a fork's rows are never carried, as with provenance. The generated
     # table follows the provenance marker, which skips an example of it quoted in the summary or evidence.
-    def published(pull)
-      return [] unless pull && TimelineSteps.same_repository?(pull)
+    def published(pull) = pull && TimelineSteps.same_repository?(pull) ? table(pull) : []
+
+    def table(pull)
+      return [] unless pull
 
       generated = Publishing.managed_region(pull['body']).to_s.split(ProvenanceHistory::PREFIX, 2)[1].to_s
       section = generated.split(HEADING, 2)[1].to_s
-      records(section.lstrip.lines(chomp: true).take_while { |line| line.start_with?('| ') })
+      rows(section.lstrip.lines(chomp: true).take_while { |line| line.start_with?('| ') })
     end
 
-    def records(table)
-      return [] if table.empty?
+    def rows(lines)
+      return [] if lines.empty?
 
-      header, _rule, *rows = table
+      header, _rule, *rows = lines
       columns = cells(header).map { |title| title == 'Skill' ? 'name' : title.downcase }
       rows.map { |row| columns.zip(cells(row)).to_h.slice(*COLUMNS) }
     end
@@ -75,6 +109,7 @@ module Shaka
           .map { |cell| CGI.unescapeHTML(PublicationText.table_cell_text(cell)) }
     end
 
-    private_class_method :revision_for, :uses, :published, :records, :cells
+    private_class_method :installed, :unreported?, :withheld?, :shown?, :revision_for, :uses, :published, :table,
+                         :rows, :cells
   end
 end

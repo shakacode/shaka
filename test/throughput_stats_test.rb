@@ -26,7 +26,7 @@ class ThroughputStatsTest < Minitest::Test
     short = { 'task_started_at' => START, 'ci_started_at' => START + 30 }
     assert_includes describe('UNKNOWN', timeline: short), 'Prompt to CI <1m'
     assert_includes describe('UNKNOWN', timeline: { 'task_started_at' => PUSH, 'ci_started_at' => START }),
-                    'Prompt to CI UNKNOWN'
+                    'Prompt to CI not available'
     assert_includes describe('UNKNOWN', timeline: { 'task_started_at' => START }), 'Prompt to CI pending'
   end
 
@@ -94,9 +94,9 @@ class ThroughputStatsTest < Minitest::Test
     assert_includes republish(nil, NEXT, READY), 'Prompt to CI 1h 19m · CI to ready pending'
   end
 
-  def test_a_merged_pull_request_without_a_ready_time_shows_unknown
+  def test_a_merged_pull_request_without_a_ready_time_says_it_was_not_recorded
     merged = { 'task_started_at' => START, 'ci_started_at' => PUSH, 'merged' => MERGED }
-    assert_includes describe('UNKNOWN', timeline: merged), 'CI to ready UNKNOWN · Ready to merged UNKNOWN'
+    assert_includes describe('UNKNOWN', timeline: merged), 'CI to ready not recorded · Ready to merged not recorded'
   end
 
   private
@@ -137,7 +137,7 @@ class ThroughputSummaryTest < Minitest::Test
     refute_includes legacy, 'Missing values'
     ready = Shaka::ThroughputStats.update(legacy, 't2' => READY.iso8601)
     assert_includes ready, "**Estimated token costs:** $7.27 · ready in UNKNOWN\n"
-    assert_includes ready, 'Prompt to CI UNKNOWN'
+    assert_includes ready, 'Prompt to CI not recorded'
     merged = Shaka::ThroughputStats.update(ready, 't3' => MERGED.iso8601)
     assert_includes merged, '· merged in UNKNOWN'
     assert_equal merged, Shaka::ThroughputStats.update(merged, {})

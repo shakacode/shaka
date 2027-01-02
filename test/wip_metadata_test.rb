@@ -57,7 +57,7 @@ class WipMetadataTest < Minitest::Test
 
     assert_includes rendered, '| Owner | m5 · Codex desktop · k7q2 |'
     assert_includes rendered, "| Chat link | #{LOCATOR} |"
-    assert_includes rendered, 'Collection: alias available; host available; tag available; thread available.'
+    refute_includes rendered, 'UNKNOWN above'
     assert_includes rendered, marker('alias' => 'available', 'host' => 'available', 'tag' => 'available',
                                      'thread' => 'available')
   end
@@ -79,15 +79,15 @@ class WipMetadataTest < Minitest::Test
 
   def test_missing_invalid_and_withheld_values_stay_unknown_without_the_raw_value
     missing = render(WIP.merge('owner' => 'UNKNOWN', 'thread' => 'UNKNOWN'))
-    assert_includes missing, 'Collection: alias unavailable; host unavailable; tag unavailable; thread unavailable.'
+    assert_includes missing, 'UNKNOWN above: machine alias not available; host not available; '
 
     invalid_id = 'session-secret-value'
     invalid = render(WIP.merge('thread' => 'UNKNOWN'), environment: { 'CODEX_THREAD_ID' => invalid_id })
-    assert_includes invalid, 'thread invalid'
+    assert_includes invalid, 'UNKNOWN above: chat link not publishable.'
     refute_includes invalid, invalid_id
 
     withheld = render(WIP.merge('thread' => 'UNKNOWN'), environment: codex_env, disclosure: { 'thread' => 'withheld' })
-    assert_includes withheld, 'thread withheld'
+    assert_includes withheld, 'UNKNOWN above: chat link withheld.'
     refute_includes withheld, UUID
   end
 
@@ -117,8 +117,8 @@ class WipMetadataTest < Minitest::Test
     environment = { 'CURSOR_CONVERSATION_ID' => 'cursor-session', 'SHAKA_MACHINE_ALIAS' => 'm5' }
     rendered = render(WIP.merge('owner' => 'm5 · Cursor · k7q2', 'thread' => 'UNKNOWN'), environment:)
 
-    assert_includes rendered, 'host available'
-    assert_includes rendered, 'thread unavailable'
+    assert_includes rendered, '"host":"available"'
+    assert_includes rendered, 'UNKNOWN above: chat link not available.'
     unknown_host = WIP.merge('owner' => 'm5 · UNKNOWN · k7q2', 'thread' => 'UNKNOWN')
     error = assert_raises(Shaka::Error) { render(unknown_host, environment:) }
     assert_includes error.message, 'host was available (Cursor)'
@@ -129,8 +129,8 @@ class WipMetadataTest < Minitest::Test
     environment = codex_env.merge('CURSOR_CONVERSATION_ID' => 'cursor-session')
     rendered = render(WIP.merge('thread' => 'UNKNOWN'), environment:)
 
-    assert_includes rendered, 'host available'
-    assert_includes rendered, 'thread unavailable'
+    assert_includes rendered, '"host":"available"'
+    assert_includes rendered, 'UNKNOWN above: chat link not available.'
     refute_includes rendered, UUID
   end
 
@@ -212,7 +212,7 @@ class WipMetadataCarryOverTest < Minitest::Test
   def test_a_retained_value_stays_defended_after_a_session_without_its_environment
     previous = wrapped(render(WIP, environment: codex_env))
     republished = render(WIP, previous:)
-    assert_includes republished, 'Collection: alias available; host available; tag available; thread available.'
+    refute_includes republished, 'UNKNOWN above'
 
     edited = note(republished).sub("| Chat link | #{LOCATOR} |", '| Chat link | UNKNOWN |')
     problem = Shaka::WipMetadata.handoff_problem(edited, owner: WIP['owner'], thread: 'UNKNOWN')
@@ -228,7 +228,7 @@ class WipMetadataCarryOverTest < Minitest::Test
     claude = { 'CLAUDE_CODE_SESSION_ID' => 'claude-session', 'SHAKA_MACHINE_ALIAS' => 'm5' }
     takeover = WIP.merge('owner' => 'm5 · Claude Code desktop · tm2d', 'thread' => 'UNKNOWN')
 
-    assert_includes render(takeover, environment: claude, previous:), 'thread unavailable'
+    assert_includes render(takeover, environment: claude, previous:), 'UNKNOWN above: chat link not available.'
     error = assert_raises(Shaka::Error) do
       render(takeover.merge('owner' => 'm5 · Claude Code desktop · UNKNOWN'), environment: claude, previous:)
     end
@@ -249,7 +249,7 @@ class AntigravityWipMetadataTest < Minitest::Test
     assert_includes rendered, '| Owner | m5 · Antigravity · ag90 |'
     assert_includes rendered, '| Chat link | UNKNOWN |'
     assert_includes rendered, "**Chat name in `Antigravity` on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
-    assert_includes rendered, 'Collection: alias available; host available; tag available; thread unavailable.'
+    assert_includes rendered, 'UNKNOWN above: chat link not available.'
     refute_includes rendered, UUID
   end
 
@@ -274,7 +274,7 @@ class AntigravityWipMetadataTest < Minitest::Test
       republished = render(AG_WIP, environment: ag_env, previous: prior_antigravity_body(prior))
       assert_includes republished, '| Chat link | UNKNOWN |'
       assert_includes republished, "**Chat name in `Antigravity` on `m5`:**\n\n```text\n#{AG_WIP['task']}\n```"
-      assert_includes republished, 'thread unavailable'
+      assert_includes republished, 'UNKNOWN above: chat link not available.'
       refute_includes republished, prior
       assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
     end
@@ -284,7 +284,7 @@ class AntigravityWipMetadataTest < Minitest::Test
     mixed_env = ag_env.merge('CODEX_THREAD_ID' => UUID)
     republished = render(AG_WIP, environment: mixed_env, previous: prior_antigravity_body("conversation://#{UUID}"))
     assert_includes republished, '| Chat link | UNKNOWN |'
-    assert_includes republished, 'thread unavailable'
+    assert_includes republished, 'UNKNOWN above: chat link not available.'
     refute_includes republished, UUID
     assert_nil Shaka::Handoff::WipNote.problem(wrapped(republished))
   end
@@ -326,11 +326,11 @@ class AntigravityWipMetadataTest < Minitest::Test
 
   def test_withheld_and_ambiguous_antigravity_sessions_stay_unknown
     withheld = render(AG_WIP, environment: ag_env, disclosure: { 'thread' => 'withheld' })
-    assert_includes withheld, 'thread withheld'
+    assert_includes withheld, 'UNKNOWN above: chat link withheld.'
     refute_includes withheld, UUID
 
     ambiguous = render(AG_WIP, environment: ag_env.merge('CODEX_THREAD_ID' => UUID))
-    assert_includes ambiguous, 'thread unavailable'
+    assert_includes ambiguous, 'UNKNOWN above: chat link not available.'
     refute_includes ambiguous, UUID
   end
 end

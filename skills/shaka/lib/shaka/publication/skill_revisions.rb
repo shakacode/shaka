@@ -8,6 +8,8 @@ module Shaka
   class SkillRevisions
     # JSON keys are strings, so even a preview under an older CLI cannot supply this evidence.
     MATCHED = :skill_revisions_matched
+    # What InstalledRevisions read for uses reported without a revision.
+    FOUND = :skill_revisions_found
     TIMEOUT = 2
     UNKNOWN = 'UNKNOWN'
     # UNKNOWN has no revision to check, and WITHHELD hides one on purpose.
@@ -22,9 +24,21 @@ module Shaka
 
     def self.within_limit(content, github, pull)
       rendered = yield content
-      return rendered if Array(content[MATCHED]).empty? || github.description_fits?(pull, rendered)
+      return rendered if [MATCHED, FOUND].all? { |key| Array(content[key]).empty? } ||
+                         github.description_fits?(pull, rendered)
 
-      yield content.except(MATCHED)
+      yield content.except(MATCHED, FOUND)
+    end
+
+    # The seconds left to read installed skills; it throws :skill_timeout once they run out.
+    def self.budget
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + TIMEOUT
+      lambda do
+        seconds = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        throw :skill_timeout unless seconds.positive?
+
+        seconds
+      end
     end
 
     def initialize(git:, home:)
@@ -40,19 +54,9 @@ module Shaka
 
     private
 
-    def budget
-      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + TIMEOUT
-      lambda do
-        seconds = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        throw :skill_timeout unless seconds.positive?
-
-        seconds
-      end
-    end
-
     # A stalled checkout spends the remaining budget once. Keep only completed results.
     def checked(records)
-      remaining = budget
+      remaining = self.class.budget
       results = []
       catch(:skill_timeout) do
         identities(records).each do |record|
@@ -66,7 +70,8 @@ module Shaka
 
     # One check covers a skill reported for several phases.
     def identities(records)
-      Array(records).reject { |record| UNCHECKED.include?(record['revision']) || SkillsUsed.shaka?(record) }
+      Array(records).map { |record| SkillsUsed.reported(record) }
+                    .reject { |record| UNCHECKED.include?(record['revision']) || SkillsUsed.shaka?(record) }
                     .map { |record| record.slice('name', 'source', 'revision') }.uniq
     end
 

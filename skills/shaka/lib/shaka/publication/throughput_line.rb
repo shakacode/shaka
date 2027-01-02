@@ -13,6 +13,7 @@ module Shaka
     SPEND = ' - AI spend: '
     # Set only while updating a body that has no Missing values note; never written to the stats block.
     UNEXPLAINED = 'unexplained'
+    UNAVAILABLE = 'not available'
     READY_UNVERIFIED = 't2_unverified'
     INTERVALS = '**This head:** '
 
@@ -80,25 +81,29 @@ module Shaka
     def spend_text?(text) = text.is_a?(String) && !text.strip.empty?
 
     def prompt(state)
-      return (state[UNEXPLAINED] ? 'UNKNOWN' : 'not recorded') unless task_started?(state)
-      return state['t3'].nil? ? 'pending' : 'UNKNOWN' if state['t1'].nil?
+      return 'not recorded' unless task_started?(state)
+      return state['t3'].nil? ? 'pending' : UNAVAILABLE if state['t1'].nil?
 
-      interval(state['t0'], state['t1'])
+      shown_interval(state['t0'], state['t1'])
     end
 
     # Once merged, a ready time nobody recorded can no longer arrive.
     def ci(state)
-      if state['t2'].nil?
-        state['t3'].nil? ? 'pending' : 'UNKNOWN'
-      else
-        ci_span(state)
-      end
+      return ci_span(state) unless state['t2'].nil?
+
+      state['t3'].nil? ? 'pending' : 'not recorded'
     end
 
-    def ci_span(state) = state['t2'] == 'UNKNOWN' || state['t1'].nil? ? 'UNKNOWN' : interval(state['t1'], state['t2'])
-    def merged(state) = state['t3'].nil? ? 'pending' : merge_span(state)
-    def merge_span(state) = unknown_merge?(state) ? 'UNKNOWN' : interval(state['t2'], state['t3'])
-    def unknown_merge?(state) = state['t2'].nil? || state['t2'] == 'UNKNOWN' || state['t3'] == 'UNKNOWN'
+    def ci_span(state) = state['t1'].nil? ? UNAVAILABLE : shown_interval(state['t1'], state['t2'])
+
+    def merged(state)
+      return 'pending' if state['t3'].nil?
+
+      state['t2'].nil? ? 'not recorded' : shown_interval(state['t2'], state['t3'])
+    end
+
+    # The cost line keeps UNKNOWN, which the publication check and older watchers read.
+    def shown_interval(from, to) = interval(from, to).sub('UNKNOWN', UNAVAILABLE)
     def interval(from, to) = ordered_times?(from, to) ? duration(parse_time(to) - parse_time(from)) : 'UNKNOWN'
 
     def ordered_times?(from, to)

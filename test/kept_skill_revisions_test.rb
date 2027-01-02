@@ -14,7 +14,8 @@ module SkillPublishing
   def note(records) = Shaka::KeptSkillRevisions.note(pull_for(HEADS[1]), records)
 
   def content(**)
-    super.merge({ 'skills_used' => @skills, 'summary' => @summary, 'companion_results' => @companions }.compact)
+    super.merge({ 'skills_used' => @skills, 'summary' => @summary, 'companion_results' => @companions,
+                  Shaka::SkillRevisions::FOUND => @found }.compact)
   end
 
   def publish_skills(*skills, **)
@@ -39,6 +40,17 @@ class KeptSkillRevisionsTest < Minitest::Test
     2.times { publish_skills(skill('contribution' => 'Reworded.')) }
 
     assert_equal [FIRST], revisions
+  end
+
+  # An installed copy can be updated after the skill was used, so what the PR shows first stays, with its label.
+  def test_a_later_installed_copy_does_not_replace_a_revision_read_earlier
+    [FIRST, SECOND].each do |revision|
+      @found = [skill('revision' => revision).slice('name', 'source', 'revision')]
+      publish_skills(skill)
+    end
+
+    assert_includes @body, "| #{FIRST} (installed) |"
+    refute_includes @body, SECOND
   end
 
   def test_a_supplied_revision_replaces_the_published_one
@@ -140,6 +152,16 @@ class RepeatedSkillUsesTest < Minitest::Test
       assert_equal 'UNKNOWN', revisions.last
       assert_empty note([original, skill('contribution' => 'A later use.')])
     end
+  end
+
+  def test_a_newer_installed_copy_does_not_replace_what_repeated_uses_showed
+    later = skill('contribution' => 'A later use.')
+    [FIRST, SECOND].each do |revision|
+      @found = [skill('revision' => revision).slice('name', 'source', 'revision')]
+      publish_skills(skill, later)
+    end
+
+    refute_includes @body, SECOND
   end
 
   def test_one_use_left_of_several_stays_unknown

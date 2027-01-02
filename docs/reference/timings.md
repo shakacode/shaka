@@ -118,8 +118,8 @@ from the task start to the head's earliest check. CI to ready runs from that
 check until the head's required checks and configured CI reviews are green.
 Ready to merged runs from then until the merge. After a new push, the intervals
 measure the new head. `pending` is not known yet. `not recorded` means no task
-start was recorded. `UNKNOWN` was not established, such as a ready time no update
-recorded before the merge. None of them means zero.
+start was recorded, or no update recorded a ready time before the merge. `not available`
+means GitHub gave no usable time, or times out of order; the cost line then says `ready in UNKNOWN`. None of them means zero.
 
 ## What each stretch means
 
@@ -169,7 +169,7 @@ Time under `awaiting-qa` remains in the time between checkpoints.
   branch, including one you click on GitHub. When the description already has
   Shaka's timings, it records the merge time. It also records the ready time if
   the required checks and configured CI review passed before the merge. Rerunning
-  one of those checks after the merge leaves the ready time UNKNOWN unless a watch
+  one of those checks after the merge leaves the ready time `not recorded` unless a watch
   or an earlier description update recorded it first. Other repositories do not run this workflow.
   When GitHub has no ready timestamp, a fork PR can keep the displayed ready
   time for the same head and mark it unverified. The description command reports

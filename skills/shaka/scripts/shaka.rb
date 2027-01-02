@@ -376,12 +376,15 @@ def resolved_description(content, github, options)
   with_human_comments(resolved, options[:comments])
 end
 
+# Also returns what the agent should know about skill revisions it did not report and Shaka could not read.
 def description_input(content, github, pull, options)
   timeline = Shaka::PullTimeline.new(github).call
   timeline['fork'] = !Shaka::TimelineSteps.same_repository?(pull)
   Shaka::TaskTiming.attach_lifecycle(timeline, pull)
   timing_content, note = Shaka::CodexTaskStart.resolve(content, opened: timeline['opened'])
-  [resolved_description(timing_content, github, options), note, timeline]
+  resolved = resolved_description(timing_content, github, options)
+  content, rest = Shaka::InstalledRevisions.resolve(resolved, pull, git: options[:git], github:)
+  [content, note, timeline, rest]
 end
 
 # The rendered review body and its inline notes; a prerendered body file carries no notes.
@@ -703,7 +706,7 @@ begin
              Shaka::OpeningPublication.with_safe_path(root:) do |candidate_root, gh, neutral|
                raise Shaka::Error, 'GitHub CLI is unavailable; install gh and authenticate.' unless gh
 
-               git = vetted_git(candidate_root)
+               options[:git] = git = vetted_git(candidate_root)
                workflow_version, description_content, notes = installed_versions(description_content, notes, git:)
 
                github = publication_github(repository, number, gh, neutral)
@@ -711,12 +714,12 @@ begin
                described = lookup_note = usage_records = carried = kept = timeline = head = kept_rows = nil
                published = Shaka::DescriptionState.publish(timings, github, prose:, deferred: true, writer:,
                                                                             supplied: -> { described }) do |pull|
-                 described, lookup_note, timeline = description_input(description_content, github, pull, options)
+                 described, lookup_note, timeline, rest = description_input(description_content, github, pull, options)
                  rendered, carried, usage_records, kept, timeline = rendered_description(
                    described, github, pull, workflow_version, options.merge(root:, timeline:, timings:)
                  )
                  head = pull.dig('head', 'sha')
-                 kept_rows = kept_records(pull, described)
+                 kept_rows = kept_records(pull, described).merge(rest)
                  rendered
                end
                attention = timings.after_labels(published) { Shaka::DecisionLabels.sync(github, carried, manage_qa:) }

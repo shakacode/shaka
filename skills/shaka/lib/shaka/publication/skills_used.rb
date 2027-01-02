@@ -17,6 +17,10 @@ module Shaka
     NOTE = 'Agent-reported use is the agent’s account. The agent selects Corroborated when a record confirms ' \
            'invocation or loading. Shaka does not check that record or instruction compliance. ' \
            'Completeness is not verified.'
+    INSTALLED = '(installed)'
+    LABELLED = /\(installed\)[[:space:]]*\z/i
+    INSTALLED_NOTE = "#{INSTALLED} marks a revision Shaka read from the copy installed when it published, because " \
+                     'the agent reported none.'.freeze
 
     def self.refuse_free_form!(items)
       return unless items.any? { |item| item.is_a?(Hash) && item['summary'].to_s.strip.casecmp?(SUMMARY) }
@@ -29,13 +33,18 @@ module Shaka
       record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
     end
 
+    # Only Shaka writes the installed label, so a supplied one reads as the unreported revision it marks.
+    def self.reported(record)
+      record['revision'].to_s.match?(LABELLED) ? record.merge('revision' => 'UNKNOWN') : record
+    end
+
     # `matched` lists the [name, source, revision] rows SkillRevisions found in the skills installed here.
     def initialize(records, matched: nil)
       @records = PublicationText.list(records, 'skills_used')
       @matched = matched || []
     end
 
-    def detail = { 'summary' => SUMMARY, 'body' => [body, *matches, NOTE].join("\n\n") }
+    def detail = { 'summary' => SUMMARY, 'body' => [body, *matches, *installed_note, NOTE].join("\n\n") }
 
     # The records, once each has the shape the table needs.
     def checked = rows.map(&:first)
@@ -61,6 +70,10 @@ module Shaka
       end
       'Shaka matched each local revision to at least one installed copy at publication. ' \
         "Configured origins: #{named.join(', ')}."
+    end
+
+    def installed_note
+      INSTALLED_NOTE if listed.any? { |record, _| record['revision'].end_with?(" #{INSTALLED}") }
     end
 
     # Rendering a row validates its record, so every reader of a record goes through here.
