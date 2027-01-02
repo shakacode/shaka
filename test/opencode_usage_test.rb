@@ -266,6 +266,7 @@ module OpencodeRecordedCostFixture
   NOTE = 'OpenCode recorded estimated USD; not an invoice.'
   UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
   CONFLICT = 'OpenCode recorded cost conflicted across copies'
+  RESPONSE_CONFLICT = 'OpenCode response copies conflicted'
   UNMEASURED = 'OpenCode recorded cost unavailable without readable token counters'
 
   private
@@ -610,8 +611,7 @@ class OpencodeCounterConflictCostTest < Minitest::Test
   include OpencodeRecordedCostFixture
 
   def test_token_conflict_with_sibling_keeps_all_usd_unknown_and_refuses_since_time
-    copies = [[tokens(100, 0, 20), 0.05], [tokens(200, 0, 20), :missing]]
-    [copies, copies.reverse].each do |(first_tokens, first_cost), (second_tokens, second_cost)|
+    counter_conflict_pairs.each do |first_tokens, first_cost, second_tokens, second_cost|
       Dir.mktmpdir do |directory|
         file = write_export(directory, conflict_sibling_doc(first_tokens, first_cost, second_tokens, second_cost))
         assert_markdown_and_json_unknown(file)
@@ -622,6 +622,13 @@ class OpencodeCounterConflictCostTest < Minitest::Test
   end
 
   private
+
+  def counter_conflict_pairs
+    [[[tokens(100, 0, 20), 0.05], [tokens(200, 0, 20), :missing]],
+     [[tokens(100, 0, 20), 0.05], [tokens(200, 0, 20), 0.05]]].flat_map do |pair|
+      [pair.flatten, pair.reverse.flatten]
+    end
+  end
 
   def conflict_sibling_doc(first_tokens, first_cost, second_tokens, second_cost)
     clean = anthropic_message('resp-a', NEW_USER, tokens(400, 500, 100), cost: 0.12)
@@ -635,8 +642,7 @@ class OpencodeCounterConflictCostTest < Minitest::Test
     assert_metric markdown, 'USD estimate', 'UNKNOWN', 'UNKNOWN'
     assert_metric markdown, 'Input', '400', 'UNKNOWN'
     assert_includes markdown, 'Conflicting response copies'
-    assert_includes markdown, CONFLICT
-    refute_includes markdown, NOTE
+    assert_conflict_reason(markdown)
     data = JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json'))
     assert_equal(%w[UNKNOWN UNKNOWN], data.fetch('columns').map { |column| column.fetch('usd') })
   end
@@ -648,8 +654,13 @@ class OpencodeCounterConflictCostTest < Minitest::Test
     journal.publish(usage.response_records, event: 'commit')
     detail = Shaka::UsageDetails.new('note' => '', 'records' => journal.collect.fetch('records')).detail
     assert_equal 'UNKNOWN', detail.fetch('estimate')
-    assert_includes detail.fetch('body'), CONFLICT
-    refute_includes detail.fetch('body'), NOTE
+    assert_conflict_reason(detail.fetch('body'))
+  end
+
+  def assert_conflict_reason(text)
+    assert_includes text, RESPONSE_CONFLICT
+    refute_includes text, CONFLICT
+    refute_includes text, NOTE
   end
 
   def assert_since_time_refused(file)

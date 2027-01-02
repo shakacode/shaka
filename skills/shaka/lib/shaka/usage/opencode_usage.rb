@@ -45,7 +45,8 @@ module Shaka
         previous['usage'] = previous['usage'].merge('native_cost_usd' => nil, 'cost_conflict' => true)
       else
         super
-        previous['usage'] = { 'native_cost_usd' => nil, 'native_cost_source' => 'opencode', 'cost_conflict' => true }
+        previous['usage'] = { 'native_cost_usd' => nil, 'native_cost_source' => 'opencode',
+                              'response_conflict' => true }
       end
     end
 
@@ -55,7 +56,8 @@ module Shaka
     end
 
     def without_cost(record)
-      record.merge('usage' => record['usage'].except('native_cost_usd', 'cost_conflict', 'unmeasured_tokens'))
+      ignored = %w[native_cost_usd cost_conflict response_conflict unmeasured_tokens]
+      record.merge('usage' => record['usage'].except(*ignored))
     end
   end
 

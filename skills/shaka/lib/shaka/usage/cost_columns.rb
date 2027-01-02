@@ -7,6 +7,7 @@ module Shaka
     NAMED_NATIVE_SOURCES = %w[openrouter claude-code opencode].freeze
     OPENCODE_UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
     OPENCODE_CONFLICT = 'OpenCode recorded cost conflicted across copies'
+    OPENCODE_RESPONSE_CONFLICT = 'OpenCode response copies conflicted'
     OPENCODE_UNMEASURED = 'OpenCode recorded cost unavailable without readable token counters'
 
     # Single linear pass across the selection so incomplete sessions do not scan quadratically.
@@ -90,6 +91,7 @@ module Shaka
       return OPENCODE_UNAVAILABLE unless usage.is_a?(Hash)
       return usage['opencode_unavailable_reason'] if usage['opencode_unavailable_reason'].is_a?(String)
       return OPENCODE_CONFLICT if usage['cost_conflict'] == true
+      return OPENCODE_RESPONSE_CONFLICT if usage['response_conflict'] == true
 
       usage['unmeasured_tokens'] == true ? OPENCODE_UNMEASURED : OPENCODE_UNAVAILABLE
     end
