@@ -299,9 +299,13 @@ class TimingsReportBreakdownEdgesTest < Minitest::Test
   def test_zero_only_agent_working_group_renders_zero_seconds
     pulls = [make_pull(1, '2026-11-03T12:00:00Z', [], identity: '🤖 Codex', author: 'alice', active_ms: 0)]
     report = json_report(pulls, '--by', 'agent', '--by', 'author')
+    markdown = run_report(pulls, '--by', 'agent', '--by', 'author')
+
     assert_equal [0, 0], [report.dig('by_agent', 0, 'median_agent_working_ms'),
                           report.dig('by_author', 0, 'median_agent_working_ms')]
-    assert_includes run_report(pulls, '--by', 'agent'), '| Codex | 1 | 2h 0m | — | 0s |'
+    assert_includes markdown, '| Codex | 1 | 2h 0m | — | 0s |'
+    assert_includes markdown, '| alice | 1 | 2h 0m | — | 0s |'
+    refute_includes markdown, 'No merged pull request in this range carried timings.'
   end
 
   def test_escapes_pipe_characters_in_agent_name_for_markdown

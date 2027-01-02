@@ -17,7 +17,7 @@ module Shaka
       module_function
 
       def call(report)
-        [heading(report), buckets(report['buckets']), weeks(report['weeks']), *breakdowns(report),
+        [heading(report), buckets(report), weeks(report['weeks']), *breakdowns(report),
          failing_tests(report['failing_tests']), slowest(report['slowest'])].compact.join("\n\n")
       end
 
@@ -35,15 +35,19 @@ module Shaka
 
       def truncated(report) = MergedPulls.truncation_note(report)
 
-      def buckets(buckets)
-        return 'No merged pull request in this range carried timings.' if buckets.empty?
+      def buckets(report)
+        return empty_buckets(report) if report['buckets'].empty?
 
-        rows = buckets.map do |bucket|
+        rows = report['buckets'].map do |bucket|
           cells = [bucket['name'], time(bucket['total_ms']), bucket['pull_requests'], time(bucket['median_ms']),
                    time(bucket['p90_ms'])]
           "| #{cells.join(' | ')} |"
         end
         [*BUCKETS, *rows].join("\n")
+      end
+
+      def empty_buckets(report)
+        'No merged pull request in this range carried timings.' if report['with_timings'].to_i.zero?
       end
 
       def weeks(weeks)
