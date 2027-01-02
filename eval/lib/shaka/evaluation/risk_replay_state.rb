@@ -216,8 +216,12 @@ module Shaka
         persist
       end
 
-      def check_settlement(call, digest)
-        return if call.values_at('kind', 'scope', 'digest') == ['pr', @budget['scope'], digest]
+      def check_settlement(call, id, digest)
+        amount = @records.fetch(id).dig('usage', 'cache_neutral_dollars')
+        raise Budget::Stopped, 'Unknown replay cost' unless amount.is_a?(Numeric)
+
+        expected = ['pr', @budget['scope'], digest, BudgetLimits.amount(amount)]
+        return if call.values_at('kind', 'scope', 'digest', 'dollars') == expected
 
         raise Budget::Stopped, 'Missing or mismatched replay settlement'
       end
@@ -227,7 +231,7 @@ module Shaka
           raise IOError, 'Missing reserved result' if @slots.key?(@next_id) && calls.key?(@next_id)
           raise Budget::Stopped, 'unaccounted_trial' if calls.values.any? { |call| call['dollars'].nil? }
 
-          @actual.each { |id, digest| check_settlement(calls.fetch(id), digest) }
+          @actual.each { |id, digest| check_settlement(calls.fetch(id), id, digest) }
           [nil, nil]
         end
       end

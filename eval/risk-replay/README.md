@@ -86,7 +86,9 @@ Start each batch in a fresh private state directory. Before spending, the runner
 requires a clean helper revision and a known reviewer CLI version. Both commands default to
 `v1.jsonl`. Use `--bank vN` on both to select another version. For small batches,
 run one `--case ID` per directory. Each case keeps its position in the full bank
-when choosing which arm goes first. Keep the same shared budget directory, PR number
+when choosing which arm goes first. Before reserving any calls, the runner checks
+that each selected head descends from its recorded base in the local checkout.
+Keep the same shared budget directory, PR number
 and cap across batches. Two arms take `2 × cases × repeats` calls before retries.
 Batching cannot extend the $15 per PR or $200 monthly limit. One last call can
 cross the cap.
@@ -100,7 +102,9 @@ Resume from the latest state. Copies share the next reservation ID, so a stale
 copy cannot spend again against the same ledger. Keep the directory intact,
 including `comparison.jsonl`, which lists the original
 inputs, reservations and saved record digests. Resume checks these against the current inputs
-and the shared ledger. Missing usage or a crash can leave a pending reservation.
+and the shared ledger. Each settlement must match both the result digest and
+the recorded cost. If usage is unknown, that batch cannot resume automatically.
+Missing usage or a crash can leave a pending reservation.
 Any pending reservation in the shared ledger blocks resume until reconciled.
 Never delete it or switch budgets. Use the original CLI and helper versions.
 The runner checks the CLI version before and after each call. A change or failed
@@ -145,7 +149,8 @@ The scorer distinguishes the model’s judgment from Shaka’s deterministic ris
 
 - `attempted` counts distinct repeats with a resolved result. `unattempted` counts
   repeats with no recorded attempt or intent. `rated`, `ratings` and `consistent`
-  tell you how many gave a rating, what each said and whether they agree. Agreement is `UNKNOWN` with fewer than two ratings. A report that omits its
+  tell you how many gave a rating, what each said and whether they agree.
+  Agreement is `UNKNOWN` with fewer than two ratings. A report that omits its
   rating counts as failed. A reviewer's explicit `unknown` counts as a rating that holds
   at the gate, and as `abstain` against a reference.
 - `matches_published`: repeats matching the rating the original checkpoint published.

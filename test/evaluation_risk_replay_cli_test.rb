@@ -144,6 +144,14 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     assert_settled
   end
 
+  def test_resume_refuses_an_understated_settlement_with_the_correct_digest
+    refused(replay('--case', 'a', 'FAIL_ARM' => 'low'), /Review incomplete/)
+    understate_settlement
+    refused(replay('--case', 'a', '--resume'), /settlement/)
+    assert_equal 4, events.size
+    assert_equal %w[medium low], File.readlines(trace, chomp: true)
+  end
+
   def test_unknown_usage_blocks_even_a_resume_with_another_budget
     refused(replay('NO_USAGE' => '1'), /usage is unknown/)
     refused(replay('--resume'), /unaccounted_trial/)
@@ -179,6 +187,12 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     FileUtils.cp_r(@state, backup, preserve: true)
     succeeded replay(*args, '--resume')
     refused(replay(*args, '--resume', state: backup), /reservation/)
+  end
+
+  def understate_settlement
+    rows = events
+    rows.last['dollars'] = '0.0'
+    File.open(File.join(@budget, 'budget.jsonl'), 'w') { |f| rows.each { |row| f.puts JSON.generate(row) } }
   end
 
   def check_settlement_mismatch
@@ -341,6 +355,14 @@ end
 class EvaluationRiskReplayBankTest < Minitest::Test
   include RiskReplayCLI
 
+  def test_unavailable_later_commit_stops_the_selected_batch_before_spending
+    missing_second_commit
+    refused(replay('--bank', 'v2'), /commits.*b/)
+    refute_path_exists trace
+    refute_path_exists File.join(@budget, 'budget.jsonl')
+    succeeded replay('--bank', 'v2', '--case', 'a')
+  end
+
   def test_an_alternate_bank_rejects_a_changed_packet_before_another_attempt
     refused(replay('--bank', 'v2', 'FAIL_ARM' => 'medium'), /Review incomplete/)
     refused(cli('risk-replay-score', '--state', @state), /case file/)
@@ -374,6 +396,13 @@ class EvaluationRiskReplayBankTest < Minitest::Test
   end
 
   private
+
+  def missing_second_commit
+    dir = File.join(@source, 'eval/risk-replay')
+    rows = File.readlines(File.join(dir, 'v1.jsonl'))
+    rows[1] = JSON.generate(JSON.parse(rows.last).merge('head' => 'f' * 40))
+    File.write(File.join(dir, 'v2.jsonl'), rows.join)
+  end
 
   def check_corrected(file, row)
     File.write(file, JSON.generate(row.merge('reference' => 'medium')))

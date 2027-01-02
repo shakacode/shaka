@@ -44,6 +44,14 @@ module Shaka
         end
       end
 
+      def check_commits(source, row)
+        _, _, status = Open3.capture3(ReviewReplayFixture::GIT_ENVIRONMENT, 'git', *ReviewReplayFixture::GIT_CONFIG,
+                                      '-C', source, 'merge-base', '--is-ancestor', row.fetch('base'), row.fetch('head'))
+        return if status.success?
+
+        raise ArgumentError, "Missing or unrelated commits for #{row.fetch('id')}"
+      end
+
       def validate_ratings(row)
         unless row['reference'].nil? || PostImplementationRisk::LEVELS.include?(row['reference'])
           raise ArgumentError, "Invalid reference for #{row.fetch('id')}"
