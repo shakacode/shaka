@@ -221,7 +221,8 @@ All rows stay in the table, including those skipped when time runs out.
 
 When the agent names a skill's source but reports its revision as `UNKNOWN`, Shaka looks it
 up in your installed copy and marks it `(installed)`. It does so only when every copy it
-finds from that source holds the same pushed commit, without local edits.
+finds from that source holds the same commit, without local edits, and GitHub shows that
+commit on the source's default branch. Otherwise the agent is told why.
 The mark is a reminder that the copy may have changed since the agent used the skill.
 
 If a later update reports `UNKNOWN` for a revision the PR already shows, Shaka keeps

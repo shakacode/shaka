@@ -33,8 +33,9 @@ If `description` returns
 `skill_revisions`, compare the advice with what you loaded. Republish for a skill
 correction only if the recorded source or revision was wrong. Keep accurate
 records even if the installed copy has changed. For an `UNKNOWN` revision with a named
-source, Shaka publishes the installed checkout's commit, marked `(installed)`, when its files
-are unedited and pushed. Supply the revision yourself when you loaded a different one.
+source, Shaka publishes the installed checkout's commit, marked `(installed)`, or returns the
+reason in `skill_revisions_unresolved`. Supply the revision yourself when you loaded a
+different one.
 
 When the skill came from a pack, a set of skills published together, add `pack`: the
 repository and folder where the original pack is published, such as

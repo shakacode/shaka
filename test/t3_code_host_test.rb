@@ -132,7 +132,6 @@ class T3CodeWebLinkTest < Minitest::Test
       assert_includes error.message, 'Publish UNKNOWN'
       assert_raises(Shaka::Error, host) { Shaka::T3Code.check_wip!({ 'thread' => web_link(UUID) }, environment) }
       assert_nil Shaka::T3Code.check_wip!({ 'thread' => 'UNKNOWN' }, environment)
-      assert_nil Shaka::T3Code.check_wip!({ 'thread' => 'Withheld' }, environment)
     end
   end
 
@@ -280,19 +279,19 @@ class T3CodeStartCliTest < Minitest::Test
     Dir.mktmpdir do |dir|
       writes = run_start_twice(dir, start_content('UNKNOWN'), env)
       assert_equal %w[POST PATCH], write_methods(writes)
-      assert_includes writes.last.fetch('body'), '| Chat link | Not available |'
+      assert_includes writes.last.fetch('body'), '| Chat link | UNKNOWN |'
       assert_includes writes.last.fetch('body'), 'Resumed.'
     end
   end
 
   def test_standalone_codex_issue_start_still_allows_unknown_chat_link
     content = start_content('UNKNOWN', owner: 'UNKNOWN · Codex · k7q2')
-    assert_includes Shaka::TaskStart.compose(content), '| Chat link | Not available |'
+    assert_includes Shaka::TaskStart.compose(content), '| Chat link | UNKNOWN |'
 
     Dir.mktmpdir do |dir|
       writes = run_start_once(dir, content, 'CODEX_THREAD_ID' => UUID, 'SHAKA_MACHINE_ALIAS' => 'm5')
       assert_equal ['POST'], write_methods(writes)
-      assert_includes writes.first.fetch('body'), '| Chat link | Not available |'
+      assert_includes writes.first.fetch('body'), '| Chat link | UNKNOWN |'
     end
   end
 end

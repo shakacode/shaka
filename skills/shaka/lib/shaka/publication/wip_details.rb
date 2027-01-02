@@ -47,7 +47,7 @@ module Shaka
     end
 
     def initialize(spec, path_redaction: nil, session: {})
-      @spec = defined?(WipWords) ? WipWords.read_back(spec) : spec
+      @spec = spec
       @path_redaction = path_redaction
       @session = session
     end
@@ -118,8 +118,8 @@ module Shaka
       problem = self.class.owner_error(cells.fetch('owner'))
       raise Error, problem if problem
 
-      @collection, shown = WipMetadata.record(cells.fetch('owner'), cells.fetch('thread'), **session_arguments)
-      cells.merge(shown)
+      @collection = WipMetadata.record(cells.fetch('owner'), cells.fetch('thread'), **session_arguments)
+      cells
     end
 
     def refuse_keys(keys, problem, advice = '')

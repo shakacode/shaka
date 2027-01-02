@@ -61,35 +61,6 @@ class SkillRevisionsTest < Minitest::Test
     [@first, second].each { |revision| assert_matches revision }
   end
 
-  def test_an_unknown_revision_is_read_from_the_installed_copy_of_the_named_source
-    push
-    expected = [{ 'name' => 'council', 'source' => 'Example/skills', 'revision' => @first[0, 12] }]
-
-    assert_equal expected, found('source' => 'Example/skills')
-    assert_equal expected, found('source' => 'Example/skills', 'revision' => 'f00 (installed)'), 'a copied label'
-    assert_equal [], found('source' => 'other/skills')
-    assert_equal [], found('revision' => 'WITHHELD')
-  end
-
-  def test_a_commit_origin_does_not_hold_is_not_read
-    git('update-ref', 'refs/remotes/private/main', 'HEAD')
-
-    assert_equal [], found
-  end
-
-  def test_a_second_copy_that_may_be_the_one_used_leaves_it_unknown
-    push
-    second = File.join(@home, 'tools/second')
-    FileUtils.cp_r(@checkout, second)
-    link('.claude/skills', second)
-    assert_equal 1, found.size
-
-    File.write(File.join(second, 'council/SKILL.md'), 'edited')
-    assert_equal [], found
-    FileUtils.rm_rf(File.join(second, '.git'))
-    assert_equal [], found
-  end
-
   def test_nothing_is_checked_for_shaka_or_without_a_safe_git
     assert_unchecked record('name' => 'shaka', 'source' => 'ShakaCode/shaka')
     assert_unchecked record, git: nil
@@ -98,6 +69,6 @@ class SkillRevisionsTest < Minitest::Test
   def test_a_match_supplied_in_the_content_is_discarded
     content, = Shaka::SkillRevisions.resolve({ MATCHED => [%w[council forged]] }, git: 'git', home: @home)
 
-    assert_equal({ MATCHED => [], FOUND => [] }, content)
+    assert_equal({ MATCHED => [] }, content)
   end
 end

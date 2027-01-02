@@ -24,7 +24,7 @@ class PublicationLocationPolicyTest < Minitest::Test
   def test_allowed_policy_preserves_locations_and_host_unknowns
     settings = Shaka::PublicationSettings.new(current: { 'wip.include_checkout_path' => true })
     assert_includes location_body(settings), '| Workspace | /private/customer/project |'
-    assert_includes location_body(settings, thread: 'UNKNOWN'), '| Chat link | Not available |'
+    assert_includes location_body(settings, thread: 'UNKNOWN'), '| Chat link | UNKNOWN |'
   end
 
   def test_missing_ref_has_a_distinct_safe_recovery_diagnostic

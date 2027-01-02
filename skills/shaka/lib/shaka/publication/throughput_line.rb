@@ -81,7 +81,7 @@ module Shaka
     def spend_text?(text) = text.is_a?(String) && !text.strip.empty?
 
     def prompt(state)
-      return (state[UNEXPLAINED] ? 'UNKNOWN' : 'not recorded') unless task_started?(state)
+      return 'not recorded' unless task_started?(state)
       return state['t3'].nil? ? 'pending' : UNAVAILABLE if state['t1'].nil?
 
       shown_interval(state['t0'], state['t1'])

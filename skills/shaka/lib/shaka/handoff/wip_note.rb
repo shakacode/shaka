@@ -2,7 +2,6 @@
 
 require_relative '../publication/publishing'
 require_relative '../publication/wip_details'
-require_relative '../wip_words'
 
 module Shaka
   class Handoff
@@ -32,10 +31,7 @@ module Shaka
 
       def value(body, field)
         cell = cells(extract(body))&.fetch(WipDetails::FIELDS.keys.index(field))
-        return if cell.to_s.strip.empty?
-
-        text = PublicationText.table_cell_text(cell)
-        %w[owner thread].include?(field) ? WipWords.supplied(text) : text
+        PublicationText.table_cell_text(cell) unless cell.to_s.strip.empty?
       end
 
       # The Value column in field order, or nil for a partial or reordered table WipDetails did not render.

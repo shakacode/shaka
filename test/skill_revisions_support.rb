@@ -32,15 +32,6 @@ module SkillRevisionsSupport
     [content[MATCHED], notes.fetch('skill_revisions', [])]
   end
 
-  # The revisions read for a record that reports none.
-  def found(changes = {})
-    records = [record({ 'revision' => 'UNKNOWN' }.merge(changes))]
-    Shaka::SkillRevisions.resolve({ 'skills_used' => records }, git: 'git', home: @home).first.fetch(FOUND)
-  end
-
-  # Records the checked-out commit as the remote's, as a push would.
-  def push = git('update-ref', 'refs/remotes/origin/main', 'HEAD')
-
   def assert_matches(revision)
     assert_equal [[['council', 'example/skills', revision]], []], resolve(record('revision' => revision)), revision
   end

@@ -107,7 +107,7 @@ The Antigravity desktop app and the `agy` CLI differ in what Shaka can use:
 
 - **Antigravity desktop app:** Exposes `ANTIGRAVITY_CONVERSATION_ID`, so Shaka
   identifies the Antigravity host automatically. Because macOS registers no OS
-  handler for `conversation://`, **WIP Details → Chat link** shows `Not available`,
+  handler for `conversation://`, **WIP Details → Chat link** stays `UNKNOWN`,
   and **🤙 Shaka details** leads with a copyable **Chat name in `Antigravity`**
   block (dropping standalone punctuation such as `·` so Antigravity search
   matches; see [WIP details privacy](settings.md#wipinclude_checkout_path);

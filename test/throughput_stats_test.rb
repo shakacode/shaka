@@ -137,7 +137,7 @@ class ThroughputSummaryTest < Minitest::Test
     refute_includes legacy, 'Missing values'
     ready = Shaka::ThroughputStats.update(legacy, 't2' => READY.iso8601)
     assert_includes ready, "**Estimated token costs:** $7.27 · ready in UNKNOWN\n"
-    assert_includes ready, 'Prompt to CI UNKNOWN'
+    assert_includes ready, 'Prompt to CI not recorded'
     merged = Shaka::ThroughputStats.update(ready, 't3' => MERGED.iso8601)
     assert_includes merged, '· merged in UNKNOWN'
     assert_equal merged, Shaka::ThroughputStats.update(merged, {})

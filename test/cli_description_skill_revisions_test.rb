@@ -28,7 +28,9 @@ module CliSkillDescriptions
   end
 
   def fake_gh
-    super.sub("'body' => ''", "'body' => 'x' * #{@existing.to_s.size}")
+    body = @prior ? "File.read(#{@prior.dump})" : "'x' * #{@existing.to_s.size}"
+    compared = "when %r{/compare/HEAD} then puts JSON.generate('status' => '#{@compared || 'identical'}')"
+    super.sub("'body' => ''", "'body' => #{body}").sub("when 'markdown'", "#{compared}\nwhen 'markdown'")
   end
 
   def describe(*records)
@@ -102,7 +104,7 @@ class CliDescriptionSkillRevisionsTest < Minitest::Test
     skip 'The Git stand-in uses a POSIX shell' if Gem.win_platform?
 
     stall_git
-    rows = [@first, @first[0, 12], 'UNKNOWN'].map { |revision| record('revision' => revision) }
+    rows = [@first, @first[0, 12]].map { |revision| record('revision' => revision) }
     published, result = describe(*rows)
 
     assert_equal "stalled\n", File.read(File.join(@home, 'stalls'))
@@ -139,42 +141,59 @@ class CliDescriptionFoundRevisionsTest < Minitest::Test
   include CliSkillDescriptions
 
   def test_an_unknown_revision_is_filled_from_the_installed_copy_and_labelled
-    push
-    published, = describe(record('revision' => 'UNKNOWN'))
+    published, result = describe(unreported)
 
     assert_includes published, "| council | example/skills | #{@first[0, 12]} (installed) |"
     assert_includes published, Shaka::SkillsUsed::INSTALLED_NOTE
+    refute result.key?('skill_revisions_unresolved')
   end
 
-  def test_an_unnamed_source_does_not_start_git
-    skip 'The Git stand-in uses a POSIX shell' if Gem.win_platform?
+  def test_a_commit_github_does_not_show_for_the_source_is_not_disclosed
+    @compared = 'diverged'
+    published, result = describe(unreported)
 
-    stall_git
-    describe(record('source' => 'UNKNOWN', 'revision' => 'UNKNOWN'))
-
-    refute_path_exists File.join(@home, 'stalls')
+    assert_includes published, '| council | example/skills | UNKNOWN |'
+    refute_includes published, @first[0, 7]
+    assert_includes result['skill_revisions_unresolved'].first['problem'], 'default branch'
   end
 
   def test_a_source_the_table_escapes_still_gets_its_revision
-    push
-    published, = describe(record('source' => 'example/skills/<folder>', 'revision' => 'UNKNOWN'))
+    published, = describe(unreported('source' => 'example/skills/<folder>'))
 
     assert_includes published, "| #{@first[0, 12]} (installed) |"
   end
 
-  def test_an_unpushed_commit_is_not_disclosed
-    published, = describe(record('revision' => 'UNKNOWN'))
-
-    assert_includes published, '| council | example/skills | UNKNOWN |'
-    refute_includes published, @first[0, 7]
-  end
-
   def test_a_found_revision_that_would_overflow_the_description_is_left_out
-    push
-    row = record('revision' => 'UNKNOWN')
-    initial, = describe(row)
+    initial, = describe(unreported)
     @existing = 'x' * (65_536 - initial.length - 10)
 
-    assert_includes describe(row).first, '| council | example/skills | UNKNOWN |'
+    assert_includes describe(unreported).first, '| council | example/skills | UNKNOWN |'
   end
+
+  def test_a_skill_withheld_here_or_on_the_pr_or_without_a_source_is_never_read
+    skip 'The Git stand-in uses a POSIX shell' if Gem.win_platform?
+
+    withheld = record('revision' => 'WITHHELD', 'phase' => 'planning')
+    published, = describe(withheld)
+    @prior = File.join(@home, 'prior.md')
+    File.write(@prior, published)
+    stall_git
+    [[unreported], [withheld, unreported('name' => 'Council')], [unreported('source' => 'UNKNOWN')]].each do |rows|
+      describe(*rows)
+      refute_path_exists File.join(@home, 'stalls')
+    end
+  end
+
+  def test_only_shaka_can_mark_a_revision_as_installed
+    ['f00 (installed)', 'f00 (Installed) '].each do |revision|
+      published, = describe(record('name' => 'missing', 'revision' => revision))
+
+      assert_includes published, '| missing | example/skills | UNKNOWN |'
+      refute_includes published, Shaka::SkillsUsed::INSTALLED_NOTE
+    end
+  end
+
+  private
+
+  def unreported(changes = {}) = record({ 'revision' => 'UNKNOWN' }.merge(changes))
 end

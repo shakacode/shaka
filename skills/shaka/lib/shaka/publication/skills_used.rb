@@ -18,6 +18,7 @@ module Shaka
            'invocation or loading. Shaka does not check that record or instruction compliance. ' \
            'Completeness is not verified.'
     INSTALLED = '(installed)'
+    LABELLED = /\(installed\)[[:space:]]*\z/i
     INSTALLED_NOTE = "#{INSTALLED} marks a revision Shaka read from the copy installed when it published, because " \
                      'the agent reported none.'.freeze
 
@@ -30,6 +31,11 @@ module Shaka
     # Shaka's own rows stay out of the table, because provenance already names the workflow version that ran.
     def self.shaka?(record)
       record['name'].casecmp?('shaka') && record['source'].casecmp?('ShakaCode/shaka')
+    end
+
+    # Only Shaka writes the installed label, so a supplied one reads as the unreported revision it marks.
+    def self.reported(record)
+      record['revision'].to_s.match?(LABELLED) ? record.merge('revision' => 'UNKNOWN') : record
     end
 
     # `matched` lists the [name, source, revision] rows SkillRevisions found in the skills installed here.

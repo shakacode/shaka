@@ -60,12 +60,6 @@ class PrWatchFeedbackTest < Minitest::Test
     assert_equal 'timeout', watch_feedback([frame.merge(owner:)], [packet], owner:).first
   end
 
-  # The fixture host is not observed here, so the published cell shows that the alias is missing.
-  def test_the_published_cell_of_an_owner_with_a_missing_part_is_not_a_transfer
-    published = frame.merge(owner: 'UNKNOWN · Codex desktop · k7q2')
-    assert_equal 'timeout', watch_feedback([published], [packet], owner: 'Not available · Codex desktop · k7q2').first
-  end
-
   def test_head_move_stops_feedback_watch
     assert_equal 'head_moved', watch_feedback([frame, frame(head: MOVED)], [packet]).first
   end

@@ -53,21 +53,6 @@ class KeptSkillRevisionsTest < Minitest::Test
     refute_includes @body, SECOND
   end
 
-  def test_a_skill_withheld_in_any_row_is_not_looked_up
-    @found = [skill('revision' => FIRST).slice('name', 'source', 'revision')]
-    publish_skills(skill('revision' => 'WITHHELD'), skill('phase' => 'review'))
-    refute_includes @body, FIRST
-
-    publish_skills(skill('phase' => 'review'), skill('phase' => 'review', 'contribution' => 'Another use.'))
-    refute_includes @body, FIRST
-  end
-
-  def test_only_shaka_can_mark_a_revision_as_installed
-    publish_skills(skill('revision' => "#{FIRST} (installed)"))
-
-    refute_includes @body, '(installed)'
-  end
-
   def test_a_supplied_revision_replaces_the_published_one
     publish_skills(skill('revision' => FIRST))
     publish_skills(skill('revision' => SECOND))
@@ -167,6 +152,16 @@ class RepeatedSkillUsesTest < Minitest::Test
       assert_equal 'UNKNOWN', revisions.last
       assert_empty note([original, skill('contribution' => 'A later use.')])
     end
+  end
+
+  def test_a_newer_installed_copy_does_not_replace_what_repeated_uses_showed
+    later = skill('contribution' => 'A later use.')
+    [FIRST, SECOND].each do |revision|
+      @found = [skill('revision' => revision).slice('name', 'source', 'revision')]
+      publish_skills(skill, later)
+    end
+
+    refute_includes @body, SECOND
   end
 
   def test_one_use_left_of_several_stays_unknown

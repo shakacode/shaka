@@ -68,13 +68,10 @@ module Shaka
       false
     end
 
-    # The checked-out commit, when it holds exactly these files and a branch fetched from origin contains it. Another
-    # commit is not returned: nobody could look it up in the repository the revision is published for.
-    def published_commit
-      return unless repository
-
-      commit = answer('rev-parse', '--verify', '--quiet', 'HEAD^{commit}')
-      commit if same_at?(commit) && answer('rev-list', '-n1', '--count', commit, '--not', '--remotes=origin') == '0'
+    # The checked-out commit, when it holds exactly the files installed here.
+    def unedited_commit
+      commit = answer('rev-parse', '--verify', '--quiet', 'HEAD^{commit}') if repository
+      commit if commit && same_at?(commit)
     end
 
     private
