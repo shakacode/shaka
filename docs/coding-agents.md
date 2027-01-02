@@ -282,7 +282,7 @@ Ask Cursor:
 Add Shaka's Cursor stop hook to ~/.cursor/hooks.json
 ```
 
-Or add this entry to `~/.cursor/hooks.json`, keeping any existing hooks:
+Or add this entry to `~/.cursor/hooks.json`, keeping your other hooks:
 
 ```json
 {
@@ -300,6 +300,15 @@ Or add this entry to `~/.cursor/hooks.json`, keeping any existing hooks:
 On Windows, use `"command": "skills/shaka/scripts/cursor-usage-hook.cmd"`
 instead. Cursor cannot run the extensionless Unix launcher on Windows, and the
 `.cmd` launcher finds `ruby.exe` from your user or machine `PATH`.
+
+If `~/.cursor/hooks.json` already has a `stop` entry that runs `ruby` or
+`ruby.exe` directly on `skills/shaka/scripts/cursor-usage-hook`, replace that
+entry with the platform launcher above (`skills/shaka/scripts/cursor-usage-hook`
+on macOS or Linux, or `skills/shaka/scripts/cursor-usage-hook.cmd` on Windows)
+instead of keeping both. `skills/shaka/scripts/cursor-usage-hook` is now a Unix
+shell launcher, so passing it to `ruby` or `ruby.exe` fails and `/shaka doctor`
+reports the hook as missing. If you intentionally invoke Ruby directly on
+Windows, point `ruby.exe` at `skills/shaka/scripts/cursor_usage_hook.rb`.
 
 Start a new Agent chat after editing `~/.cursor/hooks.json`. User-level hooks
 run from `~/.cursor`, so the relative path reaches the installed skill. Until

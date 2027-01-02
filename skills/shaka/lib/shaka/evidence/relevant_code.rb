@@ -51,6 +51,7 @@ module Shaka
         lib/shaka/doctor/{bounded_command,cli_inventory,windows_job}.rb
         lib/shaka/usage/google_rates.rb
         lib/shaka/usage/rate_card.rb
+        scripts/ruby-bootstrap.sh
         scripts/shaka
       ].freeze
 
