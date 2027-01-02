@@ -38,7 +38,7 @@ Comments and reviews always show all four.
 | Column | Meaning |
 | --- | --- |
 | Report | Model and contribution, such as implementation or review. `×5` means five reports share that row. Names joined with `+` are the models one Claude review used. |
-| USD | Estimated list-price cost, Pi's recorded nominal cost, or OpenRouter's reported account charge. Read each report's pricing note; the mixed total is not an invoice. |
+| USD | Estimated list-price cost, Pi's recorded nominal cost, OpenCode's or Claude CLI's recorded estimate, or OpenRouter's reported account charge. Read each report's pricing note; the mixed total is not an invoice. |
 | Codex credits | Estimated OpenAI Codex plan credits, separate from the USD estimate. |
 | Input | Tokens sent to the model. Hosts differ in whether cached tokens are included. |
 | Cached input | Input read from the prompt cache. Supported rate cards price cache reads separately from uncached input. |
@@ -114,6 +114,7 @@ charge uncached input, cache reads, and cache writes separately. A one-hour
 cache write costs more than a five-minute write. Supported fast-mode
 responses use their published fast-mode rates. Standard-speed responses use
 standard rates. Fast-mode responses without a published rate remain unpriced. Pi uses its recorded nominal USD instead of repricing it.
+OpenCode uses the sum of its per-message recorded estimated USD when every selected response carries a numeric cost; otherwise USD remains UNKNOWN.
 Antigravity estimates for Gemini models use Google's Gemini API list prices, which
 charge uncached input, cache reads, and output separately; output includes thinking.
 When Google has announced a price change, each response uses the price on its date.

@@ -5,6 +5,13 @@ require_relative 'value_token'
 module Shaka
   # Report copy for the rate-card cost scenarios.
   module CostCopy
+    NATIVE_NOTES = {
+      'pi' => 'Pi recorded native nominal USD.',
+      'openrouter' => 'OpenRouter recorded charged USD; no direct DeepSeek rate estimate is applied.',
+      'claude-code' => 'Claude CLI recorded estimated USD for an independent call; not an invoice.',
+      'opencode' => 'OpenCode recorded estimated USD; not an invoice.'
+    }.freeze
+
     private
 
     def markdown(columns, reasons)
@@ -70,14 +77,8 @@ module Shaka
     def google_priced?(priced) = priced.any? { |column| google_rated?(column) }
 
     def native_intro(columns)
-      sources = columns.flat_map { |column| column[:native_sources] || [] }
-      [(sources.include?('pi') ? 'Pi recorded native nominal USD.' : nil),
-       (if sources.include?('openrouter')
-          'OpenRouter recorded charged USD; no direct DeepSeek rate estimate is applied.'
-        end),
-       (if sources.include?('claude-code')
-          'Claude CLI recorded estimated USD for an independent call; not an invoice.'
-        end)].compact.join(' ')
+      sources = columns.flat_map { |column| column[:native_sources] || [] }.uniq
+      NATIVE_NOTES.filter_map { |source, note| note if sources.include?(source) }.join(' ')
     end
 
     def priced_columns(columns)

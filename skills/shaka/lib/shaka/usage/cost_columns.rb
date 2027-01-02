@@ -4,7 +4,8 @@ module Shaka
   # One cost column per configuration and billing mode.
   module CostColumns
     # Hosts whose recorded cost is named in the report; any other recorded cost is Pi's.
-    NAMED_NATIVE_SOURCES = %w[openrouter claude-code].freeze
+    NAMED_NATIVE_SOURCES = %w[openrouter claude-code opencode].freeze
+    OPENCODE_UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
 
     private
 
@@ -37,10 +38,7 @@ module Shaka
 
     # Any priced native cost needs the note, including one beside unpriced responses.
     def native_cost?(group)
-      group.any? do |record|
-        value = record['usage'].is_a?(Hash) ? record['usage']['native_cost_usd'] : nil
-        value.is_a?(Numeric) && value.finite? && value >= 0
-      end
+      group.any? { |record| priced_native?(record['usage']) }
     end
 
     def native_recorded?(group)
@@ -50,14 +48,36 @@ module Shaka
     def native_sources(group)
       group.filter_map do |record|
         usage = record['usage']
-        next unless usage.is_a?(Hash)
-
-        value = usage['native_cost_usd']
-        next unless value.is_a?(Numeric) && value.finite? && value >= 0
+        next unless priced_native?(usage)
 
         source = usage['native_cost_source']
         NAMED_NATIVE_SOURCES.include?(source) ? source : 'pi'
       end.uniq
+    end
+
+    def priced_native?(usage)
+      return false if opencode_source?(usage) && @opencode_cost_incomplete
+
+      usage.is_a?(Hash) && valid_native_cost?(usage['native_cost_usd'])
+    end
+
+    def valid_native_cost?(value)
+      value.is_a?(Numeric) && value.real? && value.finite? && value >= 0
+    end
+
+    def opencode_source?(usage)
+      usage.is_a?(Hash) && usage['native_cost_source'] == 'opencode'
+    end
+
+    def opencode_cost_incomplete?
+      @responses.any? do |record|
+        usage = record['usage']
+        !usage.is_a?(Hash) || !valid_native_cost?(usage['native_cost_usd'])
+      end
+    end
+
+    def native_unavailable_reason(usage)
+      opencode_source?(usage) ? OPENCODE_UNAVAILABLE : 'Native nominal cost unavailable'
     end
 
     def keep_credit_reason?(provider, model, credits, group)

@@ -4,6 +4,7 @@ require_relative 'test_helper'
 require 'json'
 require 'open3'
 require 'time'
+require 'shaka/publication/usage_details'
 
 module OpencodeUsageFixture
   COMMAND = SHAKA_COMMAND
@@ -157,7 +158,7 @@ class OpencodeUsageTest < Minitest::Test
       assert_includes output, 'OpenCode source versions: 1.18.31'
       assert_includes output, 'Input excludes cache reads and writes'
       assert_metric output, 'USD estimate', 'UNKNOWN'
-      assert_includes output, 'Cache-exclusive input is unpriced'
+      assert_includes output, 'OpenCode recorded cost missing or invalid'
       assert_includes output, '2026-'
     end
   end
@@ -221,8 +222,8 @@ class OpencodeUsageTest < Minitest::Test
       document = single_fixture(priced).tap { |export| export['info']['model']['id'] = 'gpt-5.6-sol' }
       output = report('--host', 'opencode', '--file', write_export(directory, document))
       assert_metric output, 'USD estimate', 'UNKNOWN'
-      assert_includes output, 'Cache-exclusive input is unpriced'
-      refute_includes output, '$0.384000'
+      assert_includes output, 'OpenCode recorded cost missing or invalid'
+      refute_match(/\$0\.384000|developers\.openai\.com/, output)
     end
   end
 
@@ -251,8 +252,140 @@ class OpencodeGooglePricingTest < Minitest::Test
       document = single_fixture(gemini).tap { |export| export['info']['model']['id'] = 'gemini-4-neon' }
       output = report('--host', 'opencode', '--file', write_export(directory, document))
       assert_metric output, 'USD estimate', 'UNKNOWN'
-      assert_includes output, 'Cache-exclusive input is unpriced'
+      assert_includes output, 'OpenCode recorded cost missing or invalid'
       refute_includes output, 'Google Gemini API'
+    end
+  end
+end
+
+module OpencodeRecordedCostFixture
+  include OpencodeUsageFixture
+
+  NOTE = 'OpenCode recorded estimated USD; not an invoice.'
+  UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
+
+  private
+
+  def anthropic_document(*messages)
+    { 'info' => { 'version' => '1.18.31', 'model' => { 'id' => 'claude-opus-5-5' } },
+      'messages' => [user_message(NEW_USER, 1_789_660_287_052), *messages] }
+  end
+
+  def anthropic_message(identity, parent, message_tokens, cost:, model: 'claude-opus-5-5')
+    message = assistant_message(identity, parent, 1_789_660_287_053, 1_789_660_292_357, message_tokens)
+    message['info'].merge!('providerID' => 'anthropic', 'modelID' => model, 'variant' => 'high')
+    message['info']['cost'] = cost unless cost == :missing
+    message
+  end
+
+  def assert_priced_anthropic(output, usd)
+    assert_metric output, 'USD estimate', usd
+    assert_includes output, NOTE
+    refute_includes output, UNAVAILABLE
+    refute_includes output, 'Anthropic API list prices'
+    refute_includes output, 'Billing speed UNKNOWN'
+  end
+
+  def assert_unpriced_anthropic(output)
+    assert_metric output, 'USD estimate', 'UNKNOWN'
+    assert_includes output, UNAVAILABLE
+    refute_includes output, NOTE
+    refute_includes output, 'partial'
+    refute_includes output, 'Billing speed UNKNOWN'
+  end
+
+  def assert_anthropic_tokens(output)
+    assert_metric output, 'Input', 475
+    assert_metric output, 'Cached input', 700
+    assert_metric output, 'Output', 150
+    assert_metric output, 'Reasoning output', 5
+    assert_metric output, 'Cache writes', 25
+  end
+
+  def pr_usage_detail(data)
+    Shaka::UsageDetails.new('note' => data.fetch('note'), 'records' => [data.fetch('record')]).detail
+  end
+end
+
+class OpencodeRecordedCostTest < Minitest::Test
+  include OpencodeRecordedCostFixture
+
+  def test_sums_recorded_anthropic_costs_with_host_estimate_note_and_unchanged_tokens
+    Dir.mktmpdir do |directory|
+      doc = anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100, write: 25), cost: 0.04),
+                               anthropic_message('resp-2', NEW_USER, tokens(75, 200, 50, reasoning: 5), cost: 0.085))
+      output = report('--host', 'opencode', '--file', write_export(directory, doc))
+      assert_priced_anthropic(output, '$0.125000')
+      assert_anthropic_tokens(output)
+    end
+  end
+
+  def test_zero_recorded_cost_is_reported_as_zero_usd
+    Dir.mktmpdir do |directory|
+      doc = anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(100, 0, 20), cost: 0))
+      output = report('--host', 'opencode', '--file', write_export(directory, doc))
+      assert_priced_anthropic(output, '$0.000000')
+    end
+  end
+
+  def test_missing_or_invalid_cost_on_any_selected_response_keeps_usd_unknown
+    [:missing, nil, '0.05', -0.01, true].each do |bad_cost|
+      Dir.mktmpdir do |directory|
+        doc = anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.04),
+                                 anthropic_message('resp-2', NEW_USER, tokens(75, 200, 50), cost: bad_cost))
+        output = report('--host', 'opencode', '--file', write_export(directory, doc))
+        assert_unpriced_anthropic(output)
+        assert_metric output, 'Input', 475
+      end
+    end
+  end
+
+  def test_missing_cost_in_another_model_column_keeps_the_whole_selection_unknown
+    Dir.mktmpdir do |directory|
+      first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), model: 'claude-sonnet-5-5', cost: 0.03)
+      second = anthropic_message('resp-2', NEW_USER, tokens(75, 200, 50), model: 'claude-opus-5-5', cost: :missing)
+      output = report('--host', 'opencode', '--file', write_export(directory, anthropic_document(first, second)))
+      assert_metric output, 'USD estimate', 'UNKNOWN', 'UNKNOWN'
+      assert_includes output, UNAVAILABLE
+      refute_includes output, NOTE
+      refute_includes output, '$0.030000'
+    end
+  end
+
+  def test_unpriced_earlier_turn_does_not_block_pricing_a_later_selected_turn
+    Dir.mktmpdir do |directory|
+      doc = { 'info' => { 'version' => '1.18.31', 'model' => { 'id' => 'claude-opus-5-5' } },
+              'messages' => [user_message(OLD_USER, 1_789_660_200_000),
+                             anthropic_message('resp-old', OLD_USER, tokens(900, 0, 20), cost: :missing),
+                             user_message(NEW_USER, 1_789_660_287_052),
+                             anthropic_message('resp-new', NEW_USER, tokens(400, 500, 100), cost: 0.08)] }
+      file = write_export(directory, doc)
+      assert_priced_anthropic(report('--host', 'opencode', '--file', file), '$0.080000')
+      assert_unpriced_anthropic(report('--host', 'opencode', '--file', file, '--all-turns'))
+    end
+  end
+
+  def test_json_report_carries_recorded_usd_and_note_for_pr_usage_table
+    Dir.mktmpdir do |directory|
+      doc = anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.12))
+      data = JSON.parse(report('--host', 'opencode', '--file', write_export(directory, doc), '--format', 'json'))
+      detail = pr_usage_detail(data)
+      assert_equal '$0.120000', data.fetch('columns').first.fetch('usd')
+      assert_equal '$0.12', detail.fetch('estimate')
+      assert_includes detail.fetch('body'), NOTE
+    end
+  end
+
+  def test_conflicting_recorded_costs_mark_response_unknown
+    Dir.mktmpdir do |directory|
+      first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.04)
+      second = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.09)
+      args = ['--host', 'opencode', '--file', write_export(directory, anthropic_document(first)),
+              '--file', write_export(directory, anthropic_document(second), name: 'second.json')]
+      output = report(*args)
+      assert_metric output, 'USD estimate', 'UNKNOWN'
+      assert_includes output, 'Conflicting response copies'
+      refute_includes output, NOTE
     end
   end
 end
@@ -322,6 +455,8 @@ class OpencodeV2UsageTest < Minitest::Test
       output = report(environment: stub_environment(directory).merge('OPENCODE_SESSION_ID' => SESSION))
       assert_includes output, V2_ROW
       assert_includes output, '1 responses'
+      assert_metric output, 'USD estimate', '$0.010000'
+      assert_includes output, 'OpenCode recorded estimated USD; not an invoice.'
       refute_includes output, 'OpenCode export failed'
       refute_match(/SENSITIVE|resp-|msg-|#{SESSION}/o, output)
     end
@@ -332,7 +467,9 @@ class OpencodeV2UsageTest < Minitest::Test
       file = write_export(directory, v2_fixture)
       assert_includes report('--host', 'opencode', '--file', file), V2_ROW
       assert_includes report('--host', 'opencode', '--file', file, '--turn', OLD_USER), '| Input | 900 |'
-      assert_includes report('--host', 'opencode', '--file', file, '--all-turns'), '| Input | 1375 |'
+      all = report('--host', 'opencode', '--file', file, '--all-turns')
+      assert_includes all, '| Input | 1375 |'
+      assert_metric all, 'USD estimate', '$0.020000'
     end
   end
 
@@ -354,7 +491,19 @@ class OpencodeV2UsageTest < Minitest::Test
       output = report('--host', 'opencode', '--file', write_export(directory, document))
       assert_includes output, '2 responses'
       assert_metric output, 'Input', 500
+      assert_metric output, 'USD estimate', 'UNKNOWN'
       refute_includes output, 'SENSITIVE'
+    end
+  end
+
+  def test_billed_compaction_with_cost_is_summed_with_assistant_cost
+    Dir.mktmpdir do |directory|
+      document = v2_fixture
+      compaction = v2_compaction('compaction-new', tokens(25, 100, 50)).merge('cost' => 0.005)
+      document['data']['messages'].push(compaction)
+      output = report('--host', 'opencode', '--file', write_export(directory, document))
+      assert_metric output, 'USD estimate', '$0.015000'
+      assert_includes output, 'OpenCode recorded estimated USD; not an invoice.'
     end
   end
 

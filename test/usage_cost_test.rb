@@ -391,6 +391,23 @@ class UsageNativePiCostTest < Minitest::Test
     assert_metric report, 'USD estimate', 'UNKNOWN'
   end
 
+  def test_cache_exclusive_non_native_input_stays_unpriced
+    record = native_openai_record(cost: :omit)
+    report = Shaka::CostEstimate.new([record], inclusive_input: false).report
+    assert_metric report, 'USD estimate', 'UNKNOWN'
+    assert_includes report, 'Cache-exclusive input is unpriced'
+  end
+
+  def test_opencode_non_finite_or_complex_native_cost_stays_unknown
+    [Float::NAN, Float::INFINITY, Complex(1, 0)].each do |bad|
+      record = native_openai_record(cost: bad)
+      record['usage']['native_cost_source'] = 'opencode'
+      report = Shaka::CostEstimate.new([record], inclusive_input: false).report
+      assert_metric report, 'USD estimate', 'UNKNOWN'
+      assert_includes report, 'OpenCode recorded cost missing or invalid'
+    end
+  end
+
   private
 
   def native_openai_record(cost: 0.0003, model: 'gpt-5.6-terra')

@@ -372,6 +372,7 @@ report.
 | Anthropic list-price USD | Supported routed model first, otherwise supported configured model; standard speed and published fast-mode rates are priced. |
 | Google list-price USD | Antigravity Gemini model, priced as the configured ID or that ID without its effort, such as `gemini-4-argon` for `gemini-4-argon-high`. |
 | Pi native nominal USD | Copy the host's recorded cost instead of applying a rate card. |
+| OpenCode recorded USD | Sum OpenCode's per-message `cost` when every selected response carries a non-negative number; otherwise keep USD unknown. |
 
 Rate notes and source links apply only to supported provider/model pairs. A
 supported model with missing counters still gets the rate note and an explanation
@@ -409,11 +410,9 @@ Gemini 3.1 Pro's model page says input above 200k costs more, and the pricing ta
 publishes no second rate, so those tokens use the published base rate.
 Cursor-only reports omit Codex credits.
 
-OpenCode's cache-exclusive input does not match the OpenAI/Cursor estimator's
-required input shape, so those scenarios remain unknown. Its Anthropic responses
-also remain unpriced because exports lack billing speed, and its Google responses
-because it counts reasoning beside output, while Google's rates price output that
-includes thinking.
+OpenCode uses each assistant message's recorded `cost` instead of Shaka's rate
+cards; if any selected response lacks a non-negative numeric `cost`, USD stays
+unknown.
 
 ### Google details
 
