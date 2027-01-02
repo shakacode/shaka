@@ -416,7 +416,40 @@ class OpencodeCostEdgeCasesTest < Minitest::Test
     end
   end
 
+  def test_cost_only_refresh_after_measured_report_does_not_double_count_usd
+    Dir.mktmpdir do |directory|
+      first = json_report_for(directory, anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.12),
+                              name: 'measured.json')
+      second = json_report_for(directory, anthropic_message('resp-1', NEW_USER, {}, cost: 0.12), name: 'degraded.json')
+      detail, = carry_usage(first, second)
+      assert_equal '$0.12', detail.fetch('estimate')
+      assert_includes detail.fetch('body'), '| 400 | 500 | 100 |'
+    end
+  end
+
+  def test_conflicting_costs_in_one_export_invalidate_usd_in_either_order
+    [[0.04, :missing], [:missing, 0.04], [0.04, 0.09]].each do |first_cost, second_cost|
+      Dir.mktmpdir do |directory|
+        file = single_export_conflict_file(directory, first_cost, second_cost)
+        assert_cost_conflict_kept_tokens(report('--host', 'opencode', '--file', file))
+        assert_cost_conflict_kept_tokens(report('--host', 'opencode', '--file', file,
+                                                '--since-time', '2026-09-17T15:51:32.000Z'))
+      end
+    end
+  end
+
   private
+
+  def json_report_for(directory, message, name:)
+    file = write_export(directory, anthropic_document(message), name:)
+    JSON.parse(report('--host', 'opencode', '--file', file, '--format', 'json'))
+  end
+
+  def single_export_conflict_file(directory, first_cost, second_cost)
+    first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: first_cost)
+    second = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: second_cost)
+    write_export(directory, anthropic_document(first, second))
+  end
 
   def since_time_report(files, cutoff)
     report('--host', 'opencode', '--file', files[0], '--file', files[1], '--since-time', cutoff)
@@ -528,6 +561,19 @@ class OpencodeJournalCostTest < Minitest::Test
         detail = publish_sequence(order)
         assert_equal '$0.12+ (some implementation cost not counted)', detail.fetch('estimate')
         assert_includes detail.fetch('body'), '| 475 | 700 | 150 |'
+      end
+    end
+  end
+
+  def test_journal_handles_in_file_cost_conflict_in_either_order
+    [[0.04, :missing], [:missing, 0.04]].each do |first_cost, second_cost|
+      Dir.mktmpdir do |directory|
+        doc = anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: first_cost),
+                                 anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: second_cost))
+        detail = publish_and_render(directory, doc)
+        assert_equal 'UNKNOWN', detail.fetch('estimate')
+        assert_includes detail.fetch('body'), CONFLICT
+        assert_includes detail.fetch('body'), '| 400 | 500 | 100 |'
       end
     end
   end

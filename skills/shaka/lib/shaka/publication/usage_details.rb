@@ -155,6 +155,31 @@ module Shaka
       missing ? "#{total.delete_suffix('+')}+ (#{missing})" : total
     end
 
+    def council_report?(report)
+      report['columns'].any? { |column| UsageColumnCheck.council?(column) }
+    end
+
+    # A degraded incomplete refresh for responses already covered by a complete report of the same
+    # host and contribution adds no new work and must not double-count their recorded cost.
+    def drop_redundant_incomplete(reports)
+      reports.reject { |report| redundant_incomplete?(report, reports) }
+    end
+
+    def redundant_incomplete?(report, reports)
+      identity = report['identity']
+      return false if council_report?(report) || identity['complete'] != false || identity['responses'].empty?
+
+      covered = reports.select { |other| complete_match?(other, identity) }
+                       .flat_map { |other| other['identity']['responses'] }
+      (identity['responses'] - covered).empty?
+    end
+
+    def complete_match?(other, identity)
+      prior = other['identity']
+      !council_report?(other) && prior['complete'] == true &&
+        prior['host'] == identity['host'] && prior['contribution'] == identity['contribution']
+    end
+
     # A report from before the table is listed below it and not counted in the total.
     def implementation_counted?(columns)
       implementation = columns.select { |column| column['contribution'] == 'implementation' }
@@ -220,6 +245,7 @@ module Shaka
     end
 
     def coverage_gaps
+      @reports = drop_redundant_incomplete(@reports)
       @reports = with_implementation_gap(@reports)
       council_coverage
     end

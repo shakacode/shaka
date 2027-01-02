@@ -119,10 +119,10 @@ module Shaka
     end
 
     def assistant_records(messages, configured)
-      messages.each_with_object({}) do |message, records|
+      messages.each_with_index.with_object({}) do |(message, index), records|
         info = message.is_a?(Hash) ? message['info'] : nil
         record = response(info, configured) if info.is_a?(Hash)
-        records[record['response_id']] = record if record
+        records[index] = record if record
       end
     end
 
