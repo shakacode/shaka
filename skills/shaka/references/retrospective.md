@@ -41,7 +41,8 @@ sessions' material.
 
 For a retrospective of PR timings over a date range, run the saved helper's
 `timings report --repository OWNER/REPO --since DATE` instead of reading sessions, and
-rank tool-overhead findings by its totals. When it says the search stopped early, follow
+rank tool-overhead findings by its totals. To compare coding agents or PR authors, add
+`--by agent` or `--by author`. When it says the search stopped early, follow
 its note: rerun with a larger `--limit N`, or narrow the dates at GitHub's cap.
 
 When the user asks what merged PRs left unproven, run the saved helper's

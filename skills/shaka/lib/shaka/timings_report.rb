@@ -13,8 +13,9 @@ module Shaka
   # retrospective can rank where delivery time goes across many pull requests and see whether it shrinks week by week.
   module TimingsReport
     OPERATIONS = %w[report].freeze
+    BY = %w[agent author].freeze
     USAGE = 'Usage: shaka timings report --repository OWNER/REPO --since YYYY-MM-DD [--until YYYY-MM-DD] ' \
-            '[--limit N] [--format markdown|json]'
+            '[--limit N] [--format markdown|json] [--by agent|author]'
 
     module_function
 
@@ -22,12 +23,19 @@ module Shaka
     FIELDS = "#{MergedPulls::FIELDS},comments,author".freeze
 
     def run(arguments, fetch: ->(options) { MergedPulls.fetch(options, fields: FIELDS) })
-      options = MergedPulls.parse(arguments.dup, OPERATIONS, USAGE)
+      options = parse(arguments.dup)
       puts options[:help] || render(options, fetch.call(options))
       0
     rescue Error, OptionParser::ParseError, ArgumentError, SystemCallError, JSON::ParserError => e
       warn "shaka timings: #{e.message}"
       1
+    end
+
+    def parse(arguments)
+      MergedPulls.parse(arguments, OPERATIONS, USAGE) do |parser, options|
+        options[:by] = []
+        parser.on('--by DIMENSION', BY) { |value| options[:by] << value unless options[:by].include?(value) }
+      end
     end
 
     def render(options, pulls)

@@ -6,6 +6,7 @@ require_relative '../publication/agent_time'
 require_relative '../publication/task_timing'
 require_relative '../publication/timeline_steps'
 require_relative '../publication/timings_details'
+require_relative '../publication/throughput_line'
 require_relative '../github/timings_comment'
 
 module Shaka
@@ -32,10 +33,34 @@ module Shaka
         sessions = AgentTime.from_text(text)
         return if steps.empty? && sessions.empty?
 
-        { **pull.slice('number', 'url'), **span(source, pull), 'failed_validations' => failures(steps),
-                                                               'failed_tests' => failed_tests(steps),
-                                                               'dropped_steps' => dropped,
-                                                               'buckets' => buckets(steps, sessions) }
+        { **pull.slice('number', 'url'), **span(source, pull), **identity(source, pull),
+          'rounds' => rounds(steps), 'failed_validations' => failures(steps),
+          'failed_tests' => failed_tests(steps), 'dropped_steps' => dropped,
+          'buckets' => buckets(steps, sessions) }
+      end
+
+      def identity(source, pull)
+        { 'agent' => agent(Publishing.managed_region(source['body'])), 'author' => author(pull) }
+      end
+
+      # The first visible line inside the managed region is the identity line, skipping leading HTML comments
+      # such as the usage archive inventory marker.
+      def agent(region)
+        first = region.to_s.sub(/\A\s*(?:<!--.*?-->\s*)*/m, '').lines.first&.chomp
+        return 'UNKNOWN' unless first&.start_with?('🤖 ')
+
+        name = first.delete_prefix('🤖 ').split(ThroughputLine::SPEND, 2).first.to_s.split(' · ', 2).first.to_s.strip
+        name.empty? ? 'UNKNOWN' : name
+      end
+
+      def author(pull)
+        login = pull['author'].is_a?(Hash) ? pull['author']['login'].to_s.strip : ''
+        login.empty? ? 'UNKNOWN' : login
+      end
+
+      def rounds(steps)
+        count = TimingsDetails::Rounds.count(steps)
+        count.positive? ? count : nil
       end
 
       # A person who saved the description in GitHub's editor may have left CRLF line endings.

@@ -15,11 +15,11 @@ module Shaka
     module_function
 
     # The usage line names the calling command, so a mistake there shows that command's own options.
-    def parse(arguments, operations, usage)
+    def parse(arguments, operations, usage, &)
       raise Error, usage unless operations.include?(arguments.shift)
 
       options = { limit: 200, format: 'markdown' }
-      parser(options, usage).parse!(arguments)
+      parser(options, usage, &).parse!(arguments)
       return options if options[:help]
       raise Error, usage unless options[:repository].to_s.match?(REPOSITORY) && options[:since]
 
@@ -33,6 +33,7 @@ module Shaka
         dates(parser, options)
         parser.on('--limit N', Integer) { |value| options[:limit] = value }
         parser.on('--format FORMAT', %w[markdown json]) { |value| options[:format] = value }
+        yield(parser, options) if block_given?
       end
     end
 
