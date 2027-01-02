@@ -65,6 +65,7 @@ module RiskReplayCLI
     <<~RUBY
       #!/usr/bin/env ruby
       require 'json'
+      abort 'Unexpected provider environment' if ENV['ANTHROPIC_BASE_URL'] || ENV['OPENAI_BASE_URL']
       version = Dir.pwd.start_with?(File.realpath(ENV.fetch('TEST_STATE')) + '/') ? 'test CLI' : 'outside state'
       sleep 8 if ENV['SLOW_PROBE'] && ARGV.first == '--version' && File.exist?(#{trace.dump})
       return puts(version) if ARGV.first == '--version'
@@ -107,7 +108,7 @@ module RiskReplayCLI
     cli('review-replay', '--checkpoint-risk', '--helper', @helper, '--reviewer', 'anthropic/claude',
         '--criteria', @base, '--baseline-model', MODEL, '--candidate-model', MODEL, '--effort', 'medium',
         '--state', state, '--budget', @budget, '--pr', '1', '--cap', '15', '--candidate-rubric', @rubric, *,
-        'TEST_STATE' => state, **env)
+        'TEST_STATE' => state, 'ANTHROPIC_BASE_URL' => 'dummy', 'OPENAI_BASE_URL' => 'dummy', **env)
   end
 
   def score(*states)
@@ -118,8 +119,7 @@ module RiskReplayCLI
 
   def events = File.readlines(File.join(@budget, 'budget.jsonl')).map { |line| JSON.parse(line) }
 
-  def refused(result, reason)
-    _, error, status = result
+  def refused((_, error, status), reason)
     refute_predicate status, :success?
     assert_match reason, error
   end
