@@ -19,7 +19,8 @@ class DoctorUsageTest < Minitest::Test
     assert_includes report, 'FAILED'
     assert_includes report, 'stop-hook'
     assert blocked
-    assert_includes report, 'getting-started'
+    assert_includes report, 'docs/coding-agents.md#cursor-stop-hook'
+    refute_includes report, 'getting-started'
   end
 
   # Break: treating a missing this-chat jsonl as a missing hook fails every new Cursor chat
@@ -30,6 +31,8 @@ class DoctorUsageTest < Minitest::Test
     refute_includes report, 'FAILED'
     refute blocked
     assert_includes report, 'not readable yet'
+    assert_includes report, 'docs/coding-agents.md#cursor-stop-hook'
+    refute_includes report, 'getting-started'
   end
 
   def test_an_unreadable_cursor_stop_hook_source_blocks

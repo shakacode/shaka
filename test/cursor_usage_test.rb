@@ -12,6 +12,8 @@ module CursorUsageFixture
   COMMAND = [RbConfig.ruby, '--disable-gems', '--disable-rubyopt',
              File.expand_path('../skills/shaka/scripts/shaka.rb', __dir__)].freeze
   HOOK = File.expand_path('../skills/shaka/scripts/cursor-usage-hook', __dir__)
+  HOOK_RB = File.expand_path('../skills/shaka/scripts/cursor_usage_hook.rb', __dir__)
+  HOOK_COMMAND = WINDOWS ? [RbConfig.ruby, '--disable-gems', '--disable-rubyopt', HOOK_RB].freeze : [HOOK].freeze
   COMMIT = 'a' * 40
   SESSION = '11111111-1111-4111-8111-111111111111'
   OTHER = '22222222-2222-4222-8222-222222222222'
@@ -100,13 +102,9 @@ module CursorUsageFixture
     output
   end
 
-  def empty_cursor_report(directory, extra = {})
-    report(environment: empty_cursor_env(directory).merge(extra))
-  end
+  def empty_cursor_report(directory, extra = {}) = report(environment: empty_cursor_env(directory).merge(extra))
 
-  def empty_cursor_env(directory)
-    { 'CURSOR_CONVERSATION_ID' => SESSION, 'CURSOR_USAGE_DIR' => directory }
-  end
+  def empty_cursor_env(directory) = { 'CURSOR_CONVERSATION_ID' => SESSION, 'CURSOR_USAGE_DIR' => directory }
 
   def assert_cursor_unavailable(output, row)
     assert_includes output, 'Responses: UNKNOWN'
@@ -171,7 +169,7 @@ class CursorUsageTest < Minitest::Test
   def test_hook_omits_private_hook_fields
     Dir.mktmpdir do |directory|
       env = CLEAR.merge('CURSOR_USAGE_DIR' => directory)
-      _out, err, status = Open3.capture3(env, HOOK, stdin_data: JSON.generate(payload(NEW, 100)))
+      _out, err, status = Open3.capture3(env, *HOOK_COMMAND, stdin_data: JSON.generate(payload(NEW, 100)))
       assert_predicate status, :success?, err
       saved = File.read(File.join(directory, "#{SESSION}.jsonl"))
       refute_match(/SENSITIVE/, saved)
@@ -198,7 +196,7 @@ class CursorUsageTest < Minitest::Test
   def test_hook_records_are_readable_by_the_usage_command
     Dir.mktmpdir do |directory|
       env = CLEAR.merge('CURSOR_USAGE_DIR' => directory)
-      Open3.capture3(env, HOOK, stdin_data: JSON.generate(payload(NEW, 100)))
+      Open3.capture3(env, *HOOK_COMMAND, stdin_data: JSON.generate(payload(NEW, 100)))
       output = report('--host', 'cursor', '--file', File.join(directory, "#{SESSION}.jsonl"))
       assert_includes output, ROW
       refute_includes output, 'SENSITIVE'
@@ -209,7 +207,7 @@ class CursorUsageTest < Minitest::Test
     Dir.mktmpdir do |directory|
       env = CLEAR.merge('CURSOR_USAGE_DIR' => directory)
       stdin = "\xEF\xBB\xBF#{JSON.generate(payload(NEW, 100))}"
-      _out, err, status = Open3.capture3(env, RbConfig.ruby, '--disable-gems', HOOK, stdin_data: stdin)
+      _out, err, status = Open3.capture3(env, RbConfig.ruby, '--disable-gems', HOOK_RB, stdin_data: stdin)
       assert_predicate status, :success?, err
       saved = JSON.parse(File.read(File.join(directory, "#{SESSION}.jsonl")))
       assert_equal NEW, saved['generation_id']
@@ -332,8 +330,8 @@ class CursorUsageFailuresTest < Minitest::Test
   def test_hook_ignores_non_stop_payloads_and_empty_stdin
     Dir.mktmpdir do |directory|
       env = CLEAR.merge('CURSOR_USAGE_DIR' => directory)
-      Open3.capture3(env, HOOK, stdin_data: JSON.generate(payload(NEW, 1, event: 'preToolUse')))
-      Open3.capture3(env, HOOK, stdin_data: '')
+      Open3.capture3(env, *HOOK_COMMAND, stdin_data: JSON.generate(payload(NEW, 1, event: 'preToolUse')))
+      Open3.capture3(env, *HOOK_COMMAND, stdin_data: '')
       refute_path_exists File.join(directory, "#{SESSION}.jsonl")
     end
   end
