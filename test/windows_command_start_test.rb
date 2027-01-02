@@ -52,10 +52,13 @@ class WindowsCommandStartTest < Minitest::Test
     end
   end
 
-  # Only Windows clones override line endings; elsewhere the user's Git settings stay in charge.
+  # Only Windows clones and updates override line endings; elsewhere the user's Git settings stay in charge.
   def test_installer_clones_set_line_endings_only_on_windows
     assert_includes Shaka::Install::ReleaseCheckout.clone_config(windows: true), 'core.eol=lf'
     assert_empty Shaka::Install::ReleaseCheckout.clone_config(windows: false)
+    assert_equal %w[-c core.autocrlf=false -c core.eol=lf],
+                 Shaka::Install::ReleaseCheckout.checkout_config(windows: true)
+    assert_empty Shaka::Install::ReleaseCheckout.checkout_config(windows: false)
   end
 
   def test_windows_install_accepts_an_executable_record_without_an_execute_bit

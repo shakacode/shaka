@@ -8,13 +8,15 @@ module Shaka
     module ReleaseCheckout
       VERSION = /\A[0-9]+\.[0-9]+\.[0-9]+(?:[.-][A-Za-z0-9]+)*\z/
       # Git for Windows converts line endings on checkout by default, which leaves files that match
-      # no revision and an sh launcher with carriage returns. There the checkout keeps the stored
-      # bytes, also when a global attributes file marks files as text; an attribute that sets
-      # eol=crlf still converts. Elsewhere a clone keeps the user's own Git settings, and the installer
-      # refuses core.autocrlf=true before the checkout writes files (LineEndings).
+      # no revision and an sh launcher with carriage returns. Clones write these settings into the
+      # checkout, and update staging/merges pass them as -c overrides on Windows so stored bytes stay
+      # intact even when a registered checkout's own config lacks them (an attribute setting eol=crlf
+      # still converts). Elsewhere the user's Git settings apply and LineEndings refuses autocrlf=true.
       WINDOWS_CLONE_CONFIG = %w[--config core.autocrlf=false --config core.eol=lf].freeze
+      WINDOWS_CHECKOUT_CONFIG = %w[-c core.autocrlf=false -c core.eol=lf].freeze
 
       def self.clone_config(windows: ExecutableFile.windows?) = windows ? WINDOWS_CLONE_CONFIG : []
+      def self.checkout_config(windows: ExecutableFile.windows?) = windows ? WINDOWS_CHECKOUT_CONFIG : []
 
       def release? = !@release.nil?
 

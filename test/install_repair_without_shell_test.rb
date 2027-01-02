@@ -48,6 +48,18 @@ class InstallRepairWithoutShellTest < Minitest::Test
     assert_equal File.realpath(RbConfig.ruby), File.read(record).strip
   end
 
+  # Pull repair updates cleanly on Windows even when the registered checkout lacks local core.autocrlf=false
+  # and the user's HOME sets core.autocrlf=true.
+  def test_pull_repair_keeps_stored_line_endings_under_home_autocrlf
+    install_for_codex
+    File.binwrite(File.join(@source, 'SKILL.md'), "pulled line\n")
+    commit_source
+    git('-C', @root, 'push', '-q', 'origin', 'main')
+    File.write(File.join(@home, '.gitconfig'), "[core]\n\tautocrlf = true\n")
+    assert_includes repaired('USERPROFILE' => @home), 'Repairing B1'
+    assert_equal "pulled line\n", File.binread(File.join(skill_link, 'SKILL.md'))
+  end
+
   private
 
   def install_for_codex = installed('--directory', @root, '--repository', @remote, '--agent', 'codex')

@@ -3,6 +3,7 @@
 require 'fileutils'
 require_relative 'package'
 require_relative 'link_lock'
+require_relative 'link_replacement'
 require_relative 'directory_safety'
 require_relative 'link_refusal'
 
@@ -128,7 +129,7 @@ module Shaka
       def replace_link(name, target, suffix)
         temporary = File.join(@skills_dir, ".#{name}.shaka-#{suffix}#{Process.pid}")
         created = File.symlink(target, temporary).zero?
-        File.rename(temporary, destination(name))
+        LinkReplacement.replace(temporary, destination(name))
       ensure
         File.unlink(temporary) if created && File.symlink?(temporary)
       end
