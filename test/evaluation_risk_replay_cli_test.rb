@@ -281,9 +281,17 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
   private
 
   def assert_before_start
-    assert_equal 1, score(@state).dig('candidate', 'unresolved')
+    check_unstarted_score(score(@state))
     assert_equal 2, events.size
     check_intent(JSON.parse(File.read(File.join(@state, 'comparison.jsonl'))).last)
+  end
+
+  def check_unstarted_score(partial)
+    assert_equal 1, partial.dig('baseline', 'cases', 'a', 'rated')
+    assert_equal [0, 0, 1, 'UNKNOWN'], partial.fetch('candidate').values_at('runs', 'failed', 'unresolved', 'dollars')
+    assert_equal [0, 0, 1], partial.dig('candidate', 'cases', 'a').values_at('attempted', 'unattempted', 'unresolved')
+    assert_equal 'UNKNOWN', partial.dig('moves', 'a', 'rating')
+    refute partial.fetch('complete')
   end
 
   def check_intent(intended)

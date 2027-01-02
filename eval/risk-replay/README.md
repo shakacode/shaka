@@ -134,17 +134,18 @@ or two completed ratings for the same case, arm and repeat stop scoring.
 `complete` covers the union of the supplied case selections. Check `omitted_cases`
 before treating the score as a whole-bank result. A partial run still reports
 unattempted repeats and leaves affected moves `UNKNOWN`. The scorer reads local
-results. Each arm reports `unresolved` for reservations without an indexed result.
-These count as failed attempts with unknown cost and duration. A call whose CLI
-version could not be confirmed also counts as unresolved and keeps its recorded
-cost and duration. Unresolved slots block overlapping ratings from another batch. Check the
-budget ledger separately before further spending.
+results. A saved intent can precede the ledger start, so it cannot prove that a
+reviewer ran. Each arm and case reports these slots separately as `unresolved`
+when the result is missing from the inventory. Cost and duration are then
+unknown. An unverified CLI version also leaves a slot unresolved but preserves
+the recorded cost and duration. Unresolved slots block overlapping ratings from
+another batch. Check the budget ledger for starts and settlements.
 
 The scorer distinguishes the model’s judgment from Shaka’s deterministic risk gate.
 
-- `attempted`, `unattempted`, `rated`, `ratings`, `consistent`: the distinct repeats tried, the
-  planned ones never run, the ones that gave a rating, what each said, and whether they
-  agree. Agreement is `UNKNOWN` with fewer than two ratings. A report that omits its
+- `attempted` counts distinct repeats with a resolved result. `unattempted` counts
+  repeats with no recorded attempt or intent. `rated`, `ratings` and `consistent`
+  tell you how many gave a rating, what each said and whether they agree. Agreement is `UNKNOWN` with fewer than two ratings. A report that omits its
   rating counts as failed. A reviewer's explicit `unknown` counts as a rating that holds
   at the gate, and as `abstain` against a reference.
 - `matches_published`: repeats matching the rating the original checkpoint published.
@@ -157,8 +158,9 @@ The scorer distinguishes the model’s judgment from Shaka’s deterministic ris
   allow. As in merge, a checkpoint that is not ready holds; `wrong_passes` and
   `needless_holds` judge the reviewer's rating alone. Merge also checks verification adequacy, size limits, hold labels, and
   required checks, so a pass here is not a merge.
-- `runs` counts all calls, including retries. `failed` counts calls without a rating.
-  `dollars` and `duration_ms` include every attempt.
+- `runs` counts resolved results, including retries. `failed` counts those without
+  a rating. Both exclude unresolved slots. An earlier failed attempt still counts
+  if a retry is unresolved. `dollars` and `duration_ms` include every attempt.
   Missing usage or timing makes a total `UNKNOWN`.
 - `rating_counts`, `level_counts`: for the arm, how many repeats the reviewer rated at
   each level, and how many merge would read at each level after the risk areas raise a
