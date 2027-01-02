@@ -23,7 +23,8 @@ module Shaka
       end
 
       def installed?
-        commands.any? { |command| hook_command?(command) }
+        list = commands
+        list.any? { |command| hook_command?(command) } && list.none? { |command| legacy_ruby_hook?(command) }
       rescue SystemCallError, JSON::ParserError
         false
       end
@@ -49,6 +50,13 @@ module Shaka
         return false unless ruby?(tokens.first)
 
         tokens.drop(1).any? { |token| ruby_hook_name?(token) }
+      rescue ArgumentError
+        false
+      end
+
+      def legacy_ruby_hook?(command)
+        tokens = command_tokens(command)
+        ruby?(tokens.first) && tokens.drop(1).any? { |token| hook_name?(token) }
       rescue ArgumentError
         false
       end

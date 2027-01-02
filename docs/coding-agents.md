@@ -279,7 +279,7 @@ description's Cursor usage row once a turn finishes. See
 Ask Cursor:
 
 ```text
-Add Shaka's Cursor stop hook to ~/.cursor/hooks.json
+Set up Shaka's Cursor stop hook in ~/.cursor/hooks.json, replacing any older Shaka stop hook while keeping unrelated hooks
 ```
 
 Or add this entry to `~/.cursor/hooks.json`, keeping your other hooks:

@@ -45,6 +45,13 @@ class CursorStopHookTest < Minitest::Test
     with_hooks('stop' => [{ 'command' => bare_rb }]) { |path| refute installed?(path) }
   end
 
+  def test_legacy_ruby_hook_alongside_working_launcher_is_not_installed
+    legacy = { 'command' => '"C:\Ruby34-x64\bin\ruby.exe" "skills\shaka\scripts\cursor-usage-hook"' }
+    unrelated = { 'command' => 'my-other-hook' }
+    with_hooks('stop' => [legacy, HOOK, unrelated]) { |path| refute installed?(path) }
+    with_hooks('stop' => [HOOK, unrelated]) { |path| assert installed?(path) }
+  end
+
   def test_a_command_that_only_mentions_the_hook_name_is_not_installed
     with_hooks('stop' => [{ 'command' => 'echo cursor-usage-hook' }]) { |path| refute installed?(path) }
   end
