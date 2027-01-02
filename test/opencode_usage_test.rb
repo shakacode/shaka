@@ -5,6 +5,8 @@ require 'json'
 require 'open3'
 require 'time'
 require 'shaka/publication/usage_details'
+require 'shaka/usage/journal'
+require 'shaka/usage/usage'
 
 module OpencodeUsageFixture
   COMMAND = SHAKA_COMMAND
@@ -376,17 +378,101 @@ class OpencodeRecordedCostTest < Minitest::Test
     end
   end
 
-  def test_conflicting_recorded_costs_mark_response_unknown
-    Dir.mktmpdir do |directory|
-      first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.04)
-      second = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.09)
-      args = ['--host', 'opencode', '--file', write_export(directory, anthropic_document(first)),
-              '--file', write_export(directory, anthropic_document(second), name: 'second.json')]
-      output = report(*args)
-      assert_metric output, 'USD estimate', 'UNKNOWN'
-      assert_includes output, 'Conflicting response copies'
-      refute_includes output, NOTE
+  def test_conflicting_recorded_costs_invalidate_usd_but_keep_matching_tokens_and_metadata
+    [0.09, :missing].each do |other_cost|
+      Dir.mktmpdir do |directory|
+        first = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.04)
+        second = anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: other_cost)
+        output = report('--host', 'opencode', '--file', write_export(directory, anthropic_document(first)),
+                        '--file', write_export(directory, anthropic_document(second), name: 'second.json'))
+        assert_cost_conflict_kept_tokens(output)
+      end
     end
+  end
+
+  private
+
+  def assert_cost_conflict_kept_tokens(output)
+    assert_unpriced_anthropic(output)
+    assert_includes output, 'Conflicting recorded costs'
+    assert_metric output, 'Configured model', 'claude-opus-5-5'
+    assert_metric output, 'Input', 400
+    assert_metric output, 'Cached input', 500
+    assert_metric output, 'Output', 100
+    assert_includes output, '2026-09-17T15:51:32.357Z through 2026-09-17T15:51:32.357Z'
+  end
+end
+
+class OpencodeJournalCostTest < Minitest::Test
+  include OpencodeRecordedCostFixture
+
+  class StubGitHub
+    attr_reader :repository, :number, :comments
+
+    def initialize
+      @repository = 'owner/repo'
+      @number = 12
+      @comments = []
+    end
+
+    def api_list(_path) = @comments.dup
+    def verify_rendering(_body) = ''
+    def graphql(_query, id:) = { 'minimizeComment' => { 'minimizedComment' => { 'isMinimized' => true, 'id' => id } } }
+
+    def api(path, method: 'GET', fields: {})
+      return { 'permission' => 'write', 'user' => { 'login' => 'writer' } } if path.include?('/permission')
+      return { 'head' => { 'sha' => COMMIT } } if path.include?('/pulls/')
+      raise "unexpected #{method}" unless method == 'POST'
+
+      id = @comments.size + 1
+      entry = fields.transform_keys(&:to_s).merge(
+        'id' => id, 'node_id' => "IC_#{id}", 'html_url' => "https://github.com/owner/repo/pull/12#issuecomment-#{id}",
+        'user' => { 'login' => 'writer' }
+      )
+      @comments << entry
+      entry
+    end
+  end
+
+  def test_journal_publish_and_collect_keep_mixed_selection_unknown
+    Dir.mktmpdir do |directory|
+      doc = anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.12),
+                               anthropic_message('resp-2', NEW_USER, tokens(75, 200, 50), cost: :missing))
+      detail = publish_and_render(directory, doc)
+      assert_equal 'UNKNOWN', detail.fetch('estimate')
+      assert_includes detail.fetch('body'), UNAVAILABLE
+      refute_includes detail.fetch('body'), NOTE
+      assert_includes detail.fetch('body'), '| 475 | 700 | 150 |'
+    end
+  end
+
+  def test_journal_publish_and_collect_sum_valid_costs_once_across_overlapping_retries
+    Dir.mktmpdir do |directory|
+      doc = anthropic_document(anthropic_message('resp-1', NEW_USER, tokens(400, 500, 100), cost: 0.04),
+                               anthropic_message('resp-2', NEW_USER, tokens(75, 200, 50), cost: 0.086))
+      detail = publish_and_render(directory, doc, repeat: true)
+      assert_equal '$0.13', detail.fetch('estimate')
+      assert_includes detail.fetch('body'), NOTE
+      refute_includes detail.fetch('body'), UNAVAILABLE
+      assert_includes detail.fetch('body'), '| 475 | 700 | 150 |'
+    end
+  end
+
+  private
+
+  def publish_and_render(directory, doc, repeat: false)
+    file = write_export(directory, doc)
+    journal = Shaka::UsageJournal.new(StubGitHub.new, identity: 'id')
+    records = opencode_usage(file).response_records
+    journal.publish(records, event: 'commit')
+    journal.publish(records, event: 'commit') if repeat
+    collected = journal.collect
+    Shaka::UsageDetails.new('note' => '', 'records' => collected.fetch('records')).detail
+  end
+
+  def opencode_usage(file)
+    Shaka::Usage.new(host: 'opencode', files: [file], turns: [], all_turns: false,
+                     commit: COMMIT, contribution: 'implementation')
   end
 end
 

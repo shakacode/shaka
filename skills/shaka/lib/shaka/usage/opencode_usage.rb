@@ -7,9 +7,44 @@ require_relative 'opencode_v2'
 require_relative 'response_count'
 
 module Shaka
+  # Extracts OpenCode's recorded per-message cost and keeps matching counters on cost-only conflicts.
+  module OpencodeCost
+    private
+
+    def token_usage(tokens, cost = nil)
+      tokens = {} unless tokens.is_a?(Hash)
+      cache = tokens['cache'].is_a?(Hash) ? tokens['cache'] : {}
+      { 'input_tokens' => tokens['input'], 'cached_input_tokens' => cache['read'],
+        'output_tokens' => tokens['output'], 'cache_write_input_tokens' => cache['write'],
+        'reasoning_output_tokens' => tokens['reasoning'], 'total_tokens' => tokens['total'],
+        'native_cost_usd' => recorded_cost(cost), 'native_cost_source' => 'opencode' }
+    end
+
+    def recorded_cost(cost)
+      cost if cost.is_a?(Numeric) && cost.real? && cost.finite? && cost >= 0
+    end
+
+    def resolve_conflict(previous, record)
+      return super unless cost_only_conflict?(previous, record)
+
+      previous['usage'] = previous['usage'].merge('native_cost_usd' => nil)
+      @gaps << 'Conflicting recorded costs'
+    end
+
+    def cost_only_conflict?(previous, record)
+      previous['usage'].is_a?(Hash) && record['usage'].is_a?(Hash) &&
+        without_cost(previous) == without_cost(record)
+    end
+
+    def without_cost(record)
+      record.merge('usage' => record['usage'].except('native_cost_usd'))
+    end
+  end
+
   # Reads OpenCode session exports (tested with 1.18.31 and 2.0.32), keeping only usage metadata.
   class OpencodeUsage
     include ResponseCount
+    include OpencodeCost
 
     HOST = 'OpenCode'
     NOTE = 'Input excludes cache reads and writes; native total, if reported, sums input, output, reasoning, and cache.'
@@ -79,7 +114,10 @@ module Shaka
       [assistant_records(messages, configured_model(info)), latest_turn(messages)]
     end
 
-    def configured_model(info) = (info['model']['id'] if info.is_a?(Hash) && info['model'].is_a?(Hash))
+    def configured_model(info)
+      model = info['model'] if info.is_a?(Hash)
+      model['id'] if model.is_a?(Hash)
+    end
 
     def assistant_records(messages, configured)
       messages.each_with_object({}) do |message, records|
@@ -89,7 +127,9 @@ module Shaka
       end
     end
 
-    def latest_turn(messages) = messages.filter_map { |message| user_turn(message) }.max_by(&:last)&.first
+    def latest_turn(messages)
+      messages.filter_map { |message| user_turn(message) }.max_by(&:last)&.first
+    end
 
     def user_turn(message)
       info = message.is_a?(Hash) ? message['info'] : nil
@@ -116,17 +156,6 @@ module Shaka
     # A time that is present but not an object is unreadable; a missing one stays UNKNOWN.
     def message_time(info) = info['time'].nil? || info['time'].is_a?(Hash) ? info['time'].to_h : unreadable
 
-    def token_usage(tokens, cost = nil)
-      tokens = {} unless tokens.is_a?(Hash)
-      cache = tokens['cache'].is_a?(Hash) ? tokens['cache'] : {}
-      { 'input_tokens' => tokens['input'], 'cached_input_tokens' => cache['read'],
-        'output_tokens' => tokens['output'], 'cache_write_input_tokens' => cache['write'],
-        'reasoning_output_tokens' => tokens['reasoning'], 'total_tokens' => tokens['total'],
-        'native_cost_usd' => recorded_cost(cost), 'native_cost_source' => 'opencode' }
-    end
-
-    def recorded_cost(cost) = (cost if cost.is_a?(Numeric) && cost.real? && cost.finite? && cost >= 0)
-
     def iso(millis) = (Time.at(Rational(millis, 1000)).utc.iso8601(3) if millis.is_a?(Integer) && millis >= 0)
 
     def parse(raw)
@@ -141,4 +170,6 @@ module Shaka
       {}
     end
   end
+
+  private_constant :OpencodeCost
 end

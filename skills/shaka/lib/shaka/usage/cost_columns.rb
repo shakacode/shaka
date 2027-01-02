@@ -7,6 +7,13 @@ module Shaka
     NAMED_NATIVE_SOURCES = %w[openrouter claude-code opencode].freeze
     OPENCODE_UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
 
+    def opencode_cost_incomplete?
+      @responses.any? do |record|
+        usage = record['usage']
+        !usage.is_a?(Hash) || !valid_native_cost?(usage['native_cost_usd'])
+      end
+    end
+
     private
 
     def column(key, group, reasons)
@@ -67,13 +74,6 @@ module Shaka
 
     def opencode_source?(usage)
       usage.is_a?(Hash) && usage['native_cost_source'] == 'opencode'
-    end
-
-    def opencode_cost_incomplete?
-      @responses.any? do |record|
-        usage = record['usage']
-        !usage.is_a?(Hash) || !valid_native_cost?(usage['native_cost_usd'])
-      end
     end
 
     def native_unavailable_reason(usage)
