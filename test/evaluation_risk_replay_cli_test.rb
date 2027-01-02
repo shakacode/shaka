@@ -126,7 +126,7 @@ module RiskReplayCLI
 
   def succeeded(result)
     output, error, status = result
-    assert_predicate status, :success?, "#{output} #{error} #{Dir.glob('*.json', base: @state)}"
+    assert_predicate status, :success?, "#{output} #{error} #{Dir.glob('*.replay', base: @state)}"
   end
 end
 
@@ -165,7 +165,7 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     refused(replay, /new state/)
     refused(replay('--resume', '--repeat', '2'), /original comparison/)
     check_settlement_mismatch
-    File.unlink(Dir.glob(File.join(@state, '*.json')).fetch(0))
+    File.unlink(Dir.glob(File.join(@state, '*.replay')).fetch(0))
     refused(replay('--resume'), /Missing/)
     assert_equal 2, events.size
   end
@@ -223,7 +223,7 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     assert_equal(%w[start settle] * 5, events.map { |event| event['event'] })
     events.each_slice(2) do |start, settlement|
       assert_equal start['id'], settlement['id']
-      check_record(File.join(@state, "#{start['id']}.json"), settlement)
+      check_record(File.join(@state, "#{start['id']}.replay"), settlement)
     end
   end
 
@@ -334,7 +334,7 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
   end
 
   def hide_result
-    file = File.join(@state, "#{events.first.fetch('id')}.json")
+    file = File.join(@state, "#{events.first.fetch('id')}.replay")
     File.rename(file, "#{file}.backup")
     refused(replay('--case', 'a', '--resume'), /Missing/)
     assert_equal 2, events.size
@@ -344,7 +344,7 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
 
   def reconcile
     id = events.fetch(0).fetch('id')
-    path = File.join(@state, "#{id}.json")
+    path = File.join(@state, "#{id}.replay")
     dollars = JSON.parse(File.read(path)).dig('usage', 'cache_neutral_dollars')
     limits = { 'monthly' => 200, 'nightly' => 5, 'pr' => 15 }
     budget = Shaka::Evaluation::Budget.new(directory: @budget, kind: 'pr', scope: '1', cap: 15, limits:)
@@ -471,6 +471,16 @@ end
 class EvaluationRiskReplayBankTest < Minitest::Test
   include RiskReplayCLI
 
+  def test_joint_scoring_rejects_different_routes_for_one_configured_model
+    succeeded replay('--case', 'a')
+    path = File.join(@bin, 'claude')
+    File.write(path, File.read(path).sub(MODEL, 'claude-opus-5'))
+    other = Dir.mktmpdir('batch', @home)
+    succeeded replay('--case', 'b', state: other)
+    assert_equal ['claude-opus-5'], score(other).dig('routed_models', MODEL)
+    refused(cli('risk-replay-score', '--state', @state, '--state', other), /routed models/)
+  end
+
   def test_unavailable_later_commit_stops_the_selected_batch_before_spending
     missing_second_commit
     refused(replay('--bank', 'v2'), /commits.*b/)
@@ -542,6 +552,7 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
     refused(replay('--case', 'a', 'UPDATE_CLI' => '1'), /Review incomplete/)
     assert_equal 2, events.size
     assert_equal 1, score(@state).dig('baseline', 'unresolved')
+    assert_empty Dir.glob('*.json', base: @state), 'The old scorer would count this rating'
   end
 
   def test_timeout_after_capture_preserves_settlement
@@ -571,7 +582,7 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
   def test_an_interruption_before_save_preserves_read_only_coverage
     inject <<~RUBY
       def write_record(...)
-        exit! 2 if Dir.glob('*.json', base: @directory).any?
+        exit! 2 if Dir.glob('*.replay', base: @directory).any?
         super
       end
     RUBY
@@ -590,7 +601,7 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
   end
 
   def check_last_digest
-    path = File.join(@state, "#{events.last.fetch('id')}.json")
+    path = File.join(@state, "#{events.last.fetch('id')}.replay")
     assert_equal "sha256:#{Digest::SHA256.file(path).hexdigest}", events.last.fetch('digest')
   end
 
@@ -622,7 +633,7 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
     File.symlink(File.join(@bin, 'claude'), File.join(@bin, 'claude2'))
     File.chmod(0o100, first)
     succeeded replay('--case', 'a', 'PATH' => "#{first}:#{@bin}:/usr/bin:/bin")
-    record = JSON.parse(File.read(Dir.glob(File.join(@state, '*.json')).first))
+    record = JSON.parse(File.read(Dir.glob(File.join(@state, '*.replay')).first))
     assert_equal 'test CLI', record.dig('comparison', 'tools', 'cli')
   ensure
     File.chmod(0o700, first)

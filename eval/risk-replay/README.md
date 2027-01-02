@@ -124,7 +124,9 @@ the intended slot under the budget lock before the ledger start. Resume can
 reuse that ID only if the inventory still marks it as pre-launch and the ledger
 has no start for it. After a start, a missing result blocks resume even after
 settlement. Restore the original record if available.
-Older runs without an inventory can still be scored separately.
+New results use `.replay` files containing JSON. Older scorers look for `.json`
+and would count unresolved results. Keep using the new scorer for these runs,
+including after a rollback. Older runs without an inventory can still be scored separately.
 Only runs that recorded the helper snapshot and rate card can be combined.
 
 ## Score it
@@ -139,8 +141,11 @@ eval/bin/risk-replay-score --state BATCH_A --state BATCH_B
 
 The scorer checks the bank and each selected packet. Batches must agree on
 the saved budget directory, PR number, cap, tools, rubrics, rate card, reviewer,
-effort, arms, policy and repeat count. Scoring needs no access to the budget directory. Duplicate records
-or two completed ratings for the same case, arm and repeat stop scoring.
+effort, arms, policy and repeat count. Scoring needs no access to the budget directory.
+Duplicate records or two completed ratings for the same case, arm and repeat stop scoring.
+`routed_models` lists the models reported for each configured model's ratings.
+Scoring stops if the same configured model has different known routes. An
+`UNKNOWN` entry means the usage report could not confirm which model ran.
 
 `complete` covers the union of the supplied case selections. Check `omitted_cases`
 before treating the score as a whole-bank result. A partial run still reports

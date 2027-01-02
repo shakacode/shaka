@@ -25,6 +25,25 @@ module Shaka
         result.dig('risk', 'rating') if RiskReplay.rated?(result)
       end
 
+      # A model comparison may deliberately use two models. A rubric or settings comparison may not.
+      def routed_models(records, plan)
+        rated = records.select { |record| rating(record) }
+        groups = rated.group_by { |record| plan.dig('arms', record.fetch('arm'), 'model') }
+        groups.transform_values do |runs|
+          routes = runs.flat_map { |run| observed_routes(run) }.uniq
+          raise ArgumentError, 'Incompatible routed models' if (routes - ['UNKNOWN']).size > 1
+
+          routes
+        end
+      end
+
+      def observed_routes(run)
+        models = run.dig('usage', 'models')
+        return ['UNKNOWN'] unless models&.any?
+
+        models.map { |model| model['routed_model'] || 'UNKNOWN' }
+      end
+
       def pinned!(plan)
         tools = plan.fetch('tools')
         raise ArgumentError, 'Missing helper or pricing snapshot' unless tools['rubrics'] && plan['rate_card']
@@ -83,7 +102,8 @@ module Shaka
       end
 
       def write_record(id, bytes)
-        path = File.join(@directory, "#{id}.json")
+        # The old scorer reads every *.json and cannot tell an unresolved call from a valid rating.
+        path = File.join(@directory, "#{id}.replay")
         raise IOError, 'Duplicate replay record' if File.exist?(path)
 
         replace_file(path, bytes)
@@ -91,10 +111,12 @@ module Shaka
 
       private
 
-      def files = Dir.glob('*.json', base: @directory)
+      def files = Dir.glob('*.{json,replay}', base: @directory)
 
       def load_record(name)
-        id = File.basename(name, '.json')
+        id = File.basename(name, '.*')
+        raise IOError, 'Duplicate replay record' if @actual.key?(id)
+
         bytes = File.binread(File.join(@directory, name))
         @actual[id] = "sha256:#{Digest::SHA256.hexdigest(bytes)}"
         store_record(id, JSON.parse(bytes))

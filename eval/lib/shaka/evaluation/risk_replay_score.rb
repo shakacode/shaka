@@ -24,7 +24,8 @@ module Shaka
           [arm, arm_score(by_arm.fetch(arm, []), cases, paths, settings.fetch(arm), plan)]
         end
 
-        arms.merge('moves' => RiskReplayMoves.moves(arms, plan), 'complete' => complete?(records, plan))
+        arms.merge('moves' => RiskReplayMoves.moves(arms, plan), 'complete' => complete?(records, plan),
+                   'routed_models' => RiskReplayRecords.routed_models(records, plan))
       end
 
       def complete?(records, plan)
