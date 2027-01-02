@@ -62,7 +62,8 @@ The replay refuses to start, before any sign-in or spend, when:
 - Shaka's revision changes while it copies, so the recorded revision is the one that rated;
 - a copy does not start from the state directory, as on a `noexec` volume.
 
-Other comparisons launch the installed helper for every call and record no rubric digest.
+Model and settings comparisons use one private helper copy for both arms. Both
+record its rubric digest. The installed helper still prices usage.
 
 Read the file before you run it. Its text joins the checkpoint's fixed instructions, so
 wording taken from a proposed PR is an instruction you are choosing to give the reviewer.
@@ -97,7 +98,9 @@ Keep the directory intact, including `comparison.jsonl`, which lists the origina
 inputs and saved record digests. Resume checks these against the current inputs
 and the shared ledger. Missing usage or a crash can leave a pending reservation.
 Reconcile that reservation before continuing. Never delete it or switch budgets.
-An older run without an inventory can still be scored but cannot resume.
+If the inventory names a missing or damaged result, restore the intact record
+before resuming. Older runs without an inventory can still be scored separately.
+Only runs with a helper snapshot can be combined.
 
 ## Score it
 
@@ -117,10 +120,9 @@ or two completed ratings for the same case, arm and repeat stop scoring.
 `complete` covers the union of the supplied case selections. Check `omitted_cases`
 before treating the score as a whole-bank result. A partial run still reports
 unattempted repeats and leaves affected moves `UNKNOWN`. The scorer reads local
-results, not the budget ledger. Check settlement separately before further spending.
-Records name their run, reviewer, effort, cases, repeats, and each arm's model and
-settings commit, so an arm the replay never reached still shows as unattempted. It keeps the model's judgment apart from Shaka's
-deterministic risk gate:
+results. Check the budget ledger separately before further spending.
+
+The scorer distinguishes the model’s judgment from Shaka’s deterministic risk gate.
 
 - `attempted`, `unattempted`, `rated`, `ratings`, `consistent`: the distinct repeats tried, the
   planned ones never run, the ones that gave a rating, what each said, and whether they

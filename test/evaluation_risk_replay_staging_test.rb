@@ -21,9 +21,12 @@ class EvaluationRiskReplayStagingTest < Minitest::Test
 
   def test_an_edit_to_the_installed_rubric_after_staging_reaches_neither_arm
     Dir.mktmpdir do |root|
-      staged = INPUTS.stage(installed(root, 'old rubric'), File.join(root, 'run'), 'new')
+      helper = installed(root, 'old rubric')
+      staged = INPUTS.stage(helper, File.join(root, 'run'), 'new')
+      shared = INPUTS.stage(helper, File.join(root, 'model'), nil)
       File.write(File.join(root, 'installed/skills/shaka', RUBRIC), 'edited mid-run')
 
+      assert_equal({ baseline: 'old rubric', candidate: 'old rubric' }, contents(shared, RUBRIC))
       assert_equal Digest::SHA256.hexdigest('old rubric'), INPUTS.rubric_digest(staged.fetch(:baseline))
     end
   end

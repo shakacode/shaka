@@ -27,12 +27,18 @@ module Shaka
         raise ArgumentError, 'Unexpected repeat' unless (0...plan.fetch('repeats')).to_a.include?(repeat)
         raise ArgumentError, 'Wrong selection' unless record.fetch('selection') == plan.fetch('arms').fetch(arm)
 
-        check_result(record.fetch('result'), rows.fetch(id), plan)
+        check_result(record, rows.fetch(id), plan)
       end
 
-      def check_result(result, row, plan)
+      def check_result(record, row, plan)
+        return if record['success'] == false
+
+        result = record.fetch('result')
         return unless result['status'] == 'completed'
-        return if result.fetch('head') == row.fetch('head') && result.fetch('reviewer') == plan.fetch('reviewer')
+
+        named = result.fetch('reviewer')
+        named = named['cli'] if named.is_a?(Hash)
+        return if result.fetch('head') == row.fetch('head') && named == plan.fetch('reviewer')
 
         raise ArgumentError, 'Wrong head or reviewer'
       end
@@ -71,7 +77,7 @@ module Shaka
         Set.new
       end
 
-      def save(id, digest) = digest.tap { append([id, digest], 'a') }
+      def save(id, digest) = append([id, digest], 'a')
 
       def read
         @digests = inventory if File.exist?(@journal)
@@ -91,6 +97,7 @@ module Shaka
 
       def pinned!
         tools = @plan.fetch('tools')
+        raise ArgumentError, 'Cannot combine results from live helpers' unless tools['rubrics']
         return if ReviewReplayFixture::SHA.match?(tools.fetch('helper')) && tools.fetch('cli') != 'UNKNOWN'
 
         raise ArgumentError, 'Resume and combined scores need a clean helper revision and known CLI version'

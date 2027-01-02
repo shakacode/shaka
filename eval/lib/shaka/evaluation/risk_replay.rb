@@ -59,20 +59,16 @@ module Shaka
       end
 
       # Each arm's helper, chosen before any sign-in or spend and recorded with the rubric it holds. A rubric
-      # comparison stages a private copy per arm; any other comparison runs the installed helper in both.
+      # comparison needs one private copy per arm. Model and settings comparisons share one copy.
       def with_helpers(&)
         revision = RiskReplayInputs.revision(@helper)
-        return use(%i[baseline candidate].to_h { |arm| [arm, @helper] }, revision, &) unless rubric_comparison?
-
         Dir.mktmpdir('helpers-', @directory) { |directory| use(staged(directory, revision), revision, &) }
       end
-
-      def rubric_comparison? = @options.key?(:candidate_rubric)
 
       # The copies, provided the installation stayed at the recorded revision while it was copied. An update in
       # between would leave a record naming a helper other than the one that rated.
       def staged(directory, revision)
-        helpers = RiskReplayInputs.stage(@helper, directory, @options.fetch(:candidate_rubric))
+        helpers = RiskReplayInputs.stage(@helper, directory, @options[:candidate_rubric])
         return helpers if revision == RiskReplayInputs.revision(@helper)
 
         raise ArgumentError, 'The installed helper changed while the replay copied it; run the replay again'
@@ -80,19 +76,20 @@ module Shaka
 
       def use(helpers, revision)
         @helpers = helpers
-        @comparison[:tools] = RiskReplayInputs.tools(revision, @host, (helpers if rubric_comparison?))
+        @comparison[:tools] = RiskReplayInputs.tools(revision, @host, helpers)
         yield
       end
 
       # The arm's helper rates the case; the installed helper still reads usage, so both arms are priced alike.
       def execute(row, arm, root, snapshot)
         @launcher = @helpers.fetch(arm)
+        @current_row = row
         super
       end
 
-      # Both arms of a rubric comparison run their copies on the Ruby running this replay.
+      # Run every snapshot on the Ruby running this replay.
       def capture_environment(root, temporary)
-        rubric_comparison? ? super.merge(RiskReplayInputs::RUBY) : super
+        super.merge(RiskReplayInputs::RUBY)
       end
 
       # Checked before any sign-in or spend, and recorded, so the scorer applies the same policy the arms ran under.
@@ -126,12 +123,16 @@ module Shaka
 
       def capture_record(*)
         record, status = super
-        [record.merge('success' => status.success? == true), status]
+        success = status.success? && completed?(record.fetch('result'), @current_row)
+        [record.merge('success' => !!success), status]
       end
 
       def save_run(id, case_id, arm, record)
-        digest = super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat))
-        @state.save(id, digest)
+        # Sync the digest first. A crash after the record write then leaves a verifiable
+        # result that resume can reuse once its budget reservation has been reconciled.
+        super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat)) do |digest|
+          @state.save(id, digest)
+        end
       end
 
       # The packet is reconstructed from the PR description, without later review results.

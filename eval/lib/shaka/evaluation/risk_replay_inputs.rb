@@ -68,8 +68,7 @@ module Shaka
 
       # The installed helper supplies the report parser and the provider CLI runs the model, so a record names
       # the helper's revision, as read before any copy was made, and the CLI; UNKNOWN when one cannot be read.
-      # A rubric comparison also names the rubric in each arm's copy. Other comparisons launch the installed
-      # helper for every call, where a digest read once could not say what a later call read.
+      # Both arms identify the rubric in their private snapshot.
       def tools(revision, host, staged = nil)
         tools = { 'helper' => revision, 'cli' => version(CLIS.fetch(host)) }
         staged ? tools.merge('rubrics' => staged.transform_values { |helper| rubric_digest(helper) }) : tools
@@ -88,6 +87,8 @@ module Shaka
       def stage(helper, directory, rubric)
         baseline = copy(helper, skill(helper), File.join(directory, 'baseline'))
         plain!(skill(baseline))
+        return runnable!(baseline:, candidate: baseline) unless rubric
+
         new_wording!(File.join(skill(baseline), RUBRIC), rubric)
         candidate = copy(helper, skill(baseline), File.join(directory, 'candidate'))
         File.binwrite(File.join(skill(candidate), RUBRIC), rubric)
@@ -98,7 +99,7 @@ module Shaka
       # such as one on a noexec volume, would otherwise fail each call only after its budget was reserved, which
       # blocks the shared budget until someone reconciles it.
       def runnable!(helpers)
-        blocked = helpers.values.reject { |helper| starts?(helper) }
+        blocked = helpers.values.uniq.reject { |helper| starts?(helper) }
         return helpers if blocked.empty?
 
         raise ArgumentError, "The copied helper cannot run from the state directory: #{blocked.first}"

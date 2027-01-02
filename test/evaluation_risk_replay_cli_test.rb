@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'digest'
+require_relative '../eval/lib/shaka/evaluation/budget'
 require_relative 'support/review_prompt_file_fixture'
 
 # Real CLI, projected Git fixtures, staged checkpoint helpers and native usage reader. Only Claude is simulated.
@@ -51,6 +52,7 @@ module RiskReplayCLI
       JSON.generate(id:, base: @base, head: @head, packet: 'example.json', published: 'low', reference: nil)
     end
     File.write(File.join(dir, 'v1.jsonl'), rows.join("\n"))
+    File.write(File.join(dir, 'v2.jsonl'), rows.first)
   end
 
   def simulate_claude
@@ -105,6 +107,12 @@ module RiskReplayCLI
   end
 
   def events = File.readlines(File.join(@budget, 'budget.jsonl')).map { |line| JSON.parse(line) }
+
+  def refused(result, reason)
+    _, error, status = result
+    refute_predicate status, :success?
+    assert_match reason, error
+  end
 
   def succeeded(result)
     output, error, status = result
@@ -181,12 +189,6 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     refused(cli('risk-replay-score', '--state', @state, '--state', other), /Incompatible/)
   end
 
-  def refused(result, reason)
-    _, error, status = result
-    refute_predicate status, :success?
-    assert_match reason, error
-  end
-
   def assert_recovered(report)
     assert report.fetch('complete')
     assert_equal ['b'], report.fetch('omitted_cases')
@@ -215,5 +217,54 @@ class EvaluationRiskReplayCLITest < Minitest::Test
   def rubrics
     original = File.expand_path('../config/post-implementation-risk.md', File.dirname(@helper))
     { 'baseline' => Digest::SHA256.file(original).hexdigest, 'candidate' => Digest::SHA256.file(@rubric).hexdigest }
+  end
+end
+
+class EvaluationRiskReplayInterruptionTest < Minitest::Test
+  include RiskReplayCLI
+
+  def test_an_alternate_bank_rejects_a_changed_packet_before_another_attempt
+    refused(replay('--bank', 'v2', 'FAIL_ARM' => 'medium'), /Review incomplete/)
+    refused(cli('risk-replay-score', '--state', @state), /case file/)
+    args = ['risk-replay-score', '--state', @state, '--bank', 'v2']
+    succeeded cli(*args)
+    File.write(File.join(@source, 'eval/risk-replay/example.json'), '{}')
+    refused(cli(*args), /packet/)
+    refused(replay('--bank', 'v2', '--resume'), /original comparison/)
+    assert_equal 2, events.size
+  end
+
+  def test_interrupt_after_a_record_is_synced_then_reconcile_and_resume
+    stop_after_save
+    refute_predicate replay('--case', 'a', 'INTERRUPT' => 'yes').last, :success?
+    refused(replay('--case', 'a', '--resume'), /unaccounted_trial/)
+    reconcile
+    succeeded replay('--case', 'a', '--resume')
+    assert_equal %w[medium low], File.readlines(trace, chomp: true)
+    assert score(@state).fetch('complete')
+  end
+
+  private
+
+  # Stop the temporary runner immediately after the shared record writer returns.
+  def stop_after_save
+    path = File.join(@source, 'eval/lib/shaka/evaluation/review_replay_records.rb')
+    File.write(path, <<~RUBY, mode: 'a')
+      module InterruptAfterSave
+        def save_run(...)
+          super.tap { exit! 2 }
+        end
+      end
+      Shaka::Evaluation::ReviewReplayRecords.prepend(InterruptAfterSave) if ENV['INTERRUPT']
+    RUBY
+  end
+
+  def reconcile
+    id = events.fetch(0).fetch('id')
+    path = File.join(@state, "#{id}.json")
+    dollars = JSON.parse(File.read(path)).dig('usage', 'cache_neutral_dollars')
+    limits = { 'monthly' => 200, 'nightly' => 5, 'pr' => 15 }
+    budget = Shaka::Evaluation::Budget.new(directory: @budget, kind: 'pr', scope: '1', cap: 15, limits:)
+    budget.settle(id:, dollars:, digest: "sha256:#{Digest::SHA256.file(path).hexdigest}")
   end
 end
