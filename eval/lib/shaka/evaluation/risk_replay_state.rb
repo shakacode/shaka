@@ -27,21 +27,19 @@ module Shaka
 
       # A model comparison may deliberately use two models. A rubric or settings comparison may not.
       def routed_models(records, plan)
-        rated = records.select { |record| rating(record) }
-        groups = rated.group_by { |record| plan.dig('arms', record.fetch('arm'), 'model') }
-        groups.transform_values do |runs|
-          routes = runs.flat_map { |run| observed_routes(run) }.uniq
-          raise ArgumentError, 'Incompatible routed models' if (routes - ['UNKNOWN']).size > 1
+        records.each_with_object({}) do |record, routes|
+          next unless rating(record)
 
-          routes
+          add_route(routes, plan.dig('arms', record.fetch('arm'), 'model'), record['usage'])
         end
       end
 
-      def observed_routes(run)
-        models = run.dig('usage', 'models')
-        return ['UNKNOWN'] unless models&.any?
+      def add_route(routes, model, usage)
+        observed = Array(usage&.dig('models')).map { |entry| entry['routed_model'] || 'UNKNOWN' }
+        routes[model] = Array(routes[model]) | (observed.any? ? observed : ['UNKNOWN'])
+        return if (routes[model] - ['UNKNOWN']).size <= 1
 
-        models.map { |model| model['routed_model'] || 'UNKNOWN' }
+        raise ArgumentError, 'Incompatible routed models'
       end
 
       def pinned!(plan)
@@ -161,10 +159,10 @@ module Shaka
         if options[:resume]
           resume(current, budget)
           comparison[:invocation] = @plan.fetch('invocation')
-          return RiskReplayRecords.completed(checked_records(rows.to_h { |row| [row.fetch('id'), row] })).to_set
+          return progress(rows)
         end
         create(current, budget)
-        Set.new
+        [Set.new, {}]
       end
 
       # An interruption cannot erase the link from this batch to an already launched call.
@@ -194,6 +192,11 @@ module Shaka
       end
 
       private
+
+      def progress(rows)
+        saved = checked_records(rows.to_h { |row| [row.fetch('id'), row] })
+        [RiskReplayRecords.completed(saved).to_set, RiskReplayRecords.routed_models(saved, @plan)]
+      end
 
       # The first reservation persists the plan and slot together, before the ledger start.
       def create(current, budget)

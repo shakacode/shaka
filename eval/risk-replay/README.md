@@ -144,8 +144,11 @@ the saved budget directory, PR number, cap, tools, rubrics, rate card, reviewer,
 effort, arms, policy and repeat count. Scoring needs no access to the budget directory.
 Duplicate records or two completed ratings for the same case, arm and repeat stop scoring.
 `routed_models` lists the models reported for each configured model's ratings.
-Scoring stops if the same configured model has different known routes. An
-`UNKNOWN` entry means the usage report could not confirm which model ran.
+If the same configured model has different known routes, scoring stops. Within
+one batch the runner settles the conflicting call and stops before another
+reservation, including on resume. Only joint scoring can detect a conflict
+between independent batches. An `UNKNOWN` entry means the usage report
+could not confirm which model ran.
 
 `complete` covers the union of the supplied case selections. Check `omitted_cases`
 before treating the score as a whole-bank result. A partial run still reports

@@ -387,6 +387,37 @@ class EvaluationRiskReplayBudgetTest < Minitest::Test
   end
 end
 
+class EvaluationRiskReplayRouteTest < Minitest::Test
+  include RiskReplayCLI
+
+  def test_route_change_stops_after_settlement
+    switch_route
+    refused(replay('--case', 'a', '--repeat', '2'), /routed models/)
+    check_stopped
+  end
+
+  def test_resume_checks_routes_after_interruption_at_settlement
+    switch_route
+    inject("def finish(...); super; exit!(2) if File.readlines(#{trace.dump}).size == 2; end")
+    refute_predicate replay('--case', 'a', '--repeat', '2').last, :success?
+    check_stopped
+  end
+
+  private
+
+  def switch_route
+    path = File.join(@bin, 'claude')
+    File.write(path, File.read(path).sub("'#{MODEL}'", "(rating == 'medium' ? '#{MODEL}' : 'claude-opus-5')"))
+  end
+
+  def check_stopped
+    refused(replay('--case', 'a', '--repeat', '2', '--resume'), /routed models/)
+    refused(cli('risk-replay-score', '--state', @state), /routed models/)
+    assert_equal %w[medium low], File.readlines(trace, chomp: true)
+    assert_equal(%w[start settle] * 2, events.map { |event| event['event'] })
+  end
+end
+
 class EvaluationRiskReplayLocaleTest < Minitest::Test
   include RiskReplayCLI
 

@@ -86,7 +86,9 @@ module Shaka
         record, status = capture_record(arguments, root, id)
         digest = save_run(id, row.fetch('id'), arm, record)
         complete = status.success? && completed?(record.fetch('result'), row)
-        finish(id, record.fetch('usage'), digest, complete)
+        usage = record.fetch('usage')
+        finish(id, usage, digest, complete)
+        usage
       end
 
       def completed?(result, row)

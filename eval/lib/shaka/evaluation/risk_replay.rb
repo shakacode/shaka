@@ -53,7 +53,7 @@ module Shaka
         @comparison[:rate_card] = @native_usage.rate_card_hash
         @state = RiskReplayState.new(@directory)
         @state.synchronize(File::LOCK_EX) do
-          @done = @state.start(@comparison, @options, rows)
+          @done, @routes = @state.start(@comparison, @options, rows)
           yield unless complete?
         end
       end
@@ -92,7 +92,8 @@ module Shaka
 
         @launcher = @helpers.fetch(arm)
         @current_row = row
-        super
+        # super returns usage after settlement, even for the call that exposed a different route.
+        RiskReplayRecords.add_route(@routes ||= {}, @options.fetch(arm).fetch(:model), super)
       end
 
       def cli_changed? = RiskReplayInputs.version(reviewer_cli, @directory) != @comparison.dig(:tools, 'cli')
