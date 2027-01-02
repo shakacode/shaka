@@ -37,7 +37,7 @@ module Shaka
       def run(rows)
         same_policy!
         @comparison[:cases] = rows.map { |row| row.fetch('id') }
-        @packets = rows.to_h { |row| [row.fetch('id'), File.binread(File.join(CASES, row.fetch('packet')))] }
+        @packets = rows.to_h { |row| [row.fetch('id'), File.binread(RiskReplayBank.path(row.fetch('packet')))] }
         @comparison[:packets] = @packets.transform_values { |bytes| Digest::SHA256.hexdigest(bytes) }
         with_helpers { run_batch(rows) { super } }
       end
@@ -47,6 +47,9 @@ module Shaka
       def run_batch(rows)
         return yield if @options[:preview]
 
+        @native_usage = NativeUsage.new(helper: @helpers.fetch(:baseline), rate_root: @source,
+                                        environment: RiskReplayInputs::RUBY)
+        @comparison[:rate_card] = @native_usage.rate_card_hash
         @state = RiskReplayState.new(@directory)
         @state.synchronize(File::LOCK_EX) do
           @done = @state.start(@comparison, @options, rows)
@@ -80,7 +83,7 @@ module Shaka
         yield
       end
 
-      # The arm's helper rates the case; the installed helper still reads usage, so both arms are priced alike.
+      # The baseline snapshot prices both arms with the same rate card.
       def execute(row, arm, root, snapshot)
         @launcher = @helpers.fetch(arm)
         @current_row = row
@@ -128,16 +131,14 @@ module Shaka
       end
 
       def save_run(id, case_id, arm, record)
-        # Sync the digest first. A crash after the record write then leaves a verifiable
-        # result that resume can reuse once its budget reservation has been reconciled.
-        super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat)) do |digest|
-          @state.save(id, digest)
-        end
+        digest = super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat))
+        @state.save(id, digest)
+        digest
       end
 
       # The packet is reconstructed from the PR description, without later review results.
       def review_arguments(row, arm, root, snapshot)
-        packet = File.join(File.dirname(root), "#{row.fetch('id')}.packet.json")
+        packet = File.join(File.dirname(root), 'checkpoint.packet.json')
         File.binwrite(packet, @packets.fetch(row.fetch('id')))
         chosen = @options.fetch(arm)
         arguments = ['post-implementation', 'run', '--root', root, '--base', row.fetch('base'),

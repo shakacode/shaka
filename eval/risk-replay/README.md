@@ -63,7 +63,7 @@ The replay refuses to start, before any sign-in or spend, when:
 - a copy does not start from the state directory, as on a `noexec` volume.
 
 Model and settings comparisons use one private helper copy for both arms. Both
-record its rubric digest. The installed helper still prices usage.
+record its rubric digest. The baseline copy prices both arms using the rate card from the replay checkout.
 
 Read the file before you run it. Its text joins the checkpoint's fixed instructions, so
 wording taken from a proposed PR is an instruction you are choosing to give the reviewer.
@@ -82,7 +82,8 @@ checkpoint is turned off spends nothing and stops the run.
 
 ## Resume or split a comparison
 
-Start each batch in a fresh private state directory. Both commands default to
+Start each batch in a fresh private state directory. Before spending, the runner
+requires a clean helper revision and a known reviewer CLI version. Both commands default to
 `v1.jsonl`. Use `--bank vN` on both to select another version. For small batches,
 run one `--case ID` per directory. Keep the same shared budget directory, PR number
 and cap across batches. Two arms take `2 × cases × repeats` calls before retries.
@@ -98,9 +99,11 @@ Keep the directory intact, including `comparison.jsonl`, which lists the origina
 inputs and saved record digests. Resume checks these against the current inputs
 and the shared ledger. Missing usage or a crash can leave a pending reservation.
 Reconcile that reservation before continuing. Never delete it or switch budgets.
-If the inventory names a missing or damaged result, restore the intact record
+If the process stopped after saving a result, resume can recover it from its
+matching settlement even if the inventory update never finished. If the inventory
+names a missing or damaged result, restore the intact record
 before resuming. Older runs without an inventory can still be scored separately.
-Only runs with a helper snapshot can be combined.
+Only runs that recorded the helper snapshot and rate card can be combined.
 
 ## Score it
 
@@ -112,9 +115,8 @@ eval/bin/risk-replay-score --state PRIVATE_STATE_DIR
 eval/bin/risk-replay-score --state BATCH_A --state BATCH_B
 ```
 
-Resume and joint scoring require a clean helper revision and a known reviewer CLI
-version. The scorer checks the bank and each selected packet. Batches must agree on
-tools, rubrics, reviewer, effort, arms, policy and repeat count. Duplicate records
+The scorer checks the bank and each selected packet. Batches must agree on
+tools, rubrics, rate card, reviewer, effort, arms, policy and repeat count. Duplicate records
 or two completed ratings for the same case, arm and repeat stop scoring.
 
 `complete` covers the union of the supplied case selections. Check `omitted_cases`

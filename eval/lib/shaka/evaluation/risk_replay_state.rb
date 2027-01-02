@@ -21,6 +21,14 @@ module Shaka
         result.dig('risk', 'rating') if RiskReplay.rated?(result)
       end
 
+      def pinned!(plan)
+        tools = plan.fetch('tools')
+        raise ArgumentError, 'Missing helper or pricing snapshot' unless tools['rubrics'] && plan['rate_card']
+        return if ReviewReplayFixture::SHA.match?(tools.fetch('helper')) && tools.fetch('cli') != 'UNKNOWN'
+
+        raise ArgumentError, 'Risk replays need a clean helper revision and known CLI version'
+      end
+
       def check_record(record, rows, plan)
         id, arm, repeat = record.values_at('case', 'arm', 'repeat')
         raise ArgumentError, 'Unexpected case' unless plan.fetch('cases').include?(id)
@@ -66,23 +74,26 @@ module Shaka
       def start(comparison, options, rows)
         budget = options.slice(:scope, :budget, :cap).transform_keys(&:to_s)
         current = JSON.parse(JSON.generate(comparison))
+        RiskReplayRecords.pinned!(current)
         if options[:resume]
           resume(current, budget)
           comparison[:invocation] = @plan.fetch('invocation')
           return completed(rows)
         end
-        raise ArgumentError, 'Use a new state directory or --resume' if File.exist?(@journal) || files.any?
-
-        append([current, budget], 'wx')
+        create(current, budget)
         Set.new
       end
 
-      def save(id, digest) = append([id, digest], 'a')
+      def save(id, digest)
+        @digests[id] = digest
+        persist
+      end
 
-      def read
-        @digests = inventory if File.exist?(@journal)
+      def read(recover: false)
+        @plan, @budget, @digests = JSON.parse(File.read(@journal)) if File.exist?(@journal)
+        @actual = {}
         files.each { |name| load_record(name) }
-        raise IOError, 'Missing or extra replay records' if @digests && @digests.keys.sort != @records.keys.sort
+        check_inventory(recover) if @digests
 
         self
       end
@@ -95,47 +106,45 @@ module Shaka
         @records.values
       end
 
-      def pinned!
-        tools = @plan.fetch('tools')
-        raise ArgumentError, 'Cannot combine results from live helpers' unless tools['rubrics']
-        return if ReviewReplayFixture::SHA.match?(tools.fetch('helper')) && tools.fetch('cli') != 'UNKNOWN'
-
-        raise ArgumentError, 'Resume and combined scores need a clean helper revision and known CLI version'
-      end
-
       private
 
+      def create(current, budget)
+        raise ArgumentError, 'Use a new state directory or --resume' if File.exist?(@journal) || files.any?
+
+        @plan = current
+        @budget = budget
+        @digests = {}
+        persist
+      end
+
       def completed(rows)
-        pinned!
-        cases = rows.to_h { |row| [row.fetch('id'), row] }
-        RiskReplayRecords.completed(checked_records(cases)).to_set
+        RiskReplayRecords.completed(checked_records(rows.to_h { |row| [row.fetch('id'), row] })).to_set
       end
 
       def files = Dir.glob('*.json', base: @directory)
 
-      def append(entry, mode)
-        File.open(@journal, mode, 0o600) do |file|
-          file.puts(JSON.generate(entry))
+      # A complete result reaches disk before the inventory changes. A crash between
+      # those writes leaves an extra file, recoverable only against its settlement.
+      def persist
+        Tempfile.create('inventory', @directory) do |file|
+          file.puts(JSON.generate([@plan, @budget, @digests]))
           file.fsync
+          File.rename(file.path, @journal)
+          File.open(@directory, &:fsync)
         end
-        File.open(@directory, &:fsync)
       end
 
-      def inventory
-        header, *entries = File.readlines(@journal).map { |line| JSON.parse(line) }
-        @plan, @budget = header
-        raise IOError, 'Invalid replay inventory' unless @plan && entries.to_h.size == entries.size
+      def check_inventory(recover)
+        raise IOError, 'Missing or changed replay records' unless @digests <= @actual
+        return if recover || @actual == @digests
 
-        entries.to_h
+        raise IOError, 'Unindexed replay record. Reconcile the reservation and use --resume'
       end
 
       def load_record(name)
         id = File.basename(name, '.json')
         bytes = File.binread(File.join(@directory, name))
-        if @digests && @digests.fetch(id) != "sha256:#{Digest::SHA256.hexdigest(bytes)}"
-          raise IOError, "Changed or unexpected record #{id}"
-        end
-
+        @actual[id] = "sha256:#{Digest::SHA256.hexdigest(bytes)}"
         store_record(id, JSON.parse(bytes))
       end
 
@@ -149,19 +158,23 @@ module Shaka
       end
 
       def resume(current, budget)
-        read
+        read(recover: true)
         unless @digests && @budget == budget && @plan.except('invocation') == current.except('invocation')
           raise ArgumentError, 'Resume requires the original comparison and budget'
         end
 
         check_budget(budget.fetch('budget'))
+        return if @digests == @actual
+
+        @digests = @actual
+        persist
       end
 
       def check_budget(directory)
         BudgetLedger.new(directory).transaction do |calls|
           raise Budget::Stopped, 'unaccounted_trial' if calls.values.any? { |call| call['dollars'].nil? }
 
-          @digests.each do |id, digest|
+          @actual.each do |id, digest|
             call = calls.fetch(id)
             unless call.values_at('kind', 'scope', 'digest') == ['pr', @budget['scope'], digest]
               raise Budget::Stopped, 'Missing or mismatched replay settlement'

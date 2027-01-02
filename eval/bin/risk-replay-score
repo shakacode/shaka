@@ -66,7 +66,7 @@ def check_inputs(plan, rows, digest)
 end
 
 def check_packet(row, digest)
-  path = File.join(Shaka::Evaluation::RiskReplay::CASES, row.fetch('packet'))
+  path = Shaka::Evaluation::RiskReplayBank.path(row.fetch('packet'))
   return if digest == Digest::SHA256.file(path).hexdigest
 
   raise ArgumentError, "Changed since this replay: #{row.fetch('id')} packet"
@@ -75,7 +75,7 @@ end
 begin
   parsed = options
   batches = parsed.fetch(:states).map { |directory| batch(directory) }
-  batches.each(&:pinned!) if batches.size > 1
+  batches.each { |state| Shaka::Evaluation::RiskReplayRecords.pinned!(state.plan) } if batches.size > 1
   ids = batches.flat_map { |state| state.records.keys }
   raise ArgumentError, 'Duplicate replay record' unless ids.uniq.size == ids.size
 

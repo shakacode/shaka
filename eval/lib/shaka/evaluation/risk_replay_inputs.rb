@@ -21,6 +21,7 @@ module Shaka
       end
 
       def select_rows(rows, id)
+        validate(rows)
         raise ArgumentError, 'Duplicate risk case' unless rows.uniq { |row| row.fetch('id') }.size == rows.size
 
         rows.select! { |row| row.fetch('id') == id } if id
@@ -29,11 +30,27 @@ module Shaka
         rows
       end
 
-      def bank_path(bank)
-        return RiskReplay::CASE_FILE unless bank
-        raise ArgumentError, 'Unknown risk replay bank' unless bank.match?(/\Av\d+\z/)
+      def validate(rows)
+        rows.each do |row|
+          raise ArgumentError, 'Invalid case ID' unless /\A[a-zA-Z0-9_-]+\z/.match?(row.fetch('id'))
 
-        File.join(RiskReplay::CASES, "#{bank}.jsonl")
+          commits = row.fetch_values('base', 'head')
+          raise ArgumentError, 'Invalid case commits' unless commits.all?(ReviewReplayFixture::SHA)
+        end
+      end
+
+      def bank_path(bank)
+        raise ArgumentError, 'Unknown risk replay bank' if bank && !bank.match?(/\Av\d+\z/)
+
+        path(bank ? "#{bank}.jsonl" : File.basename(RiskReplay::CASE_FILE))
+      end
+
+      def path(name)
+        root = File.realpath(RiskReplay::CASES)
+        file = File.realpath(name, root)
+        return file if file.start_with?("#{root}/") && File.file?(file)
+
+        raise ArgumentError, 'File outside the risk replay bank'
       end
     end
 

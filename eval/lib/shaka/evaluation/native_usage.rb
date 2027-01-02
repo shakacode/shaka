@@ -14,12 +14,13 @@ module Shaka
       CARD = 'skills/shaka/config/model-rates.yml'
       attr_reader :rate_card_hash
 
-      def initialize(helper:, rate_root:)
+      def initialize(helper:, rate_root:, environment: {})
         unless helper.start_with?('/') && File.executable?(helper)
           raise ArgumentError,
                 'Expected an absolute installed helper'
         end
 
+        @environment = environment
         @helper = helper
         @card = File.binread(File.join(rate_root, CARD))
         @rate_card_hash = "sha256:#{Digest::SHA256.hexdigest(@card)}"
@@ -84,7 +85,8 @@ module Shaka
       def report(directory, host, files)
         arguments = ['usage', '--host', host, '--all-turns', '--format', 'json', '--commit', '0' * 40,
                      '--contribution', 'implementation', '--rate-root', directory]
-        output, _errors, status = Open3.capture3(@helper, *arguments, *files.flat_map { |file| ['--file', file] })
+        output, _errors, status = Open3.capture3(@environment, @helper, *arguments,
+                                                 *files.flat_map { |file| ['--file', file] })
         raise IOError, 'Native reader unavailable' unless status.success?
 
         JSON.parse(output)

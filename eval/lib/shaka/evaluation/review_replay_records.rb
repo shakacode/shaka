@@ -4,6 +4,7 @@ require 'digest'
 require 'json'
 require 'open3'
 require 'tmpdir'
+require 'tempfile'
 
 module Shaka
   module Evaluation
@@ -76,13 +77,18 @@ module Shaka
         metadata = { 'case' => case_id, 'arm' => arm, 'selection' => @options.fetch(arm) }
         bytes = "#{JSON.pretty_generate(record.merge(metadata))}\n"
         digest = "sha256:#{Digest::SHA256.hexdigest(bytes)}"
-        yield digest if block_given?
-        File.open(File.join(@directory, "#{id}.json"), 'wx', 0o600) do |file|
-          file.write(bytes)
-          file.fsync
-        end
+        write_record(id, bytes)
         puts "#{case_id} #{arm} record #{id}"
         digest
+      end
+
+      def write_record(id, bytes)
+        Tempfile.create('result', @directory) do |file|
+          file.write(bytes)
+          file.fsync
+          File.link(file.path, File.join(@directory, "#{id}.json"))
+          File.open(@directory, &:fsync)
+        end
       end
     end
   end

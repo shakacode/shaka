@@ -90,7 +90,8 @@ module RiskReplayCLI
   def trace = File.join(@home, 'trace')
 
   def cli(command, *, **env)
-    environment = { 'PATH' => "#{@bin}:/usr/bin:/bin", 'HOME' => @home, 'SHAKA_RUBY' => RbConfig.ruby }
+    # Both the staged checkpoint and the pricing helper must use the replay interpreter.
+    environment = { 'PATH' => "#{@bin}:/usr/bin:/bin", 'HOME' => @home, 'SHAKA_RUBY' => '/missing/ruby' }
     Open3.capture3(environment.merge(env), RbConfig.ruby, File.join(@source, 'eval/bin', command), *)
   end
 
@@ -234,8 +235,58 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
     assert_equal 2, events.size
   end
 
+  def test_changed_rate_card_blocks_resume_and_joint_scoring
+    succeeded replay('--case', 'a')
+    change_card
+    refused(replay('--case', 'a', '--resume'), /original comparison/)
+    other = Dir.mktmpdir('batch', @home)
+    succeeded replay('--case', 'b', state: other)
+    refused(cli('risk-replay-score', '--state', @state, '--state', other), /Incompatible/)
+  end
+
+  def test_dirty_helper_stops_before_a_reservation
+    File.write(File.join(File.dirname(@helper), 'untracked'), 'test')
+    refused(replay('--case', 'a'), /clean helper/)
+    refute_path_exists trace
+  end
+
+  def test_paths_outside_the_bank_are_refused
+    dir = File.join(@source, 'eval/risk-replay')
+    file = File.join(dir, 'v2.jsonl')
+    row = JSON.parse(File.read(file))
+    File.write(file, JSON.generate(row.merge('id' => '../bad')))
+    refused(replay('--bank', 'v2', '--preview'), /case ID/)
+    File.symlink(@rubric, File.join(dir, 'bad.json'))
+    File.write(file, JSON.generate(row.merge('packet' => 'bad.json')))
+    refused(replay('--bank', 'v2', '--preview'), /outside/)
+  end
+
+  def test_interrupt_before_inventory_update_then_reconcile_and_resume
+    path = File.join(@source, 'eval/lib/shaka/evaluation/risk_replay_state.rb')
+    File.write(path, <<~RUBY, mode: 'a')
+      module InterruptBeforeInventory
+        def save(*) = exit!(2)
+      end
+      Shaka::Evaluation::RiskReplayState.prepend(InterruptBeforeInventory) if ENV['INTERRUPT']
+    RUBY
+    check_recovery
+  end
+
   def test_interrupt_after_a_record_is_synced_then_reconcile_and_resume
     stop_after_save
+    check_recovery
+  end
+
+  private
+
+  def change_card
+    skills = File.join(@source, 'skills')
+    File.unlink(skills)
+    FileUtils.cp_r(File.join(ROOT, 'skills'), skills)
+    File.write(File.join(skills, 'shaka/config/model-rates.yml'), "\n# changed\n", mode: 'a')
+  end
+
+  def check_recovery
     refute_predicate replay('--case', 'a', 'INTERRUPT' => 'yes').last, :success?
     refused(replay('--case', 'a', '--resume'), /unaccounted_trial/)
     reconcile
@@ -243,8 +294,6 @@ class EvaluationRiskReplayInterruptionTest < Minitest::Test
     assert_equal %w[medium low], File.readlines(trace, chomp: true)
     assert score(@state).fetch('complete')
   end
-
-  private
 
   # Stop the temporary runner immediately after the shared record writer returns.
   def stop_after_save
