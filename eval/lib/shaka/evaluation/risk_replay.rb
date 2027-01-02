@@ -79,7 +79,7 @@ module Shaka
 
       def use(helpers, revision)
         @helpers = helpers
-        @comparison[:tools] = RiskReplayInputs.tools(revision, @host, helpers)
+        @comparison[:tools] = RiskReplayInputs.tools(revision, @host, helpers, directory: @directory)
         yield
       end
 
@@ -94,7 +94,8 @@ module Shaka
         super
       end
 
-      def cli_changed? = RiskReplayInputs.version(RiskReplayInputs::CLIS.fetch(@host)) != @comparison.dig(:tools, 'cli')
+      def cli_changed? = RiskReplayInputs.version(reviewer_cli, @directory) != @comparison.dig(:tools, 'cli')
+      def reviewer_cli = @codex_executable || RiskReplayInputs::CLIS.fetch(@host)
 
       def capture_environment(root, temporary) = super.merge(RiskReplayInputs::RUBY)
 

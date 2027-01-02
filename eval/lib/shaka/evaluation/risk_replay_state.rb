@@ -127,11 +127,11 @@ module Shaka
 
       # An interruption cannot erase the link from this batch to an already launched call.
       def reserve(budget, case_id, arm, repeat)
-        id = budget.reserve(id: @next_id)
-        @slots[id] = [case_id, arm, repeat]
-        @next_id = SecureRandom.uuid
-        persist
-        id
+        budget.reserve(id: @next_id) do |id|
+          @slots[id] = [case_id, arm, repeat]
+          @next_id = SecureRandom.uuid
+          persist
+        end
       end
 
       def save(id, digest)

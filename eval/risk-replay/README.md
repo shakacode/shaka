@@ -97,18 +97,24 @@ case, arm and repeat, including an explicit `unknown` rating. It retries a settl
 failure and keeps its cost. A completed batch makes no further calls.
 
 Resume from the latest state. Copies share the next reservation ID, so a stale
-copy cannot spend again against the same ledger. Keep the directory intact, including `comparison.jsonl`, which lists the original
+copy cannot spend again against the same ledger. Keep the directory intact,
+including `comparison.jsonl`, which lists the original
 inputs, reservations and saved record digests. Resume checks these against the current inputs
 and the shared ledger. Missing usage or a crash can leave a pending reservation.
 Any pending reservation in the shared ledger blocks resume until reconciled.
 Never delete it or switch budgets. Use the original CLI and helper versions.
 The runner checks the CLI version before and after each call. A change during a
-call blocks reuse of that batch. Check the ledger for settlement.
+call blocks reuse of that batch. Check the ledger for settlement. Use a stable
+CLI installation. Probes run under the state directory and compare reported
+versions. They cannot identify a wrapper that changes tools per invocation.
 If the process stopped after saving a result, resume can recover it from its
 matching settlement even if the inventory update never finished. If the inventory
 lists a call without an intact result, resume stops even after settlement.
 Restore the original record if available. If the process stopped before saving
-it, the call cannot be recovered automatically. Older runs without an inventory can still be scored separately.
+it, the call cannot be recovered automatically. The runner records the intended
+slot under the budget lock before the ledger start. A crash between these writes
+can leave an unresolved slot with no charge. Check the ledger for actual starts.
+Older runs without an inventory can still be scored separately.
 Only runs that recorded the helper snapshot and rate card can be combined.
 
 ## Score it

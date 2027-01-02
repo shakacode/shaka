@@ -65,7 +65,7 @@ module RiskReplayCLI
     <<~RUBY
       #!/usr/bin/env ruby
       require 'json'
-      version = File.identical?(Dir.pwd, #{@source.dump}) ? 'project' : 'test CLI'
+      version = Dir.pwd.start_with?(File.realpath(ENV.fetch('TEST_STATE')) + '/') ? 'test CLI' : 'outside state'
       return puts(version) if ARGV.first == '--version'
       return puts(JSON.generate(loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty')) if ARGV.first == 'auth'
       File.write($0, File.read($0).sub('test CLI', 'updated CLI')) if ENV['UPDATE_CLI']
@@ -106,7 +106,8 @@ module RiskReplayCLI
   def replay(*, state: @state, **env)
     cli('review-replay', '--checkpoint-risk', '--helper', @helper, '--reviewer', 'anthropic/claude',
         '--criteria', @base, '--baseline-model', MODEL, '--candidate-model', MODEL, '--effort', 'medium',
-        '--state', state, '--budget', @budget, '--pr', '1', '--cap', '15', '--candidate-rubric', @rubric, *, **env)
+        '--state', state, '--budget', @budget, '--pr', '1', '--cap', '15', '--candidate-rubric', @rubric, *,
+        'TEST_STATE' => state, **env)
   end
 
   def score(*states)
@@ -337,6 +338,15 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
     with_filtered_cli
   end
 
+  def test_interruption_immediately_after_the_second_reservation
+    interrupt_reservation
+    refute_predicate replay('--case', 'a').last, :success?
+    assert_equal ['medium'], File.readlines(trace, chomp: true)
+    assert_partial(score(@state))
+    refused(replay('--case', 'a', '--resume'), /Missing/)
+    assert_equal 3, events.size
+  end
+
   def test_an_interruption_before_save_preserves_read_only_coverage
     inject <<~RUBY
       def write_record(...)
@@ -362,6 +372,17 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
   end
 
   private
+
+  def interrupt_reservation
+    inject(<<~RUBY, 'Budget')
+      def reserve(...)
+        id = super
+        exit! 2 if @started
+        @started = true
+        id
+      end
+    RUBY
+  end
 
   def change_cli_after_settlement
     inject <<~RUBY

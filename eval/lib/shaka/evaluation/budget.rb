@@ -27,10 +27,11 @@ module Shaka
       def reserve(id: SecureRandom.uuid)
         @ledger.transaction do |calls|
           period = month
-          raise Stopped, 'unaccounted_trial' if calls.values.any? { it['dollars'].nil? }
+          check_reservation(calls, id)
           raise Stopped, 'monthly_cap' if monthly(calls, period) >= @limits.fetch('monthly')
           raise Stopped, 'scope_cap' if scoped(calls) >= @cap
 
+          yield id if block_given?
           [id, { 'version' => 1, 'event' => 'start', 'id' => id, 'month' => period,
                  'kind' => @kind, 'scope' => @scope, 'cap' => BudgetLimits.text(@cap) }]
         end
@@ -61,6 +62,11 @@ module Shaka
       end
 
       private
+
+      def check_reservation(calls, id)
+        raise Stopped, 'unaccounted_trial' if calls.values.any? { it['dollars'].nil? }
+        raise Stopped, 'Stale replay reservation' if calls.key?(id)
+      end
 
       def month = @clock.call.utc.strftime('%Y-%m')
 

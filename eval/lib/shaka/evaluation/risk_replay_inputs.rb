@@ -88,8 +88,8 @@ module Shaka
       # The installed helper supplies the report parser and the provider CLI runs the model, so a record names
       # the helper's revision, as read before any copy was made, and the CLI; UNKNOWN when one cannot be read.
       # Both arms identify the rubric in their private snapshot.
-      def tools(revision, host, staged = nil)
-        tools = { 'helper' => revision, 'cli' => version(CLIS.fetch(host)) }
+      def tools(revision, host, staged = nil, directory: nil)
+        tools = { 'helper' => revision, 'cli' => version(CLIS.fetch(host), directory) }
         staged ? tools.merge('rubrics' => staged.transform_values { |helper| rubric_digest(helper) }) : tools
       end
 
@@ -178,9 +178,11 @@ module Shaka
         changes.empty? ? revision : "#{revision}+modified"
       end
 
-      def version(cli)
+      def version(cli, directory)
         cli = ReviewReplaySandbox.codex(ENV.fetch('PATH')) if cli == 'codex'
-        output, ok = Dir.mktmpdir { |dir| capture(cli, '--version', chdir: dir) }
+        output, ok = Dir.mktmpdir('shaka-review-neutral-', directory) do |dir|
+          capture(cli, '--version', chdir: dir)
+        end
         ok && !output.empty? ? output.lines.first.to_s.strip : 'UNKNOWN'
       rescue IOError
         'UNKNOWN'

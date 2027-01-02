@@ -58,7 +58,7 @@ class EvaluationRiskReplayIsolationTest < Minitest::Test
     Dir.mktmpdir do |root|
       replay = replay(installed(root), root)
 
-      with(revision: ->(_helper) { 'first' }, version: ->(_cli) { 'a cli' }) { replay.send(:with_helpers) { nil } }
+      with(revision: ->(*) { 'first' }, version: ->(*) { 'a cli' }) { replay.send(:with_helpers) { nil } }
 
       assert_equal({ 'helper' => 'first', 'cli' => 'a cli',
                      'rubrics' => { baseline: Digest::SHA256.hexdigest('old rubric'),

@@ -42,7 +42,7 @@ class EvaluationRiskReplayInputsTest < Minitest::Test
   end
 
   def test_tools_name_the_recorded_revision_and_report_unknown_for_a_missing_cli
-    tools = replace(:version, ->(_cli) { 'UNKNOWN' }) do
+    tools = replace(:version, ->(_cli, _directory) { 'UNKNOWN' }) do
       Shaka::Evaluation::RiskReplayInputs.tools('a revision', 'codex')
     end
 
