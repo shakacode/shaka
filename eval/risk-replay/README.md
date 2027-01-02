@@ -96,7 +96,8 @@ The first call without a rating stops the run. After checking the cause, add
 case, arm and repeat, including an explicit `unknown` rating. It retries a settled
 failure and keeps its cost. A completed batch makes no further calls.
 
-Keep the directory intact, including `comparison.jsonl`, which lists the original
+Resume from the latest state. Copies share the next reservation ID, so a stale
+copy cannot spend again against the same ledger. Keep the directory intact, including `comparison.jsonl`, which lists the original
 inputs, reservations and saved record digests. Resume checks these against the current inputs
 and the shared ledger. Missing usage or a crash can leave a pending reservation.
 Any pending reservation in the shared ledger blocks resume until reconciled.

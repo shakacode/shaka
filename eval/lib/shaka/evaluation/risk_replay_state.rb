@@ -86,7 +86,7 @@ module Shaka
       def files = Dir.glob('*.json', base: @directory)
 
       def persist
-        replace_file(@journal, "#{JSON.generate([@plan, @budget, @slots, @digests])}\n")
+        replace_file(@journal, "#{JSON.generate([@plan, @budget, @slots, @digests, @next_id])}\n")
       end
 
       def replace_file(path, bytes)
@@ -119,16 +119,19 @@ module Shaka
         if options[:resume]
           resume(current, budget)
           comparison[:invocation] = @plan.fetch('invocation')
-          return completed(rows)
+          return RiskReplayRecords.completed(checked_records(rows.to_h { |row| [row.fetch('id'), row] })).to_set
         end
         create(current, budget)
         Set.new
       end
 
       # An interruption cannot erase the link from this batch to an already launched call.
-      def reserve(id, case_id, arm, repeat)
+      def reserve(budget, case_id, arm, repeat)
+        id = budget.reserve(id: @next_id)
         @slots[id] = [case_id, arm, repeat]
+        @next_id = SecureRandom.uuid
         persist
+        id
       end
 
       def save(id, digest)
@@ -138,7 +141,7 @@ module Shaka
       end
 
       def read(recover: false)
-        @plan, @budget, @slots, @digests = JSON.parse(File.read(@journal)) if File.exist?(@journal)
+        @plan, @budget, @slots, @digests, @next_id = JSON.parse(File.read(@journal)) if File.exist?(@journal)
         @actual = {}
         files.each { |name| load_record(name) }
         check_inventory(recover) if @digests
@@ -161,13 +164,10 @@ module Shaka
 
         @plan = current
         @budget = budget
+        @next_id = SecureRandom.uuid
         @slots = {}
         @digests = {}
         persist
-      end
-
-      def completed(rows)
-        RiskReplayRecords.completed(checked_records(rows.to_h { |row| [row.fetch('id'), row] })).to_set
       end
 
       def check_inventory(recover)

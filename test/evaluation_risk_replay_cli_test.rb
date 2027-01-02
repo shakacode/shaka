@@ -65,7 +65,8 @@ module RiskReplayCLI
     <<~RUBY
       #!/usr/bin/env ruby
       require 'json'
-      return puts('test CLI') if ARGV.first == '--version'
+      version = File.identical?(Dir.pwd, #{@source.dump}) ? 'project' : 'test CLI'
+      return puts(version) if ARGV.first == '--version'
       return puts(JSON.generate(loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty')) if ARGV.first == 'auth'
       File.write($0, File.read($0).sub('test CLI', 'updated CLI')) if ENV['UPDATE_CLI']
       prompt = STDIN.read
@@ -99,7 +100,7 @@ module RiskReplayCLI
   def cli(command, *, **env)
     # Both the staged checkpoint and the pricing helper must use the replay interpreter.
     environment = { 'PATH' => "#{@bin}:/usr/bin:/bin", 'HOME' => @home, 'SHAKA_RUBY' => '/missing/ruby' }
-    Open3.capture3(environment.merge(env), RbConfig.ruby, File.join(@source, 'eval/bin', command), *)
+    Open3.capture3(environment.merge(env), RbConfig.ruby, File.join(@source, 'eval/bin', command), *, chdir: @source)
   end
 
   def replay(*, state: @state, **env)
@@ -135,7 +136,7 @@ class EvaluationRiskReplayCLITest < Minitest::Test
     args = %w[--case a --repeat 2]
     refute_predicate replay(*args, 'FAIL_ARM' => 'low').last, :success?
     assert_equal 'UNKNOWN', score(@state).dig('moves', 'a', 'rating')
-    succeeded replay(*args, '--resume')
+    check_backup(args)
     succeeded replay(*args, '--resume')
     assert_equal %w[medium low low low medium], File.readlines(trace, chomp: true)
     assert_recovered(score(@state))
@@ -171,6 +172,13 @@ class EvaluationRiskReplayCLITest < Minitest::Test
   end
 
   private
+
+  def check_backup(args)
+    backup = File.join(@home, 'backup')
+    FileUtils.cp_r(@state, backup, preserve: true)
+    succeeded replay(*args, '--resume')
+    refused(replay(*args, '--resume', state: backup), /reservation/)
+  end
 
   def check_settlement_mismatch
     ledger = File.join(@budget, 'budget.jsonl')
@@ -332,7 +340,7 @@ class EvaluationRiskReplaySafetyTest < Minitest::Test
   def test_an_interruption_before_save_preserves_read_only_coverage
     inject <<~RUBY
       def write_record(...)
-        exit! 2 if @current_arm == :candidate
+        exit! 2 if Dir.glob('*.json', base: @directory).any?
         super
       end
     RUBY

@@ -75,6 +75,7 @@ class EvaluationRiskReplayRubricTest < Minitest::Test
                                                candidate_rubric: 'new rubric', baseline: arm, candidate: arm)
     state = { '@scratch' => scratch, '@environment' => {}, '@budget' => budget, '@packets' => { 'k01' => 'packet' } }
     state.each { |name, value| replay.instance_variable_set(name, value) }
+    replay.define_singleton_method(:reserve_call) { |*| 'id' }
     replay.define_singleton_method(:usage_for) { |_result| { 'cache_neutral_dollars' => 0 } }
     replay.define_singleton_method(:completed?) { |_result, _row| true }
     replay
@@ -108,7 +109,6 @@ class EvaluationRiskReplayRubricTest < Minitest::Test
 
   def budget
     Object.new.tap do |budget|
-      budget.define_singleton_method(:reserve) { 'id' }
       budget.define_singleton_method(:settle) { |**| false }
     end
   end

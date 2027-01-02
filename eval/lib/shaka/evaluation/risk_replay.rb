@@ -83,12 +83,14 @@ module Shaka
         yield
       end
 
+      # Restoring a stale directory presents the same ID. The shared ledger refuses its second reservation.
+      def reserve_call(row, arm) = @state.reserve(@budget, row.fetch('id'), arm.to_s, @repeat)
+
       def execute(row, arm, root, snapshot)
         raise IOError, 'Reviewer CLI version changed' if cli_changed?
 
         @launcher = @helpers.fetch(arm)
         @current_row = row
-        @current_arm = arm
         super
       end
 
@@ -126,8 +128,7 @@ module Shaka
 
       def reviewer_values = {}
 
-      def capture_record(arguments, root, id)
-        @state&.reserve(id, @current_row.fetch('id'), @current_arm.to_s, @repeat)
+      def capture_record(*)
         record, status = super
         record['result']['cli_changed'] = true if cli_changed?
         success = status.success? && completed?(record.fetch('result'), @current_row)

@@ -78,9 +78,11 @@ module Shaka
         end
       end
 
+      def reserve_call(_row, _arm) = @budget.reserve
+
       def execute(row, arm, root, snapshot)
         arguments = review_arguments(row, arm, root, snapshot)
-        id = @budget.reserve
+        id = reserve_call(row, arm)
         record, status = capture_record(arguments, root, id)
         digest = save_run(id, row.fetch('id'), arm, record)
         complete = status.success? && completed?(record.fetch('result'), row)

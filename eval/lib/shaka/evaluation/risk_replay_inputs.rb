@@ -180,7 +180,7 @@ module Shaka
 
       def version(cli)
         cli = ReviewReplaySandbox.codex(ENV.fetch('PATH')) if cli == 'codex'
-        output, ok = capture(cli, '--version')
+        output, ok = Dir.mktmpdir { |dir| capture(cli, '--version', chdir: dir) }
         ok && !output.empty? ? output.lines.first.to_s.strip : 'UNKNOWN'
       rescue IOError
         'UNKNOWN'
