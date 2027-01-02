@@ -56,7 +56,7 @@ module Shaka
       model = message['model'].is_a?(Hash) ? message['model'] : {}
       billed = message['type'] == 'compaction' && message['tokens'].is_a?(Hash)
       { 'role' => billed ? 'assistant' : message['type'], 'id' => message['id'], 'parentID' => turn,
-        'time' => message['time'],
+        'time' => message['time'], 'cost' => message['cost'],
         'tokens' => message['tokens'], 'providerID' => model['providerID'], 'modelID' => model['id'],
         'variant' => model['variant'] }
     end

@@ -7,9 +7,64 @@ require_relative 'opencode_v2'
 require_relative 'response_count'
 
 module Shaka
+  # Extracts OpenCode's recorded per-message cost and keeps matching counters on cost-only conflicts.
+  module OpencodeCost
+    TOKEN_FIELDS = %w[input_tokens cached_input_tokens output_tokens cache_write_input_tokens
+                      reasoning_output_tokens total_tokens].freeze
+
+    private
+
+    def token_usage(tokens, cost = nil)
+      counts = token_counts(tokens)
+      valid_cost = recorded_cost(cost)
+      if valid_cost && !readable_tokens?(counts)
+        return counts.merge('native_cost_usd' => nil, 'native_cost_source' => 'opencode', 'unmeasured_tokens' => true)
+      end
+
+      counts.merge('native_cost_usd' => valid_cost, 'native_cost_source' => 'opencode')
+    end
+
+    def token_counts(tokens)
+      tokens = {} unless tokens.is_a?(Hash)
+      cache = tokens['cache'].is_a?(Hash) ? tokens['cache'] : {}
+      { 'input_tokens' => tokens['input'], 'cached_input_tokens' => cache['read'],
+        'output_tokens' => tokens['output'], 'cache_write_input_tokens' => cache['write'],
+        'reasoning_output_tokens' => tokens['reasoning'], 'total_tokens' => tokens['total'] }
+    end
+
+    def readable_tokens?(counts)
+      counts.values_at(*TOKEN_FIELDS).any? { |value| value.is_a?(Integer) && value >= 0 }
+    end
+
+    def recorded_cost(cost)
+      cost if cost.is_a?(Numeric) && cost.real? && cost.finite? && cost >= 0
+    end
+
+    def resolve_conflict(previous, record)
+      if cost_only_conflict?(previous, record)
+        previous['usage'] = previous['usage'].merge('native_cost_usd' => nil, 'cost_conflict' => true)
+      else
+        super
+        previous['usage'] = { 'native_cost_usd' => nil, 'native_cost_source' => 'opencode',
+                              'response_conflict' => true }
+      end
+    end
+
+    def cost_only_conflict?(previous, record)
+      previous['usage'].is_a?(Hash) && record['usage'].is_a?(Hash) &&
+        without_cost(previous) == without_cost(record)
+    end
+
+    def without_cost(record)
+      ignored = %w[native_cost_usd cost_conflict response_conflict unmeasured_tokens]
+      record.merge('usage' => record['usage'].except(*ignored))
+    end
+  end
+
   # Reads OpenCode session exports (tested with 1.18.31 and 2.0.32), keeping only usage metadata.
   class OpencodeUsage
     include ResponseCount
+    include OpencodeCost
 
     HOST = 'OpenCode'
     NOTE = 'Input excludes cache reads and writes; native total, if reported, sums input, output, reasoning, and cache.'
@@ -85,10 +140,10 @@ module Shaka
     end
 
     def assistant_records(messages, configured)
-      messages.each_with_object({}) do |message, records|
+      messages.each_with_index.with_object({}) do |(message, index), records|
         info = message.is_a?(Hash) ? message['info'] : nil
         record = response(info, configured) if info.is_a?(Hash)
-        records[record['response_id']] = record if record
+        records[index] = record if record
       end
     end
 
@@ -115,19 +170,11 @@ module Shaka
       { 'response_id' => info['id'], 'turn_id' => info['parentID'],
         'timestamp' => iso(time['completed'] || time['created']),
         'configuration' => [info['providerID'], configured, info['modelID'], info['variant']],
-        'usage' => token_usage(info['tokens']) }
+        'usage' => token_usage(info['tokens'], info['cost']) }
     end
 
     # A time that is present but not an object is unreadable; a missing one stays UNKNOWN.
     def message_time(info) = info['time'].nil? || info['time'].is_a?(Hash) ? info['time'].to_h : unreadable
-
-    def token_usage(tokens)
-      tokens = {} unless tokens.is_a?(Hash)
-      cache = tokens['cache'].is_a?(Hash) ? tokens['cache'] : {}
-      { 'input_tokens' => tokens['input'], 'cached_input_tokens' => cache['read'],
-        'output_tokens' => tokens['output'], 'cache_write_input_tokens' => cache['write'],
-        'reasoning_output_tokens' => tokens['reasoning'], 'total_tokens' => tokens['total'] }
-    end
 
     def iso(millis) = (Time.at(Rational(millis, 1000)).utc.iso8601(3) if millis.is_a?(Integer) && millis >= 0)
 
@@ -143,4 +190,6 @@ module Shaka
       {}
     end
   end
+
+  private_constant :OpencodeCost
 end

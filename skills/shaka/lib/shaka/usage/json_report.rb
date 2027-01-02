@@ -34,17 +34,9 @@ module Shaka
     # Price each response with its own model and effort, so overlapping snapshots can be unioned.
     def response_records
       validate_journal_selection!
-
       return [json_document.fetch('record')] if @selected_responses.empty?
 
-      original = @selected_responses
-      original_responses = @responses
-      original.map { |id, response| response_record(id, response) }
-    ensure
-      if original
-        @selected_responses = original
-        @responses = original_responses
-      end
+      map_response_records(cost_estimate.opencode_unavailable_reason)
     end
 
     private
@@ -55,6 +47,24 @@ module Shaka
     end
 
     def aggregate_selected? = @selected_responses.values.any? { |record| record['aggregate'] }
+
+    def map_response_records(opencode_reason)
+      original = @selected_responses
+      original_responses = @responses
+      original.map { |id, response| response_record(id, journal_response(response, opencode_reason)) }
+    ensure
+      @selected_responses = original
+      @responses = original_responses
+    end
+
+    # Preserve OpenCode's selection-wide all-or-nothing cost rule when emitting per-response records.
+    def journal_response(response, opencode_reason)
+      usage = response['usage']
+      return response unless opencode_reason && usage.is_a?(Hash) && usage['native_cost_source'] == 'opencode'
+
+      response.merge('usage' => usage.merge('native_cost_usd' => nil,
+                                            'opencode_unavailable_reason' => opencode_reason))
+    end
 
     def response_record(id, response)
       @selected_responses = { id => response }

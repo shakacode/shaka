@@ -51,12 +51,14 @@ module Shaka
       (@matched_turns ||= []) << record['turn_id']
 
       previous = @responses[identity]
-      if previous && previous != record
-        previous.merge!('usage' => {}, 'configuration' => [nil] * 4, 'timestamp' => nil, 'turn_id' => nil,
-                        'billing_mode' => nil)
-        @gaps << 'Conflicting response copies'
-      end
+      resolve_conflict(previous, record) if previous && previous != record
       @responses[identity] ||= record
+    end
+
+    def resolve_conflict(previous, _record)
+      previous.merge!('usage' => {}, 'configuration' => [nil] * 4, 'timestamp' => nil, 'turn_id' => nil,
+                      'billing_mode' => nil)
+      @gaps << 'Conflicting response copies'
     end
 
     # Without explicit turns, every source uses the first source's latest turn.

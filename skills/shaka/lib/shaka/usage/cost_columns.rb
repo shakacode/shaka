@@ -4,7 +4,22 @@ module Shaka
   # One cost column per configuration and billing mode.
   module CostColumns
     # Hosts whose recorded cost is named in the report; any other recorded cost is Pi's.
-    NAMED_NATIVE_SOURCES = %w[openrouter claude-code].freeze
+    NAMED_NATIVE_SOURCES = %w[openrouter claude-code opencode].freeze
+    OPENCODE_UNAVAILABLE = 'OpenCode recorded cost missing or invalid'
+    OPENCODE_CONFLICT = 'OpenCode recorded cost conflicted across copies'
+    OPENCODE_RESPONSE_CONFLICT = 'OpenCode response copies conflicted'
+    OPENCODE_UNMEASURED = 'OpenCode recorded cost unavailable without readable token counters'
+
+    # Single linear pass across the selection so incomplete sessions do not scan quadratically.
+    def opencode_unavailable_reason
+      reasons = @responses.filter_map do |record|
+        usage = record['usage']
+        next unless opencode_source?(usage)
+
+        opencode_record_reason(usage) unless valid_native_cost?(usage['native_cost_usd'])
+      end
+      reasons.empty? ? nil : reasons.uniq.join('; ')
+    end
 
     private
 
@@ -37,10 +52,7 @@ module Shaka
 
     # Any priced native cost needs the note, including one beside unpriced responses.
     def native_cost?(group)
-      group.any? do |record|
-        value = record['usage'].is_a?(Hash) ? record['usage']['native_cost_usd'] : nil
-        value.is_a?(Numeric) && value.finite? && value >= 0
-      end
+      group.any? { |record| priced_native?(record['usage']) }
     end
 
     def native_recorded?(group)
@@ -50,14 +62,38 @@ module Shaka
     def native_sources(group)
       group.filter_map do |record|
         usage = record['usage']
-        next unless usage.is_a?(Hash)
-
-        value = usage['native_cost_usd']
-        next unless value.is_a?(Numeric) && value.finite? && value >= 0
+        next unless priced_native?(usage)
 
         source = usage['native_cost_source']
         NAMED_NATIVE_SOURCES.include?(source) ? source : 'pi'
       end.uniq
+    end
+
+    def priced_native?(usage)
+      return false if opencode_source?(usage) && @opencode_unavailable_reason
+
+      usage.is_a?(Hash) && valid_native_cost?(usage['native_cost_usd'])
+    end
+
+    def valid_native_cost?(value)
+      value.is_a?(Numeric) && value.real? && value.finite? && value >= 0
+    end
+
+    def opencode_source?(usage)
+      usage.is_a?(Hash) && usage['native_cost_source'] == 'opencode'
+    end
+
+    def native_unavailable_reason(usage)
+      opencode_source?(usage) ? opencode_record_reason(usage) : 'Native nominal cost unavailable'
+    end
+
+    def opencode_record_reason(usage)
+      return OPENCODE_UNAVAILABLE unless usage.is_a?(Hash)
+      return usage['opencode_unavailable_reason'] if usage['opencode_unavailable_reason'].is_a?(String)
+      return OPENCODE_CONFLICT if usage['cost_conflict'] == true
+      return OPENCODE_RESPONSE_CONFLICT if usage['response_conflict'] == true
+
+      usage['unmeasured_tokens'] == true ? OPENCODE_UNMEASURED : OPENCODE_UNAVAILABLE
     end
 
     def keep_credit_reason?(provider, model, credits, group)
