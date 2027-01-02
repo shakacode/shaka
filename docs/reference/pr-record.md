@@ -53,8 +53,8 @@ tell a user-facing fix from upkeep before you read further. It looks like this:
 
 | Label | Use |
 | --- | --- |
-| 🐛 **Bug fix for end users** or **for admins** | Something worked incorrectly and now works. |
-| ✨ **Enhancement for end users** or **for admins** | Something new or better, including faster. |
+| 🐛 **Bug fix for end users** or **for admins** | The PR's goal is repairing broken or unintended behavior. |
+| ✨ **Enhancement for end users** or **for admins** | Something new, faster, or redesigned, including UX polish. |
 | 🔧 **Maintenance: tech debt** | Cleanup or refactoring that leaves behavior alone. |
 | 🔧 **Maintenance: dependencies** | Library, runtime, or tool version updates. |
 | 🔧 **Maintenance: tests and CI** | Changes to tests or automated checks. |
@@ -62,8 +62,9 @@ tell a user-facing fix from upkeep before you read further. It looks like this:
 | 📝 **Documentation** | Guides and reference pages. |
 
 **Admins** run or configure your product. A change that both groups notice says
-**for end users**. When a PR does several things, the label follows the reason for the
-PR, given under **Why**.
+**for end users**. When a PR does several things, the label follows the PR's main
+purpose under **Why**: a UX redesign that also fixes broken animation wiring is an
+**enhancement**, while a PR meant to restore broken animations is a **bug fix**.
 
 Your agent chooses the label, and Shaka refuses a description without one from this
 list. The checkpoint reviewer sees the choice too. If it looks wrong, ask your agent to
